@@ -1,4 +1,4 @@
-//! `[frontend]` (ADR 0099 point 12): the generator writes the frontend manifest and the package `layout`, never a frontend crate.
+//! `[[frontend]]` (ADR 0099 point 12): the generator writes the frontend manifest and the package `layout`, never a frontend crate.
 mod support;
 use fs_blueprint::emit::header::untouched;
 use fs_blueprint::{Artifact, Blueprint, Class};
@@ -38,7 +38,7 @@ fn the_manifest_is_an_appstream_addon_run_by_the_forms_host_and_names_layout_cov
 #[test]
 fn the_package_layout_carries_the_exchange_file_and_what_it_covers() {
     let a = out(TASKS);
-    let want = "[package]\nname = \"fs-tasks-layout\"\nprogram = \"tasks\"\nversion = \"0.0.1\"\nhost = \"fs-forms-run\"\n\n[[file]]\nrole = \"exchange\"\n\
+    let want = "[package]\nname = \"fs-tasks-layout\"\nprogram = \"tasks\"\nversion = \"0.0.1\"\nhost = \"fs-forms-run\"\n\n[[file]]\nrole = \"exchange\"\nfrontend = \"board\"\n\
                 path = \"forms/board.toml\"\n\
                 covers = \"Items.list,Items.query,Items.create,Items.editIf,Items.readiness\"\n";
     let text = body(&a, "packaging/layout/fs-tasks-layout.toml");
@@ -81,7 +81,7 @@ fn the_package_layout_read_back_as_toml_holds_exactly_the_values_of_the_blueprin
         assert_eq!(t["package"]["host"].as_str(), Some("fs-forms-run"));
         assert_eq!(
             t["file"][0]["path"].as_str(),
-            Some(bp.frontend.layout.as_str())
+            Some(bp.frontend[0].layout.as_str())
         );
         assert_eq!(t["file"].as_array().map(Vec::len), Some(1));
     }
@@ -93,7 +93,7 @@ fn every_blueprint_gets_its_own_two_frontend_files_and_no_frontend_crate() {
         let bp = blueprint(i);
         let list = generate(&bp, &FakeCatalog).unwrap();
         let name = &bp.program.name;
-        let id = format!("fs-{name}-{}", bp.frontend.standard);
+        let id = format!("fs-{name}-{}", bp.frontend[0].standard);
         for path in [
             format!("packaging/frontends/{id}.metainfo.xml"),
             format!("packaging/layout/fs-{name}-layout.toml"),

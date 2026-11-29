@@ -15,7 +15,7 @@ fn schema_1_is_unsupported_with_found_and_known() {
 
 #[test]
 fn a_schema_1_file_in_the_old_layout_is_unsupported_too_not_a_list_of_unknown_keys() {
-    let old = "schema = 1\n\n[program]\nname = \"x\"\n\n[[ruleset]]\nname = \"r\"\n\n[frontend]\nstandard = \"simple\"\n";
+    let old = "schema = 1\n\n[program]\nname = \"x\"\n\n[[ruleset]]\nname = \"r\"\n\n[[frontend]]\nstandard = \"simple\"\n";
     assert_eq!(first(old).code, "schema-unsupported");
     assert!(run(old, true).has("schema-unsupported"));
 }
@@ -77,8 +77,8 @@ fn a_switch_for_mcp_is_an_unknown_key_at_the_top_and_in_a_table() {
     assert_eq!(
         first(&edit(
             TASKS,
-            "[frontend]\n",
-            "[frontend]\nskeleton-off = \"windows\"\n"
+            "[[frontend]]\n",
+            "[[frontend]]\nskeleton-off = \"windows\"\n"
         ))
         .to_string(),
         "unknown-key{path=frontend.skeleton-off}"
@@ -130,7 +130,7 @@ fn a_missing_mandatory_key_names_its_table_and_key() {
 
 #[test]
 fn a_missing_table_is_a_missing_field_at_the_top() {
-    let src = TASKS.split("[frontend]").next().unwrap().to_string() + "[[exception]]\nwhat=\"a\"\nwhy=\"b\"\nchecked=[\"c\"]\nalternatives=[]\ntalk=\"t\"\npaths=[\"p\"]\n";
+    let src = TASKS.split("[[frontend]]").next().unwrap().to_string() + "[[exception]]\nwhat=\"a\"\nwhy=\"b\"\nchecked=[\"c\"]\nalternatives=[]\ntalk=\"t\"\npaths=[\"p\"]\n";
     assert_eq!(
         first(&src).to_string(),
         "field-missing{table=, field=frontend}"
@@ -161,8 +161,8 @@ fn there_is_no_key_for_the_main_not_as_table_not_as_key_not_in_program_or_fronte
             "main",
         ),
         (
-            "[frontend]\n",
-            "[frontend]\nmain = \"x\"\n",
+            "[[frontend]]\n",
+            "[[frontend]]\nmain = \"x\"\n",
             "frontend.main",
         ),
         (

@@ -22,7 +22,7 @@ version = "0.0.1"
 name = "Thing"
 module = "fs-ghost"
 
-[frontend]
+[[frontend]]
 standard = "board"
 layout = "layout/demo.toml"
 covers = "all"

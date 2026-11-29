@@ -34,8 +34,8 @@ fn the_contract_text_is_the_gold() {
 fn a_new_field_at_the_end_keeps_every_number_before_it() {
     let more = edit(
         SHIFT,
-        "\n[frontend]",
-        "\n[[type.field]]\nname = \"note\"\nbasic = \"text\"\nstandard = \"https://www.rfc-editor.org/rfc/rfc8984#section-4.2.1\"\nlabel = { en = \"Note\", de = \"Notiz\" }\n\n[frontend]",
+        "\n[[frontend]]",
+        "\n[[type.field]]\nname = \"note\"\nbasic = \"text\"\nstandard = \"https://www.rfc-editor.org/rfc/rfc8984#section-4.2.1\"\nlabel = { en = \"Note\", de = \"Notiz\" }\n\n[[frontend]]",
     );
     let text = contract_of(&more).unwrap();
     assert!(text.contains(
@@ -48,8 +48,8 @@ fn basic_types_map_to_typed_capnp_types() {
     let with = |basic: &str| {
         edit(
             SHIFT,
-            "\n[frontend]",
-            &format!("\n[[type.field]]\nname = \"x\"\nbasic = \"{basic}\"\nstandard = \"https://x.org/a#b\"\nlabel = {{ en = \"a\", de = \"b\" }}\n\n[frontend]"),
+            "\n[[frontend]]",
+            &format!("\n[[type.field]]\nname = \"x\"\nbasic = \"{basic}\"\nstandard = \"https://x.org/a#b\"\nlabel = {{ en = \"a\", de = \"b\" }}\n\n[[frontend]]"),
         )
     };
     for (basic, line) in [

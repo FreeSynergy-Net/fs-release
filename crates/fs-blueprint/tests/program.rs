@@ -1,4 +1,4 @@
-//! `[program]`, `[contract]`, `[[ruleset]]` and `[frontend]`: forms and references (addendum point 4).
+//! `[program]`, `[contract]`, `[[ruleset]]` and `[[frontend]]`: forms and references (addendum point 4).
 mod support;
 use support::{edit, run, TASKS};
 
@@ -182,7 +182,7 @@ fn the_frontend_needs_its_layout_file_and_a_valid_cover() {
         "path-invalid{path=../board.toml}"
     ));
     assert!(has(&edit(TASKS, "covers = [\"Items.list\", \"Items.query\", \"Items.create\", \"Items.editIf\", \"Items.readiness\"]", "covers = \"some\""), "covers-invalid{found=some}"));
-    assert!(has(&edit(TASKS, "covers = [\"Items.list\", \"Items.query\", \"Items.create\", \"Items.editIf\", \"Items.readiness\"]", "covers = []"), "field-empty{table=frontend, field=covers}"));
+    assert!(has(&edit(TASKS, "covers = [\"Items.list\", \"Items.query\", \"Items.create\", \"Items.editIf\", \"Items.readiness\"]", "covers = []"), "field-empty{table=frontend[0], field=covers}"));
     assert!(!run(&edit(TASKS, "covers = [\"Items.list\", \"Items.query\", \"Items.create\", \"Items.editIf\", \"Items.readiness\"]", "covers = \"all\""), true).has("covers-invalid"));
 }
 
@@ -191,8 +191,8 @@ fn a_frontend_never_names_a_crate() {
     // there is no key for a crate: the old `standard = "simple"` style crate switch does not exist in schema 2
     assert!(fs_blueprint::Blueprint::from_toml(&edit(
         TASKS,
-        "[frontend]\n",
-        "[frontend]\ncrate = \"board\"\n"
+        "[[frontend]]\n",
+        "[[frontend]]\ncrate = \"board\"\n"
     ))
     .is_err());
 }

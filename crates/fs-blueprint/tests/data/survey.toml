@@ -111,7 +111,7 @@ basic = "text"
 standard = "https://x.org/a#b"
 label = { en = "equals", de = "equals" }
 
-[frontend]
+[[frontend]]
 standard = "list"
 layout = "forms/list.toml"
 covers = "all"

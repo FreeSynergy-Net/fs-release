@@ -66,11 +66,11 @@ fn b2_empty_or_shapeless_values_are_refused() {
     ));
     assert!(has(
         &edit(SHIFT, "standard = \"list\"", "standard = \"\""),
-        "field-empty{table=frontend, field=standard}"
+        "field-empty{table=frontend[0], field=standard}"
     ));
     assert!(has(
         &edit(SHIFT, "standard = \"list\"", "standard = \"Not Kebab\""),
-        "name-case{key=frontend.standard, found=Not Kebab}"
+        "name-case{key=frontend[0].standard, found=Not Kebab}"
     ));
     assert!(has(
         &edit(TASKS, "what = \"Sperrt", "what = \"\"\nwhat2 = \"Sperrt").replace("what2", "#"),
@@ -150,7 +150,7 @@ fn b3_a_folder_and_a_file_inside_it_in_one_exception_do_not_overlap_but_in_two_t
 const TWO_TYPES_EXC: &str = "[[exception]]\nwhat = \"Type Extra has no standard\"\nwhy = \"own thing\"\nchecked = [\"x\"]\nalternatives = []\ntalk = \"conventions/talks/2026-11-xx-tasks-secret-guard.md\"\npaths = [\"crates/fs-tasks-core/src/extra.rs\"]\n";
 
 fn extra_type() -> String {
-    edit(SHIFT, "[frontend]", "[[type]]\nname = \"Extra\"\nenvelope = \"Note\"\nmedia_type = \"a/b\"\nlabel = { en = \"E\", de = \"E\" }\n\n[frontend]")
+    edit(SHIFT, "[[frontend]]", "[[type]]\nname = \"Extra\"\nenvelope = \"Note\"\nmedia_type = \"a/b\"\nlabel = { en = \"E\", de = \"E\" }\n\n[[frontend]]")
 }
 
 #[test]

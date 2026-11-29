@@ -32,8 +32,8 @@ fn tables_of(src: &str) -> Option<String> {
 fn with_field(basic: &str) -> String {
     edit(
         SHIFT,
-        "\n[frontend]",
-        &format!("\n[[type.field]]\nname = \"dueDate\"\nbasic = \"{basic}\"\nstandard = \"https://x.org/a#b\"\nlabel = {{ en = \"a\", de = \"b\" }}\n\n[frontend]"),
+        "\n[[frontend]]",
+        &format!("\n[[type.field]]\nname = \"dueDate\"\nbasic = \"{basic}\"\nstandard = \"https://x.org/a#b\"\nlabel = {{ en = \"a\", de = \"b\" }}\n\n[[frontend]]"),
     )
 }
 

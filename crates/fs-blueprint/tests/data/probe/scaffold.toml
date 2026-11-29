@@ -13,7 +13,7 @@ categories = ["Utility"]
 version = "0.1"
 id = "0xc04d258971543499"
 
-[frontend]
+[[frontend]]
 standard = "simple"
 layout = "forms/simple.toml"
 covers = "all"

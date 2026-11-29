@@ -46,7 +46,7 @@ from = "fs-planning"
 presets = ["rfc8984", "freesynergy"]
 default = "freesynergy"
 
-[frontend]
+[[frontend]]
 standard = "board"
 layout = "forms/board.toml"
 covers = ["Items.list", "Items.query", "Items.create", "Items.editIf", "Items.readiness"]

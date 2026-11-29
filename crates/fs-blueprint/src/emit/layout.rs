@@ -1,6 +1,6 @@
 //! Pattern: Strategy (the emitter of the forms description: a minimal, valid frontend description of the program, written once as a seed).
 //!
-//! The file lies at `[frontend] layout` and is in the exchange form the forms host reads (format 3: every table of a list carries its element id `elem`, written as the host derives it: `requires:1`, `message:<key>/<lang>`): header, the contract the
+//! One file per `[[frontend]]` lies at its `layout` and is in the exchange form the forms host reads (format 3: every table of a list carries its element id `elem`, written as the host derives it: `requires:1`, `message:<key>/<lang>`): header, the contract the
 //! frontend needs, and the title in both languages. It has no page yet: the author adds the pages. A description the author brought along is never replaced
 //! (`new` leaves the seed out when the file is there; the writer never overwrites a seed).
 
@@ -10,7 +10,7 @@ use super::slot::{Slot, Values};
 use crate::error::Coded;
 use crate::form::is_repo_path;
 use crate::kit::KitCatalog;
-use crate::model::Blueprint;
+use crate::model::{Blueprint, Frontend};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -58,49 +58,58 @@ pub fn is_toml(path: &str) -> bool {
     path.ends_with(".toml")
 }
 
-/// The forms description of the empty program.
+/// The forms descriptions of the empty program, one seed per frontend.
 pub struct Layout;
 
 impl Emitter for Layout {
     fn emit(&self, bp: &Blueprint, _: &dyn KitCatalog) -> Result<Vec<Artifact>, Coded> {
-        let path = bp.frontend.layout.as_str();
-        // another kind of file has no head line (the writer cannot stamp it); the check names a path that is wrong
-        if !is_repo_path(path) || !is_toml(path) {
-            return Ok(Vec::new());
-        }
         let values = Values::of(bp)?;
-        let title = format!("{}-title", values.get(Slot::Program));
-        let name = values.get(Slot::Pascal);
-        let doc = Description {
-            schema: 3,
-            kind: "frontend",
-            id: &bp.frontend.standard,
-            extends: values.get(Slot::AppId),
-            exec: HOST,
-            title: title.clone(),
-            requires: vec![Requires {
-                elem: "requires:1".to_string(),
-                contract: range(
-                    values.get(Slot::Capability),
-                    values.get(Slot::ContractVersion),
-                ),
-            }],
-            message: vec![
-                Message {
-                    elem: format!("message:{title}/en"),
-                    key: title.clone(),
-                    lang: "en",
-                    text: name,
-                },
-                Message {
-                    elem: format!("message:{title}/de"),
-                    key: title,
-                    lang: "de",
-                    text: name,
-                },
-            ],
-        };
-        let body = toml::to_string(&doc).map_err(|_| Coded::new("blueprint-unserializable"))?;
-        Ok(vec![Artifact::new(path, Class::Seed, body)])
+        let mut out = Vec::new();
+        for f in &bp.frontend {
+            let path = f.layout.as_str();
+            // another kind of file has no head line (the writer cannot stamp it); the check names a path that is wrong
+            if is_repo_path(path) && is_toml(path) {
+                out.push(seed(f, &values)?);
+            }
+        }
+        Ok(out)
     }
+}
+
+/// The seed of one frontend.
+fn seed(f: &Frontend, values: &Values) -> Result<Artifact, Coded> {
+    let path = f.layout.as_str();
+    let title = format!("{}-title", values.get(Slot::Program));
+    let name = values.get(Slot::Pascal);
+    let doc = Description {
+        schema: 3,
+        kind: "frontend",
+        id: &f.standard,
+        extends: values.get(Slot::AppId),
+        exec: HOST,
+        title: title.clone(),
+        requires: vec![Requires {
+            elem: "requires:1".to_string(),
+            contract: range(
+                values.get(Slot::Capability),
+                values.get(Slot::ContractVersion),
+            ),
+        }],
+        message: vec![
+            Message {
+                elem: format!("message:{title}/en"),
+                key: title.clone(),
+                lang: "en",
+                text: name,
+            },
+            Message {
+                elem: format!("message:{title}/de"),
+                key: title,
+                lang: "de",
+                text: name,
+            },
+        ],
+    };
+    let body = toml::to_string(&doc).map_err(|_| Coded::new("blueprint-unserializable"))?;
+    Ok(Artifact::new(path, Class::Seed, body))
 }

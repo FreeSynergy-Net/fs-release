@@ -86,12 +86,12 @@ fn apply(places: &[Place]) -> Result<(), String> {
 /// The view of the folder of the blueprint, plus the forms description that `new` makes itself (it is there for the check, with nothing to read).
 struct WithSeed<'a> {
     repo: &'a FsRepo,
-    path: &'a str,
+    paths: Vec<&'a str>,
 }
 
 impl RepoView for WithSeed<'_> {
     fn exists(&self, path: &str) -> bool {
-        (path == self.path && is_toml(path)) || self.repo.exists(path)
+        (self.paths.contains(&path) && is_toml(path)) || self.repo.exists(path)
     }
     fn covers_generated(&self, path: &str) -> bool {
         self.repo.covers_generated(path)
@@ -167,7 +167,7 @@ fn run_new_with(o: &Options, out: &mut dyn Write, between: &dyn Fn()) -> Result<
     // `new` makes the forms description when the author brought none
     let view = WithSeed {
         repo: &repo,
-        path: &bp.frontend.layout,
+        paths: bp.frontend.iter().map(|f| f.layout.as_str()).collect(),
     };
     let verified = match verify(&bp, &catalog, &view, &o.rules) {
         Ok(v) => v,
@@ -185,9 +185,11 @@ fn run_new_with(o: &Options, out: &mut dyn Write, between: &dyn Fn()) -> Result<
             )
         }
     };
-    // the forms description of the author is the one that stays: the seed is only for a program that brought none
+    // the forms descriptions of the author are the ones that stay: the seed is only for a program that brought none
     artifacts.retain(|a| {
-        !(a.class == Class::Seed && a.path == bp.frontend.layout && source.join(&a.path).is_file())
+        !(a.class == Class::Seed
+            && bp.frontend.iter().any(|f| f.layout == a.path)
+            && source.join(&a.path).is_file())
     });
     let target = o
         .out_dir

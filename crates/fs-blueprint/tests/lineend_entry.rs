@@ -58,8 +58,8 @@ fn the_repo_has_an_attributes_rule_that_keeps_the_crate_files_at_lf() {
 fn with_exception(path: &str) -> Blueprint {
     let src = edit(
         &text(0),
-        "[frontend]",
-        &format!("[[exception]]\nwhat = \"w\"\nwhy = \"y\"\nchecked = [\"x\"]\nalternatives = []\ntalk = \"t.md\"\npaths = [\"{path}\"]\n\n[frontend]"),
+        "[[frontend]]",
+        &format!("[[exception]]\nwhat = \"w\"\nwhy = \"y\"\nchecked = [\"x\"]\nalternatives = []\ntalk = \"t.md\"\npaths = [\"{path}\"]\n\n[[frontend]]"),
     );
     Blueprint::from_toml(&src).unwrap()
 }

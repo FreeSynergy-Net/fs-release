@@ -27,7 +27,8 @@ pub struct Blueprint {
     pub types: Vec<TypeDef>,
     #[serde(default)]
     pub ruleset: Vec<Ruleset>,
-    pub frontend: Frontend,
+    /// The frontends of the program, one `[[frontend]]` table each (at least one; the layout paths and the standards are unique).
+    pub frontend: Vec<Frontend>,
     /// The settings of the program as data (key, type, default, label); no widget, the frontend shows them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub setting: Vec<Setting>,
@@ -168,6 +169,7 @@ pub enum Covers {
     List(Vec<String>),
 }
 
+/// One frontend of the program: its standard (id), the forms description (layout) and what it covers.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Frontend {

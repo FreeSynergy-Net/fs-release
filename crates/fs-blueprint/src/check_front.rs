@@ -4,7 +4,7 @@ use crate::check_layout::unreadable;
 use crate::error::Coded;
 use crate::form::{is_covers_entry, is_kebab, is_repo_path};
 use crate::kit::Kind;
-use crate::model::{Blueprint, Covers};
+use crate::model::{Blueprint, Covers, Frontend};
 use crate::rules::Rule;
 use crate::sink::Sink;
 
@@ -64,7 +64,29 @@ fn source_presets(s: &mut Sink, bp: &Blueprint, from: &str) -> Option<Vec<String
 pub const FORMS_DIR: &str = "forms/";
 
 pub fn frontend(s: &mut Sink, bp: &Blueprint) {
-    let f = &bp.frontend;
+    if bp.frontend.is_empty() {
+        s.err(
+            Coded::new("field-empty")
+                .with("table", "blueprint")
+                .with("field", "frontend"),
+        );
+    }
+    s.unique(
+        "frontend.standard",
+        bp.frontend.iter().map(|f| f.standard.as_str()),
+    );
+    s.unique(
+        "frontend.layout",
+        bp.frontend.iter().map(|f| f.layout.as_str()),
+    );
+    for (i, f) in bp.frontend.iter().enumerate() {
+        one(s, i, f);
+    }
+}
+
+/// One `[[frontend]]` table; a finding that names a table or key carries the index (`frontend[1]`), the path findings carry the layout path.
+fn one(s: &mut Sink, i: usize, f: &Frontend) {
+    let table = format!("frontend[{i}]");
     if is_repo_path(&f.layout) {
         // the forms description lies in the folder `forms/` in the root of the repo, next to `scaffold.toml` (decision of the strategy 2026-11-18)
         if !f.layout.starts_with(FORMS_DIR) || f.layout.len() == FORMS_DIR.len() {
@@ -87,13 +109,13 @@ pub fn frontend(s: &mut Sink, bp: &Blueprint) {
     if f.standard.is_empty() {
         s.err(
             Coded::new("field-empty")
-                .with("table", "frontend")
+                .with("table", table.as_str())
                 .with("field", "standard"),
         );
     } else if !is_kebab(&f.standard) {
         s.err(
             Coded::new("name-case")
-                .with("key", "frontend.standard")
+                .with("key", format!("frontend[{i}].standard"))
                 .with("found", f.standard.as_str()),
         );
     }
@@ -109,7 +131,7 @@ pub fn frontend(s: &mut Sink, bp: &Blueprint) {
         Covers::List(l) if l.is_empty() => {
             s.err(
                 Coded::new("field-empty")
-                    .with("table", "frontend")
+                    .with("table", table.as_str())
                     .with("field", "covers"),
             );
         }

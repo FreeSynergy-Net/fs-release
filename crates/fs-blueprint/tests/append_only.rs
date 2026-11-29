@@ -48,7 +48,7 @@ fn a_field_inserted_in_the_middle_is_a_finding_and_nothing_is_written() {
 #[test]
 fn a_field_appended_at_the_end_is_not_a_finding() {
     let mut store = put(SHIFT);
-    let more = edit(SHIFT, "\n[frontend]", &format!("\n{NOTE}[frontend]"));
+    let more = edit(SHIFT, "\n[[frontend]]", &format!("\n{NOTE}[[frontend]]"));
     again(&mut store, &more).unwrap();
     // and again with the same text
     again(&mut store, &more).unwrap();
@@ -56,7 +56,7 @@ fn a_field_appended_at_the_end_is_not_a_finding() {
 
 #[test]
 fn a_deleted_field_and_a_changed_type_are_findings() {
-    let more = edit(SHIFT, "\n[frontend]", &format!("\n{NOTE}[frontend]"));
+    let more = edit(SHIFT, "\n[[frontend]]", &format!("\n{NOTE}[[frontend]]"));
     let mut store = put(&more);
     let err = refused(&mut store, SHIFT);
     assert!(err.contains("note @2 :Text; removed"), "{err}");

@@ -33,7 +33,7 @@ multiple = true
 standard = "https://www.rfc-editor.org/rfc/rfc8984#section-4.4.6"
 label = { en = "Assigned to", de = "Eingeteilt" }
 
-[frontend]
+[[frontend]]
 standard = "list"
 layout = "forms/list.toml"
 covers = "all"

@@ -1,4 +1,4 @@
-//! Pattern: Strategy (the emitter of `[frontend]`, ADR 0099 point 12: no frontend crate, only the frontend manifest and the package `layout` that carries the exchange file).
+//! Pattern: Strategy (the emitter of `[[frontend]]`, one manifest per frontend, ADR 0099 point 12: no frontend crate, only the frontend manifest and the package `layout` that carries the exchange file).
 //!
 //! The manifest is an `AppStream` addon of the program (`fs:exec = fs-forms-run`, `fs:frontend-id`, `fs:covers`, `fs:contract`; ADR 0094); the package `layout` is a
 //! small data file that names the exchange file of the forms description and what it covers. Both are plain data: nothing here is code.
@@ -7,7 +7,7 @@ use super::artifact::{Artifact, Class, Emitter};
 use super::slot::{Slot, Values};
 use crate::error::Coded;
 use crate::kit::KitCatalog;
-use crate::model::{Blueprint, Covers};
+use crate::model::{Blueprint, Covers, Frontend as ModelFrontend};
 use serde::Serialize;
 
 /// The program that runs every forms description: the frontend is data, this is its host.
@@ -38,12 +38,12 @@ fn covers(c: &Covers) -> String {
 }
 
 /// The id of the frontend: the program and the standard of the frontend, `fs-tasks-simple`.
-fn frontend_id(bp: &Blueprint, values: &Values) -> String {
-    format!("{}-{}", values.get(Slot::Kebab), bp.frontend.standard)
+fn frontend_id(f: &ModelFrontend, values: &Values) -> String {
+    format!("{}-{}", values.get(Slot::Kebab), f.standard)
 }
 
-fn manifest(bp: &Blueprint, values: &Values) -> Artifact {
-    let id = frontend_id(bp, values);
+fn manifest(f: &ModelFrontend, values: &Values) -> Artifact {
+    let id = frontend_id(f, values);
     let app = values.get(Slot::AppId);
     let body = format!(
         "<component type=\"addon\">\n  <id>{app}.{standard}</id>\n  <extends>{app}</extends>\n  <name>{name} {standard}</name>\n  <summary>{summary}</summary>\n  \
@@ -51,14 +51,14 @@ fn manifest(bp: &Blueprint, values: &Values) -> Artifact {
          <value key=\"fs:exec\">{HOST}</value>\n    <value key=\"fs:layout\">{layout}</value>\n    <value key=\"fs:covers\">{covers}</value>\n    \
          <value key=\"fs:contract\">{contract}</value>\n  </custom>\n</component>\n",
         app = xml(app),
-        standard = xml(&bp.frontend.standard),
+        standard = xml(&f.standard),
         name = xml(values.get(Slot::Pascal)),
         summary = xml(values.get(Slot::SummaryEn)),
         contract = xml(values.get(Slot::ContractVersion)),
         contract_id = xml(values.get(Slot::ContractId)),
         id = xml(&id),
-        layout = xml(&bp.frontend.layout),
-        covers = xml(&covers(&bp.frontend.covers)),
+        layout = xml(&f.layout),
+        covers = xml(&covers(&f.covers)),
     );
     Artifact::new(
         format!("packaging/frontends/{id}.metainfo.xml"),
@@ -67,7 +67,7 @@ fn manifest(bp: &Blueprint, values: &Values) -> Artifact {
     )
 }
 
-/// The package `layout`: its name, the program and version it belongs to, the exchange file it carries and what that file covers.
+/// The package `layout`: its name, the program and version it belongs to, and one exchange file per frontend with what that file covers.
 fn layout_package(bp: &Blueprint, values: &Values) -> Result<Artifact, Coded> {
     let name = format!("{}-layout", values.get(Slot::Kebab));
     let package = LayoutPackage {
@@ -77,11 +77,16 @@ fn layout_package(bp: &Blueprint, values: &Values) -> Result<Artifact, Coded> {
             version: values.get(Slot::Version),
             host: HOST,
         },
-        file: vec![ExchangeFile {
-            role: "exchange",
-            path: &bp.frontend.layout,
-            covers: covers(&bp.frontend.covers),
-        }],
+        file: bp
+            .frontend
+            .iter()
+            .map(|f| ExchangeFile {
+                role: "exchange",
+                frontend: &f.standard,
+                path: &f.layout,
+                covers: covers(&f.covers),
+            })
+            .collect(),
     };
     // the writer of the toml crate escapes every value: a quote or a backslash in a path cannot break the file
     let body = toml::to_string(&package).map_err(|_| Coded::new("blueprint-unserializable"))?;
@@ -103,6 +108,7 @@ struct PackageHead<'a> {
 #[derive(Serialize)]
 struct ExchangeFile<'a> {
     role: &'a str,
+    frontend: &'a str,
     path: &'a str,
     covers: String,
 }
@@ -114,12 +120,14 @@ struct LayoutPackage<'a> {
     file: Vec<ExchangeFile<'a>>,
 }
 
-/// The frontend of the program as data: the manifest and the package `layout`.
+/// The frontends of the program as data: one manifest each and the package `layout`.
 pub struct Frontend;
 
 impl Emitter for Frontend {
     fn emit(&self, bp: &Blueprint, _: &dyn KitCatalog) -> Result<Vec<Artifact>, Coded> {
         let values = Values::of(bp)?;
-        Ok(vec![manifest(bp, &values), layout_package(bp, &values)?])
+        let mut out: Vec<Artifact> = bp.frontend.iter().map(|f| manifest(f, &values)).collect();
+        out.push(layout_package(bp, &values)?);
+        Ok(out)
     }
 }

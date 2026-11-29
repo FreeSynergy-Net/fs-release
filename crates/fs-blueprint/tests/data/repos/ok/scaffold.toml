@@ -32,7 +32,7 @@ basic = "text"
 standard = "https://www.rfc-editor.org/rfc/rfc9553#section-2.1.9"
 label = { en = "Identifier", de = "Kennung" }
 
-[frontend]
+[[frontend]]
 standard = "board"
 layout = "forms/demo.toml"
 covers = "all"

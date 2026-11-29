@@ -149,8 +149,8 @@ fn appended_nested_and_reference_fields_are_fine() {
         &format!("{extra}[[type]]\nname = \"Question\""),
     )
     .replace(
-        "[frontend]",
-        "[[type]]\nname = \"Extra\"\nlabel = { en = \"a\", de = \"b\" }\n\n[frontend]",
+        "[[frontend]]",
+        "[[type]]\nname = \"Extra\"\nlabel = { en = \"a\", de = \"b\" }\n\n[[frontend]]",
     );
     assert_eq!(
         broken(&file(SURVEY, ".capnp"), &file(&appended, ".capnp")),
