@@ -168,6 +168,10 @@ jobs:
 
   # The commands of the README run WORD FOR WORD (scripts/readme-run.sh reads the block after `<!-- readme-run -->`): install from the tag into a work
   # folder, copy examples/leer, `new` with the catalog that comes with the command (no --catalog), `check --repo`. A wrong README line or an invalid example is red.
+  # On a BRANCH the README commands run against the checkout (READMERUN_INSTALL=path: `cargo install --locked --path crates/fs-blueprint` instead of the tag):
+  # a change of the blueprint schema (e.g. `[[frontend]]`) lies on the branch, the tag named in the README (the last release) cannot read the example of the
+  # branch and the new tag does not exist yet (parse-error). The README checks (marker, --locked, tag = v<crate version>, no failure hider) run the same in both
+  # modes. On main and on tags the commands run WORD FOR WORD with the install from the tag.
   readme:
     strategy:
       fail-fast: false
@@ -185,6 +189,8 @@ jobs:
           cache-key: blueprint-readme-${{ matrix.os }}
       - name: the README commands, word for word
         shell: bash
+        env:
+          READMERUN_INSTALL: ${{ (github.ref_type == 'branch' && github.ref != 'refs/heads/main') && 'path' || 'tag' }}
         run: bash scripts/readme-run.sh README.md
 
   # The step of the reusable check.yml (input `blueprint`): the command is built from the pinned commit with `cargo install --git ... --rev`; this job proves that

@@ -7,6 +7,7 @@
 # `cargo install` into the work folder and its `bin/` comes first in PATH. rc 0 = every line ran, else the first failing rc; rc 2 = the README is
 # refused: no marker, empty block, a `cargo install` line without the ARGUMENT --locked (a comment does not count), or a line that hides a failure (`||`, `set +e`, `; true`), or an install tag that is not
 # `v` + the version of crates/fs-blueprint/Cargo.toml (the instructions name the tool of this version). Works in Git Bash on Windows.
+# READMERUN_INSTALL=path installs the checkout (`cargo install --locked --path <root>/crates/fs-blueprint`) instead of the tag; the checks above stay the same (CI on branches).
 # The work folder is removed at the end when it was green (READMERUN_KEEP=1 keeps it; a red run keeps it for the log).
 set -euo pipefail
 
@@ -51,6 +52,20 @@ remove_own_work() {
   [ "$(dirname "$d")" = "$tmproot" ] || return 1
   rm -rf -- "$d"
 }
+# READMERUN_INSTALL=path: the checks above ran on the README as written; only the EXECUTION installs the checkout instead of the tag (a branch
+# whose schema is newer than the last tag). Every install line becomes `cargo install --locked --path <root>/crates/fs-blueprint`.
+case "${READMERUN_INSTALL:-tag}" in
+  tag) ;;
+  path)
+    run_cmds=$(while IFS= read -r line; do
+      case "$line" in
+        [[:space:]]*cargo\ install\ *|cargo\ install\ *) printf '%s\n' "cargo install --locked --path \"$root/crates/fs-blueprint\"" ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done <<<"$cmds")
+    cmds=$run_cmds ;;
+  *) refuse "READMERUN_INSTALL must be tag or path, not ${READMERUN_INSTALL}" ;;
+esac
 mkdir -p "$work/examples"
 cp -R "$root/examples/leer" "$work/examples/leer"
 printf '%s\n' "$cmds" >"$work/.cmds.sh"

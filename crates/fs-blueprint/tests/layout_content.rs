@@ -195,3 +195,36 @@ fn the_contract_of_a_requires_must_be_spelled_like_the_host_reads_it() {
         assert_eq!(unreadable(&text), None, "{good}");
     }
 }
+
+#[test]
+fn with_two_frontends_the_brought_description_stays_and_only_the_missing_one_is_seeded() {
+    // review card S1: two `[[frontend]]`, the author brings the description of ONE of them
+    let d = scratch("two");
+    let src = bare_probe(&d);
+    let bp = src.join("scaffold.toml");
+    let text = std::fs::read_to_string(&bp).unwrap();
+    let second =
+        "\n[[frontend]]\nstandard = \"board\"\nlayout = \"forms/board.toml\"\ncovers = \"all\"\n";
+    std::fs::write(&bp, format!("{text}{second}")).unwrap();
+    std::fs::create_dir_all(src.join("forms")).unwrap();
+    let own = "schema = 3\nkind = \"frontend\"\nid = \"own\"\nextends = \"x\"\nexec = \"fs-forms-run\"\ntitle = \"t\"\n";
+    std::fs::write(src.join("forms/board.toml"), own).unwrap();
+    let (cat, out) = (probe_catalog(&d), d.join("out"));
+    let (code, text) = cli(&[
+        "new",
+        bp.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--catalog",
+        cat.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "{text}");
+    // the brought one is kept byte for byte, the missing one is seeded with its own standard as id
+    assert_eq!(
+        std::fs::read_to_string(out.join("forms/board.toml")).unwrap(),
+        own
+    );
+    let seeded = std::fs::read_to_string(out.join("forms/simple.toml")).unwrap();
+    assert!(seeded.contains("id = \"simple\""), "{seeded}");
+    assert!(seeded.contains("kind = \"frontend\""), "{seeded}");
+}

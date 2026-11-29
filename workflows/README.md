@@ -13,6 +13,8 @@ Ablauf daraus aus. Keine Geheimnisse in diese Dateien.
 
 **Zustände eines Laufs.** Die Zustände gehören dem Lauf, einmal: `workflows/run/rules.yaml` (Standard `STATES.md`, Prüfung `scripts/check_run_rules.py`; acht Zustände, `wartet` immer mit Grund); eine Workflow-Datei trägt sie nicht, sondern höchstens Regeln für ihre eigenen Stationen (die Schritte `do`) und Status-Befehle mit `timeout`. Die Spalten in fs-tasks sind Zustände (und je Grund) plus Stationen, eine Anzeige-Einstellung.
 
+**README-Lauf auf Zweigen (workflow-pflege, `bp-frontend-liste-r2`).** Ändert ein Zweig das Schema, kennt der Tag, den die README nennt, das Beispiel des Zweigs nicht (parse-error). `scripts/readme-run.sh` hat den Schalter `READMERUN_INSTALL=path`: die README-Prüfungen bleiben, nur die Ausführung installiert den Checkout (`cargo install --locked --path crates/fs-blueprint`); der Job `readme` setzt ihn auf Zweigen außer main, main und Tags installieren vom Tag. Selbsttest `scripts/test_readme_run.sh` mit Mutant „Schalter ignoriert“.
+
 **Regel: alle Arbeitsschritte laufen über einen Workflow.** Gibt es für einen Schritt keinen, ist der erste Schritt, den
 Workflow zu schreiben oder zu erweitern (`workflow-pflege`). Ein Agentenauftrag verweist auf den Flow so:
 `Workflow <name>, Schritt <schritt>, Parameter <schlüssel=wert, ...>`, z. B. `Workflow bugfix, Schritt reproduce, Parameter
@@ -115,6 +117,8 @@ fs-workflows: Serverless Workflow 1.0 plus the FS profile, no special forms. All
 (`scripts/check_workflows.py`, test `crates/fs-release/tests/workflows.rs`; the step names of `lift` and `flow` must match
 the code). In a second step `fs-release flow` will read these files and run the process from them. No secrets in these
 files.
+
+**README run on branches (workflow-pflege, `bp-frontend-liste-r2`).** When a branch changes the schema, the tag the README names cannot read the example of the branch (parse-error). `scripts/readme-run.sh` has the switch `READMERUN_INSTALL=path`: the README checks stay, only the execution installs the checkout (`cargo install --locked --path crates/fs-blueprint`); the job `readme` sets it on branches other than main, main and tags install from the tag. Self test `scripts/test_readme_run.sh` with the mutant "switch ignored".
 
 **Rule: every work step runs through a workflow.** If a step has none, the first step is to write or extend it
 (`workflow-pflege`). An agent order points to a flow like this: `Workflow <name>, step <step>, parameters <key=value, ...>`,

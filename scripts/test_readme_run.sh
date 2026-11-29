@@ -17,6 +17,7 @@ cat >"$tmp/stub/cargo" <<'STUB'
 #!/usr/bin/env bash
 for a in "$@"; do case "$a" in *$'\r') echo "stub cargo: CR in argument" >&2; exit 9 ;; esac; done
 [ "$1" = install ] || exit 3
+echo "$*" >>"${STUB_LOG:-/dev/null}"
 mkdir -p "$CARGO_INSTALL_ROOT/bin"
 cat >"$CARGO_INSTALL_ROOT/bin/fs-blueprint" <<'FB'
 #!/usr/bin/env bash
@@ -47,7 +48,7 @@ tree() {
   return 0
 }
 runit() { # <name>: prints rc
-  (cd "$tmp/$1" && PATH="$tmp/stub:$PATH" TMPDIR="$tmp/$1/tmp" bash scripts/readme-run.sh README.md >"$tmp/$1/out.log" 2>&1 </dev/null; echo $?)
+  (cd "$tmp/$1" && STUB_LOG="$tmp/$1/cargo.log" READMERUN_INSTALL="${MODE:-}" PATH="$tmp/stub:$PATH" TMPDIR="$tmp/$1/tmp" bash scripts/readme-run.sh README.md >"$tmp/$1/out.log" 2>&1 </dev/null; echo $?)
 }
 want() { # <name> <rc wanted> <script-sed> <readme-sed> [pre-step: a function name applied to the README]
   local name=$1 w=$2
@@ -76,6 +77,26 @@ want or-true-on-check 2 "" 's/^(fs-blueprint check --repo fs-leer)$/\1 || true/'
 want set-plus-e 2 "" 's/^cd mein-plan$/set +e\ncd mein-plan/'
 want check-wrong-folder 1 "" 's/check --repo fs-leer/check --repo fs-leeer/'
 want new-without-out-value 1 "" 's/--out fs-leer/--out/'
+
+# READMERUN_INSTALL: the tag install (default) and the path install; the README checks stay the same in both modes; the log of the stub cargo shows what ran
+logs() { # <name> <word that must be in the cargo log> <word that must NOT be in it>
+  local l="$tmp/$1/cargo.log"
+  if [ -f "$l" ] && grep -q -- "$2" "$l" && ! grep -q -- "$3" "$l"; then ok "$1: cargo ran with $2 (not $3)"; else bad "$1: cargo log wrong: $(cat "$l" 2>/dev/null)"; fi
+}
+want mode-tag 0 "" ""
+logs mode-tag "--tag v$ver" "--path"
+MODE=path want mode-path 0 "" ""
+logs mode-path "--locked --path $tmp/mode-path/crates/fs-blueprint" "--tag"
+MODE=tag want mode-tag-explicit 0 "" ""
+logs mode-tag-explicit "--tag v$ver" "--path"
+MODE=path want path-wrong-tag 2 "" 's/--tag v[0-9.]+ /--tag v9.9.9 /'
+MODE=path want path-no-locked 2 "" 's/ --locked fs-blueprint/ fs-blueprint/'
+MODE=path want path-or-true 2 "" 's/^(fs-blueprint check --repo fs-leer)$/\1 || true/'
+MODE=path want path-false-in-the-middle 1 "" 's/^cd mein-plan$/cd mein-plan\nfalse/'
+MODE=nonsense want mode-unknown 2 "" ""
+# mutant: the script ignores the switch (always the tag) -> the path run installs the tag: red
+MODE=path want mutant-switch-ignored 0 's/\$\{READMERUN_INSTALL:-tag\}/tag/' ""
+if grep -q -- "--tag" "$tmp/mutant-switch-ignored/cargo.log" 2>/dev/null; then ok "mutant-switch-ignored: caught (cargo got --tag in path mode)"; else bad "mutant-switch-ignored: NOT caught"; fi
 
 # the kept folder on request and on red
 tree keep "" "" && rc=$(cd "$tmp/keep" && PATH="$tmp/stub:$PATH" TMPDIR="$tmp/keep/tmp" READMERUN_KEEP=1 bash scripts/readme-run.sh README.md >/dev/null 2>&1 </dev/null; echo $?)
