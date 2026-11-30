@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 fs-texts-pack = { path = "../fs-texts-pack" }
+fs-neutral-check = { path = "../fs-neutral-check" }
 fs-release-chain = { path = "../fs-release-chain" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
