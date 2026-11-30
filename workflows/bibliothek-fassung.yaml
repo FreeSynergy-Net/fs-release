@@ -1,0 +1,238 @@
+# bibliothek-fassung: a library of ours becomes a VERSION in the registry `freesynergy` (repo FreeSynergy-Net/fs-crates) - tag, release CI, pull job, index line, done. No click, no pin
+# commit in any consumer (W1, versions instead of rev pins; question 85: library versions need no click after review YES and green CI). Consumers name a version range (`0.N`), Cargo unites compatible versions.
+# Pattern: Published Language (Versioned Interface) - own libraries are published as versions in ONE registry and taken by a SemVer range; deviation: the compatibility is also secured by a gate (cargo-semver-checks), not by the number alone.
+# Order: `Workflow bibliothek-fassung, parameters repo, branch, head, tag, allow, workdir` (docs/prompt-template.md); optional `rot_freigabe`, `erstkette_ok` (passed on to `ff-und-tag`). FS profile: see README.md. Time box 60 min.
+# Numbers: libraries (also the library crates inside module repos) are 0.N.x: appending = x, a break = N (a break goes through `bruch-welle`, not through this flow). Version = tag (`v0.N.x`), Cargo.toml = CHANGELOG heading = tag.
+# Libraries commit NO Cargo.lock (only end products do); their CI resolves fresh against the registry and so tests against the newest version of every neighbour. Developing against an unpublished neighbour: a patch file OUTSIDE the repo
+# (`cargo --config <file>`), never committed (gate `kein-patch`). Agents never push to main and never tag; the tag is set by the person on request (full SHA + review file), as before.
+# Delimitation: `ff-und-tag` = push of a reviewed head and the tag (called from here, unchanged); `bruch-welle` = a break N+1 that all consumers must follow; `pin-kaskade` is replaced by these two (only registry crates of W1; the file stays for repos that are not yet in W1).
+# Threat model [BEDROHUNGSMODELL]: the flow stops MISTAKES (wrong number, a git dependency on an own repo inside a library, a committed patch, an unnoticed break, a version that does not build as a package). It does NOT stop someone who can write to fs-crates or change `allowed-sources.txt` (docs/crate-index.md "Threat model").
+document:
+  dsl: 1.0.3
+  namespace: freesynergy.net
+  name: bibliothek-fassung
+  version: 0.0.18
+  title: Publish a library as a registry version - tag, release CI (package + test), pull job, index line, no click
+do:
+  - vorhanden-pruefen:
+      call: vorhanden-pruefen-ai:0.0.18@fs
+      with:
+        suche: ${ .input }
+      export:
+        as: '${ $context + { befund: . } }'
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: bibliothek-fassung.vorhanden-pruefen
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "MANDATORY FIRST STEP (rule of the user): before anything is done, look whether this version already exists (index line in fs-crates, tag in the repo, an earlier run on `unreviewed/` branches) and whether the repo is only extended. Result `befund`; an existing index line for this version is never replaced (the index refuses it), the flow then ends with the finding."
+  - allow-lesen:
+      call: allowed-sources-read:0.0.18@fs
+      with:
+        index_repo: FreeSynergy-Net/fs-crates
+        file: allowed-sources.txt
+      export:
+        as: '${ $context + { allowed: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Reads `allowed-sources.txt` of fs-crates as origin/main WITH the head hash (same call as in `ff-und-tag`). The repo of this order must have a line, and the tag must not be older than the first version of that line (an older tag is never entered), and the packages of the line are the packages of this flow (`allowed.packages[repo]`). No line = red: a reviewed change of `allowed-sources.txt` in fs-crates comes first (pull request, owner reviews); nobody adds the repo here."
+  - allow-weiter:
+      switch:
+        - gruen:
+            when: '${ $context.allowed.repos | index(.input.repo) != null }'
+            then: nummer
+        - sonst:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - only a repo with a line in the allow list goes on; every other result (no line, file not readable) goes to `eskalation`, never silently on."
+  - nummer:
+      call: version-gleich-tag:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        head: ${ .input.head }
+        tag: ${ .input.tag }
+        packages: ${ $context.allowed.packages[.input.repo] }
+        schema: "0.N.x"
+      export:
+        as: '${ $context + { nummer: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Number gate [VERSION-GLEICH-TAG] plus the scheme 0.N.x: the tag is `v0.N.x` (major 0), Cargo.toml version of EVERY package of the allow line = tag = first CHANGELOG heading; appending to the interface raises x, a break raises N (a break is not done here: red, `bruch-welle`); the number is higher than every earlier tag; no `Cargo.lock` is committed in the library (only end products); before the first 0.1.0 `#[non_exhaustive]` stands on every enum and struct that will grow (risk R2, named in the review). Read only, in the fresh clone at exactly this head."
+  - quellen:
+      call: quellen-gates:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        head: ${ .input.head }
+        modus: bibliothek
+      export:
+        as: '${ $context + { quellen: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "The three source gates of `fs-release` (Rust, W1 part 2; until they exist the Python gate `scripts/check_lock_sources.py` runs as before and the other two are checked by reading): (1) one version and one source per own crate in the lock of the resolution, source = registry `freesynergy`; (2) no git dependency on an own repo in a library, also none in `build-dependencies`; (3) no committed `[patch]`, `[replace]` or `path =` onto a neighbour repo in any `Cargo.toml` or `.cargo/config.toml`. A registry crate with a git dependency cannot be packaged (ADR 0093), so (2) is red here, not only at the pull job. Not run = not green."
+  - bau:
+      call: gates-komplett:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        jobs: 4
+        prioritaet: 0
+        dir: ${ .input.workdir }
+      export:
+        as: '${ $context + { bau: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "[GATES-KOMPLETT] `scripts/gates.sh` complete (`--like-ci`) through the build slot, the own target of the worktree; the library is resolved FRESH against the registry (no lock), so the build also proves it works with the newest neighbours. The semver gate `cargo-semver-checks` against the last `.crate` of the index (`--release-type minor`, baseline = the last version in fs-crates) is REQUIRED and part of the gates; no baseline (the first version) is named in the report, a gate that did not run is red ([NICHT-GELAUFEN-NIE-GRUEN])."
+  - gates-weiter:
+      switch:
+        - rot:
+            when: '${ $context.nummer.red != false or $context.quellen.red != false or $context.bau.red != false }'
+            then: eskalation
+        - gruen:
+            when: '${ $context.nummer.red == false and $context.quellen.red == false and $context.bau.red == false }'
+            then: review
+        - ohne-ergebnis:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - number, source gates or build red (or no result) stop the flow (`eskalation`); a semver red means a break: the way is `bruch-welle` or a change that appends instead of changing."
+  - review:
+      run:
+        workflow:
+          namespace: freesynergy.net
+          name: review
+          version: 0.0.18
+        input:
+          repo: ${ .input.repo }
+          branch: ${ .input.branch }
+          head: ${ .input.head }
+          scope: short
+          tests: ${ .input.tests // "targeted tests of the library; semver gate; package test" }
+      export:
+        as: '${ $context + { urteil: . } }'
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: bibliothek-fassung.review
+        freesynergy.net:gate: opus-ja
+        freesynergy.net:kind: subjective
+        freesynergy.net:summary: "ONE Opus review at exactly this head (sub-workflow `review`, read only; one review per bundle of steps, not per repo, CLAUDE.md 4b): line 1 JA or NEIN; it also looks at the pattern line, `#[non_exhaustive]` and the public interface that the version freezes."
+  - review-weiter:
+      switch:
+        - ja:
+            when: '${ $context.urteil.verdict == "JA" }'
+            then: ff-tag
+        - nein-oder-offen:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - only a JA for this head goes on; NO, a condition or a missing verdict go to `eskalation`."
+  - ff-tag:
+      run:
+        workflow:
+          namespace: freesynergy.net
+          name: ff-und-tag
+          version: 0.0.18
+        input:
+          repo: ${ .input.repo }
+          branch: ${ .input.branch }
+          head: ${ .input.head }
+          tag: ${ .input.tag }
+          allow: ${ .input.allow }
+          workdir: ${ .input.workdir }
+          registry_crate: true
+          index_wait_wired: true
+          erstkette_ok: ${ .input.erstkette_ok }
+          rot_freigabe: ${ .input.rot_freigabe }
+      export:
+        as: '${ $context + { ff: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: human
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "The existing sub-workflow `ff-und-tag`, unchanged, the ONLY way to main and tag (push without force, annotated tag set by the person on request: full SHA + review file). `registry_crate: true` and `index_wait_wired: true` are passed: the release run of the tag builds the `.crate` files (`cargo package --locked` for all packages of the allow line in ONE call, and the TEST in the unpacked package: the packaged crate must build and pass without the repo around it), then the pull job in fs-crates (cron 15 min, or `workflow_dispatch`) checks the tag (annotated, on main, version = tag), runs the semver gate against the last `.crate` and enters the index line and the `.crate`."
+  - ff-weiter:
+      switch:
+        - fertig:
+            when: '${ $context.ff.status == "done" and ($context.ff.eskaliert // false) == false }'
+            then: index-warten
+        - sonst:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - only `status == done` without escalation goes on; every other result goes to `eskalation`."
+  - index-warten:
+      call: fs-crate-index-wait:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        tag: ${ .input.tag }
+        minuten: ${ .input.index_warten_minuten // 20 }
+      export:
+        as: '${ $context + { index: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "`fs-crate-index wait --registry-url <fs-crates> --package <each package of the allow line> --version <v> --minutes 20` (a read, no right needed; max. one read per 4-5 minutes). Green = the index line of EVERY package of the line is there with `vers` = the tag version. Missing or late: the blocker `Index workflow in fs-crates is disabled / late` with the ONE click (Actions of fs-crates, `Enable workflow`, `Run workflow`); nobody writes an index line by hand. No click is needed in the normal case (question 85)."
+  - index-weiter:
+      switch:
+        - gruen:
+            when: '${ $context.index.status == "green" }'
+            then: fertig
+        - sonst:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - only a green index goes to `fertig`; `missing`, `late` or no result go to `eskalation`."
+  - fertig:
+      call: report-write:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        tag: ${ .input.tag }
+        index: ${ $context.index }
+      then: end
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Done: the version stands in the registry. NO pin commit in any consumer (a consumer with the range `0.N` takes it by `cargo update`; end products do that before their own release). Report: repo, tag, head (ls-remote), CI run ids, review head, gate results with their rc from the logs, index line (`vers`, `cksum`)."
+  - eskalation:
+      set:
+        todo: eskalation
+      then: end
+      metadata:
+        freesynergy.net:actor: human
+        freesynergy.net:actor-type: Person
+        freesynergy.net:gate: human
+        freesynergy.net:kind: subjective
+        freesynergy.net:summary: "A gate is red, the review is NO, the allow list has no line, the tag or the index is not done: the flow STOPS, nothing is skipped and nothing is worked around (no hand-written index line, no pin, no patch in the repo). The strategy decides; the report names the step and the last red result. A semver red is a break: a decision between appending and `bruch-welle`."

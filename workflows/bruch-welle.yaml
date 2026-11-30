@@ -1,0 +1,403 @@
+# bruch-welle: a BREAK (N+1, e.g. 0.1 -> 0.2: a field removed, a signature changed) of a library of ours that the consumers must follow - Glied by Glied in DAG order, abort on red, resume with `ab`.
+# Replaces `pin-kaskade` ONLY for N+1 breaks (W1, versions instead of rev pins). An APPEND (x+1) needs no wave: it is `bibliothek-fassung` and consumers do nothing. A wave goes over the registry versions
+# (the consumer raises its range `0.N` to `0.N+1` and takes the new registry version), never over `git`/`rev` pins; the DAG step stays (the order comes from the real dependencies).
+# Pattern: Published Language (Versioned Interface) - a break is a new major line (0.N+1) of the published interface that consumers adopt in order; deviation: the order comes from a derived DAG, not from the number.
+# Order: `Workflow bruch-welle, parameters ausloeser (repo, tag of the break, e.g. fs-objects v0.2.0), glieder (list of { repo, art (bibliothek | programm), tag, allow, besonderes } in DAG order; programm = end product with Cargo.lock), ab, workdir`. FS profile: see README.md.
+# Rules (kept from `pin-kaskade`, only referenced there): [GATES-KOMPLETT], [NICHT-GELAUFEN-NIE-GRUEN], [BAU-ANMELDEN], [CARGO-UPDATE-DIREKT] (`cargo update -p` directly, not through the build slot), [TOOLCHAIN-ABWEICHUNG], [DEV-DEPS-ZUERST], [PIN-REFS-DIR] (only for the `uses: ...@sha` pins of GitHub Actions, which stay).
+# Delimitation: the GitHub Actions self pins (`uses: ...@sha`, `pins.rs`, `check-pin-chain`) are another topic and untouched. Python scripts `kaskade-*` and `lock-gleich` are used only while they exist; they are replaced by the Rust gates of fs-release (W1 part 2).
+# Threat model [BEDROHUNGSMODELL]: stops mistakes (a consumer left on the old line, a cycle, a green flow without a gate result); it does not stop someone who can write to fs-crates or the allow list.
+# Loops: a red check step with repeats jumps back at most twice, the third red round goes to `eskalation`; the Glied steps do NOT repeat: red = abort.
+document:
+  dsl: 1.0.3
+  namespace: freesynergy.net
+  name: bruch-welle
+  version: 0.0.18
+  title: Break wave (N+1) of a library - consumers follow in DAG order through registry versions, abort on red, resume with ab
+do:
+  - vorhanden-pruefen:
+      call: vorhanden-pruefen-ai:0.0.18@fs
+      with:
+        suche: ${ .input }
+      export:
+        as: '${ $context + { befund: . } }'
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: bruch-welle.vorhanden-pruefen
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "MANDATORY FIRST STEP (rule of the user): is the break really needed, or can it APPEND instead (like capnp: add, never change; then `bibliothek-fassung` and no wave)? Look at the lift, `bibliothek-fassung`, an earlier wave on `unreviewed/` branches and in `.scratch`. Result `befund`; if the change can be an append, the flow ends here with that finding."
+  - bruch-beleg:
+      call: semver-break-list:0.0.18@fs
+      with:
+        repo: ${ .input.ausloeser.repo }
+        tag: ${ .input.ausloeser.tag }
+      export:
+        as: '${ $context + { bruch: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Evidence of the break: the `cargo-semver-checks` report of the trigger version against the last version of the same line (the list of broken items; a waiver of `semver-waivers.toml` counts as a break that is allowed once and is named), and the new number is N+1 (`0.N+1.0`). No semver red and no waiver = no break = no wave: the flow ends and names `bibliothek-fassung`. The list is the checklist of the Glieder: each one must say how it follows."
+  - lage:
+      call: kaskade-lage:0.0.18@fs
+      with:
+        ausloeser: ${ .input.ausloeser.tag }
+        glieder: ${ .input.glieder }
+        ab: ${ .input.ab // null }
+        registry: true
+      export:
+        as: '${ $context + { lage: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Script `scripts/kaskade-lage` (read only): proves by `git ls-remote --tags` that the trigger tag exists, that the INDEX line of the trigger version is in fs-crates (a wave never starts before the registry has the new line: `fs-crate-index wait`), and shows the head of every Glied; never from an old clone."
+  - plan:
+      call: kaskade-plan:0.0.18@fs
+      with:
+        lage: ${ $context.lage }
+      export:
+        as: '${ $context + { plan: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "THE DAG STEP STAYS: derives the order of the Glieder from the REAL dependencies (Cargo.toml of main of every Glied, blobless clone; every dependency on an own crate of the registry `freesynergy` is mapped to its owner repo by the allow list; known foreign sources of `workflows/kaskade-fremdquellen.txt` are an exception list), builds the edges, sorts topologically with the stable tie order of `glieder`. A git or `rev` dependency on an own repo found here is a FINDING (it should not exist after W1) and is listed, not followed. Result `plan` = { reihenfolge, offen, befunde }."
+  - plan-check:
+      call: kaskade-plan-regeln:0.0.18@fs
+      with:
+        plan: ${ $context.plan }
+      export:
+        as: '${ $context + { plancheck: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Check: the order follows the DAG (no Glied before one it depends on), every Glied has `art`, `tag` and `allow`, `befunde` is empty, `ab` names a Glied of the list."
+  - plan-again:
+      switch:
+        - runden:
+            when: '${ $context.plancheck.red == true and ($context.plancheck.runde // 0) >= 3 }'
+            then: eskalation
+        - red:
+            when: '${ $context.plancheck.red == true }'
+            then: plan
+        - green:
+            when: '${ $context.plancheck.red == false }'
+            then: zyklen-check
+        - ohne-ergebnis:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - red goes back to `plan` (at most two repeats), from the third red round to `eskalation`; only `red == false` goes on; a missing result goes to `eskalation`, never to green."
+  - zyklen-check:
+      call: kaskade-zyklen:0.0.18@fs
+      with:
+        plan: ${ $context.plan }
+        root: ${ .input.worktrees // "/srv/FreeSynergy/.scratch/api-runner/wt" }
+        prefix: bw-
+      export:
+        as: '${ $context + { zyklen: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Script `scripts/kaskade-zyklen` (read only): no repo depends on a version of a repo that (transitively) depends on it back, over every dependency on an own crate in every Cargo.toml of the checkouts (`<root>/bw-<repo>`)."
+  - zyklen-weiter:
+      switch:
+        - zyklus:
+            when: '${ $context.zyklen.red == true }'
+            then: eskalation
+        - green:
+            when: '${ $context.zyklen.red == false }'
+            then: glied-weiche
+        - ohne-ergebnis:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - a cycle stops the wave at once (`eskalation`, no repeat: a cycle is cut by a decision, not by planning again); a missing result goes to `eskalation`."
+  - glied-weiche:
+      switch:
+        - fertig:
+            when: '${ ($context.plan.offen | length) == 0 }'
+            then: ende-pruefung
+        - schleife:
+            when: '${ ($context.plan.offen | length) > 0 and ($context.plan.offen | length) >= ($context.plan.offen_vorher // 1000000) }'
+            then: eskalation
+        - weiter:
+            when: '${ ($context.plan.offen | length) > 0 and ($context.plan.offen | length) < ($context.plan.offen_vorher // 1000000) }'
+            then: glied-start
+        - ohne-ergebnis:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow of the loop over the Glieder - an empty `plan.offen` goes to the end check; a list that did not get shorter since the last `naechstes` is a loop (`eskalation`); otherwise the next Glied."
+  - glied-start:
+      call: kaskade-glied:0.0.18@fs
+      with:
+        plan: ${ $context.plan }
+        worktrees: ${ .input.worktrees // "/srv/FreeSynergy/.scratch/api-runner/wt" }
+        prefix: bw-
+      export:
+        as: '${ $context + { glied: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Script `scripts/kaskade-glied` - takes the first open Glied (`plan.offen[0]`), makes a fresh worktree `bw-<repo>` from origin/main (never from an old head), result `glied` = { repo, art, tag, allow, head, worktree }. Before any build one line in nach-welle-1.md [BAU-ANMELDEN]."
+  - anheben:
+      call: bump-registry-range:0.0.18@fs
+      with:
+        repo: ${ $context.glied.repo }
+        dir: ${ $context.glied.worktree }
+        crate: ${ .input.ausloeser.crate }
+        range: ${ .input.ausloeser.range }
+        libs_first: true
+      export:
+        as: '${ $context + { anheben: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "The consumer raises the version RANGE of the broken crate in its Cargo.toml (`version = \"0.N+1\", registry = \"freesynergy\"`; dev- and build-dependencies FIRST [DEV-DEPS-ZUERST], then the normal ones) and adapts its code to the break (the list `bruch` is the checklist, each item is answered in the commit text). No `git`, no `rev`, no `[patch]`. A library keeps NO Cargo.lock; an end product (art `programm`) moves its lock with `timeout 120 cargo update -p <crate>` DIRECTLY in the worktree [CARGO-UPDATE-DIREKT] and proves `cargo tree -d --workspace --target all`: no duplicate fs crate (two lines of the same crate in two versions = a finding). Neighbours that still stand on the old line are NOT worked around: the wave goes over the OWNER of that neighbour first (`eskalation`)."
+  - quellen:
+      call: quellen-gates:0.0.18@fs
+      with:
+        repo: ${ $context.glied.repo }
+        head: ${ $context.glied.head }
+        modus: ${ $context.glied.art }
+      export:
+        as: '${ $context + { quellen: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "The source gates of `fs-release` (see `bibliothek-fassung`, step `quellen`): one version and one source per own crate (registry `freesynergy`), no git dependency on an own repo in a library, no committed `[patch]`, `[replace]` or `path =` onto a neighbour. For an end product the lock check is strict. Not run = not green."
+  - gates:
+      call: gates-komplett:0.0.18@fs
+      with:
+        repo: ${ $context.glied.repo }
+        jobs: 4
+        prioritaet: 0
+        dir: ${ $context.glied.worktree }
+      export:
+        as: '${ $context + { bau: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "[GATES-KOMPLETT] `scripts/gates.sh` complete in both environments through the build slot (CARGO_BUILD_JOBS=4); a toolchain deviation local against CI is named, the CI decides [TOOLCHAIN-ABWEICHUNG]; the semver gate of a library Glied runs here too (a library that follows a break may itself break: then it is a Glied with its own N+1)."
+  - gates-weiter:
+      switch:
+        - rot:
+            when: '${ $context.quellen.red != false or $context.bau.red != false }'
+            then: eskalation
+        - gruen:
+            when: '${ $context.quellen.red == false and $context.bau.red == false }'
+            then: push-zweig
+        - ohne-ergebnis:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - ABORT on a red Glied: no skipping, no next Glied, no parallel build of dependent Glieder."
+  - push-zweig:
+      call: push-unreviewed:0.0.18@fs
+      with:
+        repo: ${ $context.glied.repo }
+        branch-prefix: unreviewed/bruch-welle-${ $context.glied.repo }-
+      export:
+        as: '${ $context + { zweig: . } }'
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: bruch-welle.push-zweig
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Ordinary push of the local commit to a NEW branch `unreviewed/bruch-welle-<repo>-<n>` ONLY (`n` = the first number not on the remote by `git ls-remote`, so a rebase gets a new name and never needs a force push; never main, never a tag). Result `zweig` = { branch, head, basis }."
+  - zweig-ci:
+      call: branch-ci:0.0.18@fs
+      with:
+        repo: ${ $context.glied.repo }
+        branch: ${ $context.zweig.branch }
+        head: ${ $context.zweig.head }
+      export:
+        as: '${ $context + { ci: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Branch CI of ALL workflows for exactly this head (also Windows), read only; result `ci.status` green | red | hung. A library is resolved fresh against the registry in its CI."
+  - ci-weiter:
+      switch:
+        - gruen:
+            when: '${ $context.ci.status == "green" }'
+            then: review
+        - sonst:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - ONLY green goes on; red, hung or unknown stops the wave (standing rule ZWEIG-CI: red OR unknown = no ff)."
+  - review:
+      run:
+        workflow:
+          namespace: freesynergy.net
+          name: review
+          version: 0.0.18
+        input:
+          repo: ${ $context.glied.repo }
+          branch: ${ $context.zweig.branch }
+          head: ${ $context.zweig.head }
+          delta: ${ $context.zweig.basis }..${ $context.zweig.head }
+          scope: short
+          tests: ${ .input.tests // "targeted tests of the Glied (range, break list, gates)" }
+      export:
+        as: '${ $context + { urteil: . } }'
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: bruch-welle.review
+        freesynergy.net:gate: opus-ja
+        freesynergy.net:kind: subjective
+        freesynergy.net:summary: "The Opus review at exactly this head (sub-workflow `review`, read only) with the `delta`: line 1 JA or NEIN. ONE review per bundle (CLAUDE.md 4b): the wave may be reviewed as one bundle; `ff-und-tag` only CHECKS the JA for this head."
+  - review-weiter:
+      switch:
+        - ja:
+            when: '${ $context.urteil.verdict == "JA" }'
+            then: ff-tag
+        - nein-oder-offen:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - ONLY a JA for this head goes on; NO, a condition or a missing verdict stops the wave."
+  - ff-tag:
+      run:
+        workflow:
+          namespace: freesynergy.net
+          name: ff-und-tag
+          version: 0.0.18
+        input:
+          repo: ${ $context.glied.repo }
+          branch: ${ $context.zweig.branch }
+          head: ${ $context.zweig.head }
+          tag: ${ $context.glied.tag }
+          allow: ${ $context.glied.allow }
+          workdir: ${ .input.workdir }
+          pakete: ${ $context.glied.pakete }
+          registry_crate: ${ $context.glied.art == "bibliothek" }
+          index_wait_wired: ${ $context.glied.art == "bibliothek" }
+          erstkette_ok: ${ $context.glied.erstkette_ok }
+          rot_freigabe: ${ $context.glied.rot_freigabe }
+      export:
+        as: '${ $context + { ff: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: human
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "The existing sub-workflow `ff-und-tag`, the ONLY way to main and tag. A library Glied ends with its index line (it is then a version the next Glied can take; `bibliothek-fassung` describes that tail); an end product ends with its release. Before the next Glied starts, the index line of this one is there."
+  - ff-weiter:
+      switch:
+        - fertig:
+            when: '${ $context.ff.status == "done" and ($context.ff.eskaliert // false) == false }'
+            then: naechstes
+        - sonst:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - only `status == done` without escalation counts the Glied as finished."
+  - naechstes:
+      call: kaskade-glied-fertig:0.0.18@fs
+      with:
+        plan: ${ $context.plan }
+        glied: ${ $context.glied }
+        ff: ${ $context.ff }
+      export:
+        as: '${ $context + { plan: . } }'
+      then: glied-weiche
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Script `scripts/kaskade-glied-fertig` - marks the Glied done (tag and index by `ls-remote` and the index read, not from a claim), shortens `plan.offen`, writes `plan.offen_vorher`; then back to `glied-weiche`."
+  - ende-pruefung:
+      call: lock-gleich:0.0.18@fs
+      with:
+        plan: ${ $context.plan }
+        registry: true
+      export:
+        as: '${ $context + { lockende: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "End check (read only, fresh clones at the TAGS of the done Glieder): every end product has ONE version of every own crate in its lock, from the registry, and the trigger crate stands on the new line in all of them (no old line left in the graph). A red end check goes to `eskalation` with `ab: null`."
+  - ende-weiter:
+      switch:
+        - gruen:
+            when: '${ $context.lockende.red == false }'
+            then: bericht
+        - sonst:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - only a green end check goes to the report; red or no result goes to `eskalation`."
+  - bericht:
+      call: report-write:0.0.18@fs
+      with:
+        plan: ${ $context.plan }
+        lock: ${ $context.lockende }
+      then: end
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Report: the break list, per Glied repo, tag, head (ls-remote), CI, review head, gate rc, index line; the end check. The numbers come from the scripts and logs, not from an estimate."
+  - eskalation:
+      set:
+        todo: eskalation
+        ab: ${ if $context.lockende != null then null else ($context.glied.repo // null) end }
+      then: end
+      metadata:
+        freesynergy.net:actor: human
+        freesynergy.net:actor-type: Person
+        freesynergy.net:gate: human
+        freesynergy.net:kind: subjective
+        freesynergy.net:summary: "A check was red, a Glied is red (gates, CI, review NO, ff, tag or index not done) or a result is missing: the wave STOPS, nothing is skipped and nothing runs in parallel. The strategy decides; the report names the Glied, the step and the last red result. After the Glied is solved the wave resumes from exactly this Glied (input `ab`)."

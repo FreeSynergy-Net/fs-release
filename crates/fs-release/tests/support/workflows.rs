@@ -6,7 +6,7 @@ use std::process::Command;
 
 use super::{have_yaml, python};
 
-pub const FILES: [&str; 67] = [
+pub const FILES: [&str; 69] = [
     "adr-write",
     "adresse-wechseln",
     "agent-run",
@@ -14,8 +14,10 @@ pub const FILES: [&str; 67] = [
     "ausnahme-gespraech",
     "bahnen",
     "bausatz-neu",
+    "bibliothek-fassung",
     "branch-neu-schreiben",
     "branches-aufraeumen",
+    "bruch-welle",
     "bugfix",
     "catalog-bump",
     "cleanup-targets",
