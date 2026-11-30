@@ -1,0 +1,173 @@
+//! Pattern: none (integration test: the one-time pass of the semver gate; positive case and mutants: other type, other lint, other version/baseline/crate = RED).
+
+mod support;
+
+use std::fmt::Write as _;
+use std::fs;
+use std::path::PathBuf;
+
+use fs_crate_index::waiver::{self, Waiver};
+use fs_crate_index::{apply, gate_with, scan, Outcome, SemverArgs};
+use support::{ok, run, World};
+
+/// A `cargo-semver-checks` that fails and prints findings: `(lint, type)` pairs in the real text layout.
+fn red_with(w: &World, name: &str, findings: &[(&str, &str)]) -> PathBuf {
+    let mut text = String::new();
+    for (lint, ty) in findings {
+        let _ = write!(
+            text,
+            "--- failure {lint}: some title ---\n\nDescription:\nlong text\n        ref: https://x\n\nFailed in:\n  enum {ty} in file /src/types_capnp.rs:12\n\n"
+        );
+    }
+    let data = w.root.join(format!("{name}.txt"));
+    fs::write(&data, text).unwrap();
+    let bin = w.root.join(format!("{name}.sh"));
+    fs::write(&bin, format!("#!/bin/sh\ncat {}\nexit 1\n", data.display())).unwrap();
+    ok(&run(&w.root, "chmod", &["+x", bin.to_str().unwrap()], &[]));
+    bin
+}
+
+fn pass() -> Vec<Waiver> {
+    waiver::parse(
+        r#"
+[[waiver]]
+crate = "demo-base"
+version = "0.0.8"
+baseline = "0.0.7"
+lint = "enum_marked_non_exhaustive"
+types = ["BasicType", "CommandKind"]
+reason = "test reason"
+"#,
+    )
+    .unwrap()
+}
+
+fn call(w: &mut World, bin: PathBuf, version: &str, passes: &[Waiver]) -> anyhow::Result<Outcome> {
+    w.n += 1;
+    gate_with(
+        &SemverArgs {
+            registry: w.reg.to_string_lossy().into_owned(),
+            package: "demo-base".into(),
+            source: w.src.clone(),
+            version: Some(version.parse().unwrap()),
+            semver_checks: Some(bin),
+            work_dir: w.root.join(format!("waiver-work-{}", w.n)),
+        },
+        passes,
+    )
+}
+
+fn entered() -> World {
+    let mut w = World::new();
+    w.release("0.0.7", 42);
+    let s = w.scan_args();
+    assert_eq!(scan(&s).unwrap().entries, 3);
+    apply(&w.apply_args(&s)).unwrap();
+    w
+}
+
+#[test]
+fn exactly_the_named_case_is_green_and_says_why() {
+    let mut w = entered();
+    let bin = red_with(
+        &w,
+        "ok",
+        &[
+            ("enum_marked_non_exhaustive", "BasicType"),
+            ("enum_marked_non_exhaustive", "CommandKind"),
+        ],
+    );
+    let o = call(&mut w, bin, "0.0.8", &pass()).unwrap();
+    let line = o.line("demo-base");
+    assert!(matches!(o, Outcome::Waived(..)), "{line}");
+    assert!(
+        line.contains("ONE-TIME PASS")
+            && line.contains("passed on purpose")
+            && line.contains("because: test reason"),
+        "{line}"
+    );
+}
+
+#[test]
+fn mutant_a_other_type_with_the_same_lint_is_red() {
+    let mut w = entered();
+    for ty in ["ZoneKind", "TimeZone"] {
+        let bin = red_with(&w, "a", &[("enum_marked_non_exhaustive", ty)]);
+        let e = format!("{:#}", call(&mut w, bin, "0.0.8", &pass()).unwrap_err());
+        assert!(e.contains("semver gate RED") && e.contains(ty), "{e}");
+    }
+    // one covered and one uncovered type in the same run: still red
+    let bin = red_with(
+        &w,
+        "a2",
+        &[
+            ("enum_marked_non_exhaustive", "BasicType"),
+            ("enum_marked_non_exhaustive", "ZoneKind"),
+        ],
+    );
+    assert!(call(&mut w, bin, "0.0.8", &pass()).is_err());
+}
+
+#[test]
+fn mutant_b_other_lint_for_the_same_type_is_red() {
+    let mut w = entered();
+    for lint in ["enum_variant_added", "enum_missing"] {
+        let bin = red_with(&w, "b", &[(lint, "BasicType")]);
+        assert!(call(&mut w, bin, "0.0.8", &pass()).is_err(), "{lint}");
+    }
+    // the passed lint plus another lint: red
+    let bin = red_with(
+        &w,
+        "b2",
+        &[
+            ("enum_marked_non_exhaustive", "BasicType"),
+            ("enum_variant_added", "BasicType"),
+        ],
+    );
+    assert!(call(&mut w, bin, "0.0.8", &pass()).is_err());
+}
+
+#[test]
+fn mutant_c_other_version_or_other_crate_is_red_the_pass_expires_by_itself() {
+    let mut w = entered();
+    let f = [("enum_marked_non_exhaustive", "BasicType")];
+    for v in ["0.0.9", "0.1.0", "1.0.0"] {
+        let bin = red_with(&w, "c", &f);
+        assert!(call(&mut w, bin, v, &pass()).is_err(), "{v}");
+    }
+    // another crate (same version): the pass names demo-base only
+    let mut other = pass();
+    other[0].krate = "fs-other".into();
+    let bin = red_with(&w, "c2", &f);
+    assert!(call(&mut w, bin, "0.0.8", &other).is_err());
+    // another baseline
+    let mut other = pass();
+    other[0].baseline = "0.0.6".parse().unwrap();
+    let bin = red_with(&w, "c3", &f);
+    assert!(call(&mut w, bin, "0.0.8", &other).is_err());
+}
+
+#[test]
+fn unreadable_output_and_no_pass_file_entries_stay_red() {
+    let mut w = entered();
+    // a red run without findings (e.g. a build error) is never passed
+    let bin = w.root.join("junk.sh");
+    fs::write(&bin, "#!/bin/sh\necho error: could not compile\nexit 1\n").unwrap();
+    ok(&run(&w.root, "chmod", &["+x", bin.to_str().unwrap()], &[]));
+    assert!(call(&mut w, bin, "0.0.8", &pass()).is_err());
+    // no passes at all
+    let bin = red_with(&w, "np", &[("enum_marked_non_exhaustive", "BasicType")]);
+    assert!(call(&mut w, bin, "0.0.8", &[]).is_err());
+}
+
+#[test]
+fn the_shipped_file_names_exactly_the_one_case() {
+    let p = waiver::parse(waiver::SHIPPED).unwrap();
+    assert_eq!(p.len(), 1, "one pass, not more");
+    assert_eq!(p[0].krate, "fs-types");
+    assert_eq!(p[0].version.to_string(), "0.0.8");
+    assert_eq!(p[0].baseline.to_string(), "0.0.7");
+    assert_eq!(p[0].lint, "enum_marked_non_exhaustive");
+    assert_eq!(p[0].types, ["BasicType", "CommandKind"]);
+    assert!(p[0].reason.contains("ADR 0093"));
+}

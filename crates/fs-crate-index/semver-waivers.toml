@@ -1,0 +1,12 @@
+# Data, not logic: the ONE-TIME passes of the shared semver gate (src/waiver.rs reads this file at build time).
+# A pass is valid for exactly ONE version of ONE crate against ONE baseline, for exactly the listed lints and exactly the listed types.
+# Anything else stays red. A pass never renews itself: when the version moves on it simply does not match any more (delete the entry then).
+# The gate prints the reason in its output ("passed on purpose, because ..."), so the pass is never silent.
+
+[[waiver]]
+crate = "fs-types"
+version = "0.0.8"
+baseline = "0.0.7"
+lint = "enum_marked_non_exhaustive"
+types = ["BasicType", "CommandKind"]
+reason = "ADR 0093 K-2: capnpc cannot emit #[non_exhaustive]; fs-types `regenerate` now adds it to the generated enums BasicType and CommandKind so later variants are additive. Adding the attribute is a one-time, deliberate, visible break in 0.0.8 (no known consumer breaks: fs-module has its own CommandKind, fs-people and the fs-capnpc output already have a catch-all arm)."

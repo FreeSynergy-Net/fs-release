@@ -8,8 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use semver::Version;
+
+use crate::waiver;
 
 /// The arguments of the gate (also of the subcommand `semver`).
 #[derive(clap::Args, Clone)]
@@ -40,6 +42,8 @@ pub enum Outcome {
     NoBaseline,
     /// Case 2: compared with this version, green.
     Compared(Version),
+    /// Case 2, but `cargo-semver-checks` was red and EVERY finding is covered by a one-time pass of `semver-waivers.toml`: green, with the reason (never silent).
+    Waived(Version, String),
     /// A baseline exists but no `cargo-semver-checks` binary was given: NOT checked (never green: `scan` and the subcommand `semver` are RED then).
     NotRun(Version),
 }
@@ -53,6 +57,9 @@ impl Outcome {
                 format!("semver {pkg}: no baseline: first registry version (green)")
             }
             Self::Compared(b) => format!("semver {pkg}: compared with registry version {b}: green"),
+            Self::Waived(b, why) => format!(
+                "semver {pkg}: compared with registry version {b}: green ONLY BY A ONE-TIME PASS (semver-waivers.toml):\n{why}"
+            ),
             Self::NotRun(b) => {
                 format!("semver {pkg}: NOT RUN (baseline {b} exists, no --semver-checks)")
             }
@@ -104,8 +111,7 @@ fn registry_checkout(a: &SemverArgs) -> Result<(PathBuf, Option<tempfile::TempDi
 /// source is read first: ANY `cargo-semver-checks` table (`[package|workspace.metadata.cargo-semver-checks]`, `[lints|workspace.lints.cargo-semver-checks]`) is RED.
 ///
 /// Not even `enum_variant_added = "warn"` is allowed (r3, review M3): with `warn` the tool reports the hit but does NOT fail, and the filter by type (only `BasicType` and
-/// `CommandKind` may get a new variant, ADR 0093) is not built, so a new variant of any exhaustive enum (`ZoneKind`) would be green. Until that filter exists a new variant
-/// in `BasicType` or `CommandKind` is a deliberate, visible break.
+/// `CommandKind` may get a new variant, ADR 0093) is not built, so a new variant of any exhaustive enum (`ZoneKind`) would be green. Instead of that filter the gate has ONE-TIME passes as data (`semver-waivers.toml`, `waiver.rs`): exactly one crate version, lint and list of types, with a printed reason.
 ///
 /// # Errors
 /// A manifest has a `cargo-semver-checks` table.
@@ -163,6 +169,14 @@ fn manifest_lints_ok(manifest: &Path) -> Result<()> {
 /// # Errors
 /// The registry is not reachable or not readable, the baseline `.crate` is missing, or `cargo-semver-checks` is red.
 pub fn gate(a: &SemverArgs) -> Result<Outcome> {
+    gate_with(a, &waiver::parse(waiver::SHIPPED)?)
+}
+
+/// Same as [`gate`] with the given one-time passes (the tests use their own).
+///
+/// # Errors
+/// As [`gate`].
+pub fn gate_with(a: &SemverArgs, passes: &[waiver::Waiver]) -> Result<Outcome> {
     check_manifest_lints(&a.source)?;
     let (reg, _clone) = registry_checkout(a)?;
     let pkg = &a.package;
@@ -211,13 +225,18 @@ pub fn gate(a: &SemverArgs) -> Result<Outcome> {
         .current_dir(&a.source)
         .output()
         .context("cannot start cargo-semver-checks")?;
-    ensure!(
-        out.status.success(),
-        "semver gate RED for {pkg} against registry version {base}:\n{}{}",
+    if out.status.success() {
+        return Ok(Outcome::Compared(base));
+    }
+    let text = format!(
+        "{}{}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
-    Ok(Outcome::Compared(base))
+    match waiver::decide(pkg, a.version.as_ref(), &base, &text, passes) {
+        Ok(why) => Ok(Outcome::Waived(base, why)),
+        Err(e) => bail!("semver gate RED for {pkg} against registry version {base} (no one-time pass covers it: {e:#}):\n{text}"),
+    }
 }
 
 /// Path helper for callers: where the gate wants its work.

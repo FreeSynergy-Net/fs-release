@@ -22,6 +22,7 @@ pub mod publish;
 pub mod scan;
 pub mod semver;
 pub mod wait;
+pub mod waiver;
 
 pub use allow::{list_tags, parse_allow, Source};
 pub use apply::{apply, ApplyArgs};
@@ -29,5 +30,5 @@ pub use cli::main_with;
 pub use guard::{index_file, split_v2, version_of_ref};
 pub use publish::{check_dl, package, publish, PublishArgs};
 pub use scan::{scan, ScanArgs};
-pub use semver::{gate, Outcome, SemverArgs};
+pub use semver::{gate, gate_with, Outcome, SemverArgs};
 pub use wait::{wait, WaitArgs};
