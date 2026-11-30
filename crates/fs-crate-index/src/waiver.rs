@@ -65,6 +65,24 @@ fn one(t: &toml::Value) -> Result<Waiver> {
     })
 }
 
+/// Removes ANSI colour sequences (`ESC [ ... letter`): the CI runner forces colour (`CARGO_TERM_COLOR=always`), so the real output has them around `Failed in:`.
+fn strip_ansi(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        if c == '\u{1b}' {
+            for d in it.by_ref() {
+                if d.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// All `(lint, type)` findings of a `cargo-semver-checks` output.
 fn findings(out: &str) -> Result<Vec<(String, String)>> {
     let mut found = Vec::new();
@@ -73,7 +91,8 @@ fn findings(out: &str) -> Result<Vec<(String, String)>> {
     let mut headers = 0;
     let mut with_items = 0;
     let mut had_item = false;
-    for line in out.lines() {
+    let clean = strip_ansi(out);
+    for line in clean.lines() {
         if let Some(rest) = line.strip_prefix("--- failure ") {
             with_items += usize::from(had_item);
             headers += 1;
@@ -86,11 +105,11 @@ fn findings(out: &str) -> Result<Vec<(String, String)>> {
             in_list = false;
         } else if in_list {
             let w: Vec<&str> = line.split_whitespace().collect();
-            ensure!(
-                w.len() >= 3 && w[2] == "in" && lint.is_some(),
-                "cannot read the finding line `{}`",
-                line.trim()
-            );
+            // the list has no blank line at its end: the progress lines of the tool follow directly (`    Building fs-types ...`), they end it
+            if w.len() < 3 || w[2] != "in" {
+                in_list = false;
+                continue;
+            }
             found.push((lint.clone().unwrap_or_default(), w[1].to_string()));
             had_item = true;
         }
