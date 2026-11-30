@@ -19,24 +19,43 @@ impl Allow {
     }
 }
 
-/// The exceptions of `<root>/.fs-rules.toml` and the errors in them (no file = no exceptions; an entry without `path` or `reason` is an error).
+/// What `<root>/.fs-rules.toml` says: the exceptions, the allowlist of rule C (`[neutral] blinc-crates`, `None` = the section has none, rule C is off) and the errors in the file.
+#[derive(Debug, Default)]
+pub struct Settings {
+    /// `[[neutral.allow]]`.
+    pub allows: Vec<Allow>,
+    /// `[neutral] blinc-crates`.
+    pub blinc_crates: Option<Vec<String>>,
+    /// Entries without `path` or `reason`, broken TOML.
+    pub errors: Vec<String>,
+}
+
+/// Reads the settings (no file = nothing set; an entry without `path` or `reason` is an error).
 #[must_use]
-pub fn load(root: &Path) -> (Vec<Allow>, Vec<String>) {
+pub fn load(root: &Path) -> Settings {
     let file = root.join(".fs-rules.toml");
     let Ok(text) = std::fs::read_to_string(&file) else {
-        return (Vec::new(), Vec::new());
+        return Settings::default();
     };
     let doc: toml::Table = match text.parse() {
         Ok(d) => d,
         Err(e) => {
-            return (
-                Vec::new(),
-                vec![format!(".fs-rules.toml: not valid TOML ({e})")],
-            )
+            return Settings {
+                errors: vec![format!(".fs-rules.toml: not valid TOML ({e})")],
+                ..Settings::default()
+            };
         }
     };
-    let entries = doc
-        .get("neutral")
+    let neutral = doc.get("neutral");
+    let blinc_crates = neutral
+        .and_then(|n| n.get("blinc-crates"))
+        .and_then(toml::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        });
+    let entries = neutral
         .and_then(|n| n.get("allow"))
         .and_then(toml::Value::as_array)
         .map_or(&[][..], Vec::as_slice);
@@ -62,5 +81,9 @@ pub fn load(root: &Path) -> (Vec<Allow>, Vec<String>) {
             )),
         }
     }
-    (allows, errors)
+    Settings {
+        allows,
+        blinc_crates,
+        errors,
+    }
 }

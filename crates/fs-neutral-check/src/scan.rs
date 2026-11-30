@@ -7,6 +7,7 @@ use walkdir::WalkDir;
 
 use crate::allow::{self, Allow};
 use crate::capnp_reader::CapnpReader;
+use crate::cargo_rule;
 use crate::finding::Finding;
 use crate::mode::Mode;
 use crate::reader::Reader;
@@ -107,54 +108,37 @@ pub fn scan(root: &Path) -> Report {
 /// The same with a chosen set of rules (the tests switch a rule off to see the check go red).
 #[must_use]
 pub fn scan_with(root: &Path, rules: &[Box<dyn Rule>]) -> Report {
-    let (allows, errors) = allow::load(root);
+    let settings = allow::load(root);
     let mut report = Report {
-        errors,
+        errors: settings.errors,
         ..Report::default()
     };
-    let mut used = vec![false; allows.len()];
+    let mut found = Vec::new();
     for path in files(root) {
-        let Some(kind) = kind_of(&path) else { continue };
-        let text = match std::fs::read_to_string(root.join(&path)) {
-            Ok(t) => t,
-            Err(e) => {
-                report.errors.push(format!("{path}: {e}"));
-                continue;
-            }
-        };
-        let tokens = match reader(kind).tokens(&text) {
-            Ok(t) => t,
-            Err(e) => {
-                report.errors.push(format!("{path}: {e}"));
-                continue;
-            }
-        };
-        for t in &tokens {
-            for r in rules {
-                for word in r.words(&t.text) {
-                    let hit = allows
-                        .iter()
-                        .position(|a: &Allow| a.covers(&path, t.key.as_deref()));
-                    if let Some(i) = hit {
-                        used[i] = true;
-                        continue;
-                    }
-                    report.findings.push(Finding {
-                        path: path.clone(),
-                        line: t.line,
-                        key: t.key.clone(),
-                        rule: r.id(),
-                        word,
-                        fix: r.fix(),
-                    });
-                }
-            }
+        match scan_file(root, &path, rules) {
+            Ok(f) => found.extend(f),
+            Err(e) => report.errors.push(format!("{path}: {e}")),
         }
     }
-    report
-        .findings
-        .sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
-    for (a, u) in allows.iter().zip(used) {
+    if let Some(allowed) = &settings.blinc_crates {
+        match cargo_rule::check(root, allowed) {
+            Ok(f) => found.extend(f),
+            Err(e) => report.errors.push(e),
+        }
+    }
+    found.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
+    let mut used = vec![false; settings.allows.len()];
+    for f in found {
+        let hit = settings
+            .allows
+            .iter()
+            .position(|a: &Allow| a.covers(&f.path, f.key.as_deref()));
+        match hit {
+            Some(i) => used[i] = true,
+            None => report.findings.push(f),
+        }
+    }
+    for (a, u) in settings.allows.iter().zip(used) {
         if !u {
             report.warnings.push(format!(
                 ".fs-rules.toml: unused exception path `{}`{}",
@@ -166,4 +150,28 @@ pub fn scan_with(root: &Path, rules: &[Box<dyn Rule>]) -> Report {
         }
     }
     report
+}
+
+/// The findings of one file (before the exceptions).
+fn scan_file(root: &Path, path: &str, rules: &[Box<dyn Rule>]) -> Result<Vec<Finding>, String> {
+    let Some(kind) = kind_of(path) else {
+        return Ok(Vec::new());
+    };
+    let text = std::fs::read_to_string(root.join(path)).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for t in reader(kind).tokens(&text)? {
+        for r in rules {
+            for word in r.words(&t.text) {
+                out.push(Finding {
+                    path: path.to_string(),
+                    line: t.line,
+                    key: t.key.clone(),
+                    rule: r.id(),
+                    word,
+                    fix: r.fix(),
+                });
+            }
+        }
+    }
+    Ok(out)
 }

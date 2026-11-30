@@ -14,6 +14,7 @@ on:
       # `toJSON(job)`): a caller that pins `check.yml@v0.0.18` builds the command from the tag commit itself, so the command always fits the tag and no SHA has to stand in the file
       # (the tag commit cannot name itself). A full commit SHA given here wins. Never a branch or a tag name.
       blueprint-rev: { type: string, default: "", description: "Commit of fs-release the command `fs-blueprint` is built from: a full SHA, or empty = the commit of this workflow file (for a caller pinned to a tag: the tag commit)" }
+      neutral: { type: string, default: "warn", description: "Neutral check (G2): off = not run; warn = `fs-neutral-check` runs (toolkit names, types, units in schema, forms and block files; Blinc in the Cargo graph when the repo has `[neutral] blinc-crates` in .fs-rules.toml) and shows its findings (the job stays green); block = a finding fails the job. Built from `blueprint-rev`" }
       full: { type: boolean, default: false, description: "On branches unreviewed/* the test gate runs only the crates changed against main and their dependants; true forces the whole workspace (main and tags always test everything)" }
       profile: { type: string, default: "", description: "nextest profile of the TEST gate, a name from .config/nextest.toml of the caller. Empty = by ref: tag -> release, every other ref (unreviewed/*, main, workflow_dispatch) -> quick. A profile the caller does not define is said in the log and the default profile (everything) runs, so repos without profiles stay green" }
       test-env: { type: string, default: "", description: "Environment for the test step, one KEY=VALUE per line (for tests that need a tool the runner lacks and say so)" }
@@ -212,6 +213,23 @@ jobs:
           # landing head = push on main: picture and platform once more for what changed since the previous main (github.event.before; `full: true` or no push event = the whole workspace); `time` only on a tag / nightly
           land-profiles: ${{ github.ref == 'refs/heads/main' && 'picture platform' || '' }}
           land-base: ${{ (!inputs.full && github.event_name == 'push' && github.ref == 'refs/heads/main') && github.event.before || '' }}
+      # Neutral check (G2): no toolkit (name, type, unit; and, with `[neutral] blinc-crates` in .fs-rules.toml, no Blinc in the Cargo graph of a crate that is not listed) in the contracts and data of the repo.
+      # Same revision rule as the blueprint step: the input `blueprint-rev`, or empty = the commit of THIS workflow file (a caller pinned to a tag builds the tag commit). The small binary `fs-neutral-check`
+      # (not the whole fs-release) is built: same code as `fs-release check-neutral`. A repo without matching files is green. Self test: crates/fs-release/tests/check_yml_neutral.rs.
+      - name: Neutral check (fs-neutral-check)
+        id: neutral-check
+        continue-on-error: true
+        if: inputs.neutral != 'off'
+        env:
+          MODE: ${{ inputs.neutral }}
+          INPUT_REV: ${{ inputs.blueprint-rev }}
+          JOB: ${{ toJSON(job) }}
+        run: |
+          case "$MODE" in warn|block) ;; *) echo "::error::input neutral must be off, warn or block, not $MODE"; exit 2 ;; esac
+          REV="${INPUT_REV:-$(printf '%s' "$JOB" | jq -r 'select(.workflow_repository == "FreeSynergy/fs-release" or .workflow_repository == "FreeSynergy-Net/fs-release") | .workflow_sha // empty')}"
+          [[ "$REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::input blueprint-rev must be a full commit SHA, or empty when this workflow runs from fs-release"; exit 2; }
+          cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fsnc" fs-neutral-check
+          "$RUNNER_TEMP/fsnc/bin/fs-neutral-check" . --mode "$MODE"
       # Blueprint check (S5): only when asked (`blueprint` warn or block) and only when the repo has a scaffold.toml. The talk records of the exceptions are read from a
       # flat checkout of fs-documentation main (ADR 0099 addendum). `--drift` also finds a hand change in a generated file.
       - name: Documentation checkout for the talk records
@@ -337,6 +355,7 @@ jobs:
           RESULTS: |
             gates-fmt-clippy ${{ steps.gates-fmt-clippy.outcome }}
             blueprint-check-fs ${{ steps.blueprint-check-fs.outcome }}
+            neutral-check ${{ steps.neutral-check.outcome }}
             release-inputs ${{ steps.release-inputs.outcome }}
             release-plan-probe ${{ steps.release-plan-probe.outcome }}
         run: |

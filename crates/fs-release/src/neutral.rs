@@ -29,27 +29,5 @@ pub fn run(a: &NeutralArgs) -> i32 {
         );
         return 2;
     };
-    if mode == Mode::Off {
-        println!("check-neutral: off");
-        return 0;
-    }
-    let report = fs_neutral_check::scan(&a.dir);
-    for f in &report.findings {
-        println!("{f}");
-    }
-    for w in &report.warnings {
-        println!("WARNING {w}");
-    }
-    for e in &report.errors {
-        println!("ERROR {e}");
-    }
-    if report.findings.is_empty() && report.errors.is_empty() {
-        println!("GREEN check-neutral: no toolkit in contracts and data");
-    } else if mode == Mode::Warn {
-        println!(
-            "WARN check-neutral: {} finding(s), mode warn",
-            report.findings.len()
-        );
-    }
-    report.code(mode)
+    fs_neutral_check::cli::run(&a.dir, mode)
 }
