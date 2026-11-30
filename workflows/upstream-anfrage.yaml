@@ -1,5 +1,6 @@
 # One request to an upstream project (an issue). The text is drafted by the agent, the person approves and chooses the channel, a script
 # sends it or the person writes it themselves. Blinc: NO AI attribution in issue, PR or commit; no new Blinc PR without asking the user.
+# [FREMDE-REPOS-NUR-KOPIERBLOCK] (CLAUDE.md section 10, user 30.11.2026; darmie, Blinc#93) SUPERSEDES rule 98 and every "the bot sends" sentence below: in a FOREIGN repo (every upstream target of this flow; also project-blinc/*) NOTHING is ever written via `gh`, git-bug bridge or bot. We deliver ONLY a copy block (issue, comment, PR text) for the PERSONAL profile of the user; the user sends it. Mechanics: `absender: bot` is refused (`abgelehnt`) unless the input `eigenes_repo: true` (a repo of ours, then the old gates apply); `send` runs only with `eigenes_repo: true`; every foreign target ends in `hand-text`. Never rebuild foreign code, never carry a fork with own commits: a missing feature goes upstream as this copy block, our side is a wrapper/adapter or a `[patch]` in our own workspace. Before a proposal, cut or order touches foreign code, opens a fork with own commits or postpones an upstream update, it is CHECKED against section 10 BEFORE it is presented; a violation is dropped and the wrapper way is looked for. Upstream is followed in small steps at a fixed rhythm (`upstream-update`, `upstream-watch`), never left on an old head. A workaround for a foreign bug is entered in the register of step `umgehungen-abgleichen` (`upstream-update`).
 # Rule of the Blinc permission (98): a request to Blinc goes through git-bug in OUR repo WITHOUT asking the user, but only when it is PROVEN (reproduction or source), the DUPLICATES are checked (the tracker of the upstream, read only), the
 # text is ENGLISH, has NO AI words and NO addresses or personal data, and carries the git-bug id. NEVER a pull request and NEVER a comment in a foreign issue or thread. Other upstreams keep the approval of the person (step `approval`).
 # The agent only prepares the text and the git-bug id; the helper of the strategy sends (agents never call gh or a browser login). Loops are counted: from the third round (`runde` >= 3) `eskalation`.
@@ -126,6 +127,9 @@ do:
         freesynergy.net:summary: "Script (no AI) (TEXTS TO THE OUTSIDE (b), decided by the entry of `erstkontakt-lesen`; no valid entry = FIRST contact). Result `ki_hinweis` (true or false) = the draft carries the AI note as ONE honest sentence or short paragraph: yes at the first contact, and later only when a condition holds - the rules of the target ask for it (`ziel.ki == verlangt`), somebody asked (`nachfrage`), or the text is a code contribution, pull request or crate (`bedingung` = code | pull-request | crate). Never for `ohne-vermerk` (Blinc: the rules forbid it there); never hidden when asked and never denied (the answer to a question is given by the sender). Nothing is sent by this step."
   - absender-weiche:
       switch:
+        - fremd-nur-kopierblock:
+            when: '${ .input.absender == "bot" and (.input.eigenes_repo != true) }'
+            then: abgelehnt
         - bot-verboten:
             when: '${ .input.absender == "bot" and (.input.upstream == "kanidm" or $context.ziel.ki == "abgelehnt" or $context.erstkontakt.vorhanden != true or (.input.upstream != "blinc" and $context.ziel.bot != "erlaubt")) }'
             then: abgelehnt
@@ -352,7 +356,7 @@ do:
       if: '${ (.input.upstream == "blinc" and .input.absender == "bot") | not }'
   - send:
       call: send-issue:0.0.18@fs
-      if: '${ $context.channel != "direct" and .input.upstream != "kanidm" and $context.ziel.ki != "abgelehnt" and (.input.absender == "bot" or $context.freigabe.ja == true) }'
+      if: '${ (.input.eigenes_repo == true) and $context.channel != "direct" and .input.upstream != "kanidm" and $context.ziel.ki != "abgelehnt" and (.input.absender == "bot" or $context.freigabe.ja == true) }'
       with:
         upstream: ${ .input.upstream }
         block: ${ $context.block }
@@ -367,7 +371,7 @@ do:
         freesynergy.net:summary: Script - sends by the chosen channel, only the approved copy block `block` (exactly what the sender read), only after the YES and the choice (for Blinc without a YES, by rule 98 and the gates above); `tracker` creates the issue at the upstream's tracker with the user's account, `git-bug` creates it with git-bug (-F file, labels kind and area) and sends it with `git-bug push bugs` over the SSH remote. Returns the issue id. The step is BLOCKED by its `if:` for Kanidm and every target with `ziel.ki == abgelehnt` (agents and bot never send there, the person does by `hand-text`) and for a human sender without the YES (`freigabe.ja`). The helper of the strategy runs it; an agent never calls gh or a browser login. WHO sends is `absender` - a human (first contact always) or, from the second contact on and only where allowed (step `absender-weiche`), openly the bot.
   - hand-text:
       call: hand-text:0.0.18@fs
-      if: '${ $context.channel == "direct" or .input.upstream == "kanidm" or $context.ziel.ki == "abgelehnt" or ($context.freigabe.ja != true and .input.absender != "bot") }'
+      if: '${ (.input.eigenes_repo != true) or $context.channel == "direct" or .input.upstream == "kanidm" or $context.ziel.ki == "abgelehnt" or ($context.freigabe.ja != true and .input.absender != "bot") }'
       with:
         block: ${ $context.block }
       metadata:
