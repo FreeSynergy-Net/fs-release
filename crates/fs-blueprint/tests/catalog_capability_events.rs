@@ -1,4 +1,4 @@
-//! The shipped catalog knows the capability key `events` (fs-interfaces `schema/capabilities.txt`: "events | Events | stable | Events (JSCalendar Event)"); `calendars` is a program name, not a capability, and stays unknown.
+//! The shipped catalog knows the capability key `events` (fs-interfaces `schema/capabilities.txt`: "events | Events | stable | Events (`JSCalendar` Event)"); `calendars` is a program name, not a capability, and stays unknown.
 mod support;
 use fs_blueprint::{check_source, FileCatalog, KitCatalog, Report, Rules};
 use support::{FakeView, TASKS};
