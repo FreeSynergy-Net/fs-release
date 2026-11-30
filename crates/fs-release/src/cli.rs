@@ -45,7 +45,9 @@ enum Sub {
     /// Chain gate: the code reached through the self-pins (release.yml -> _release-publish.yml -> publish-release ...) equals the code at the start head, except the pins (rc 1 = red, 2 = bad input).
     CheckPinChain(crate::pin_chain::PinChainArgs),
     /// `JA am <SHA>` only with the proof of the runner (cost-log row, run record, byte-equal report); rc 1 = refused (hand-written verdict).
-    CheckApproval(ApprovalArgs),
+    CheckApproval(crate::approval::cmd::ApprovalArgs),
+    /// The source gates: one version and one source per own crate (registry), no git dependency on an own repo in a library, no committed patch onto a neighbour (default mode warn).
+    CheckSources(crate::sources::SourcesArgs),
     /// Pack the .mf2 texts of a program: pair check de/en, one catalog per language, the manifest and the date data blob (workflow modul-neu; the same command locally and in CI).
     PackTexts(crate::texts_pack::TextsPackArgs),
     /// Owner swap in GitHub addresses: bestand, ersetzen, nachher (workflow adresse-wechseln).
@@ -87,21 +89,6 @@ struct LiftArgs {
     /// Throw-away git config for local tags.
     #[arg(long, default_value = lift::LOCAL_TAGS)]
     git_config: PathBuf,
-}
-
-#[derive(Args, Clone)]
-struct ApprovalArgs {
-    /// The verdict file (`review-<topic>-opus.md`).
-    verdict: PathBuf,
-    /// The full 40-character SHA that is to be pushed.
-    #[arg(long)]
-    sha: String,
-    /// The run id of the review run (`runid=` of run.sh, last column of the cost log).
-    #[arg(long)]
-    run_id: String,
-    /// The folder of the runner (`api-kosten.log`, `out-*.json`).
-    #[arg(long, default_value = "/srv/FreeSynergy/.scratch/api-runner")]
-    runner_dir: PathBuf,
 }
 
 #[derive(Args, Clone)]
@@ -149,7 +136,8 @@ pub fn main_with(args: Vec<String>) -> i32 {
         Sub::CheckCiTools { dir } => crate::ci_tools::run(&dir),
         Sub::CheckNeutral(a) => crate::neutral::run(&a),
         Sub::CheckPinChain(a) => crate::pin_chain::run(&a),
-        Sub::CheckApproval(a) => check_approval(&a),
+        Sub::CheckApproval(a) => crate::approval::cmd::run(&a),
+        Sub::CheckSources(a) => crate::sources::run(&a),
     }
 }
 
@@ -265,36 +253,4 @@ fn full(l: &LiftArgs, f: &FlowArgs) -> i32 {
     with_ctx(f, &l.repo, &l.release_dir, |ctx| {
         flow::run(&o, ctx, &SystemRunner::default())
     })
-}
-
-fn check_approval(a: &ApprovalArgs) -> i32 {
-    let (verdict, log) = (
-        std::fs::read_to_string(&a.verdict),
-        std::fs::read_to_string(a.runner_dir.join("api-kosten.log")),
-    );
-    let (Ok(verdict), Ok(log)) = (verdict, log) else {
-        println!("RED check-approval: verdict file or cost log not readable");
-        return 1;
-    };
-    let records = crate::approval::run_records(&a.runner_dir, &log, &a.run_id);
-    let ev = crate::approval::Evidence {
-        verdict: &verdict,
-        sha: &a.sha,
-        run_id: &a.run_id,
-        log: &log,
-        records: &records,
-    };
-    match crate::approval::verify(&ev) {
-        Ok(()) => {
-            println!(
-                "GREEN check-approval: JA am {} has a runner proof ({})",
-                a.sha, a.run_id
-            );
-            0
-        }
-        Err(e) => {
-            println!("RED check-approval: {e}");
-            1
-        }
-    }
 }

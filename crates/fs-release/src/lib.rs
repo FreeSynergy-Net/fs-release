@@ -14,5 +14,6 @@ pub mod neutral;
 pub mod pin_chain;
 mod pin_chain_text;
 mod release_path;
+pub mod sources;
 pub mod task;
 pub mod texts_pack;

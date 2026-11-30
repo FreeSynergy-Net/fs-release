@@ -18,6 +18,8 @@ fs-release-chain = { path = "../fs-release-chain" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+cargo-lock = "11"
+toml = "1"
 
 [dev-dependencies]
 tempfile = "3"

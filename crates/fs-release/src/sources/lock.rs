@@ -1,0 +1,84 @@
+//! Pattern: Specification (gate 1: one version and one source per own crate, the source is the registry `freesynergy`; the lock is read by the crate `cargo-lock`).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use cargo_lock::Lockfile;
+
+use super::model::{is_own_name, is_own_url, norm_registry, Finding, Gate, REGISTRY};
+
+/// Findings of the lock `file` (name used in the message).
+pub(crate) fn check_lock(lock: &Path, file: &str) -> Vec<Finding> {
+    let lf = match Lockfile::load(lock) {
+        Ok(l) => l,
+        Err(e) => {
+            return vec![Finding::new(
+                Gate::Lock,
+                file,
+                format!("the lock cannot be read: {e}"),
+            )]
+        }
+    };
+    // name -> (versions, sources) of the packages that come from a source (workspace members have none)
+    let mut seen: BTreeMap<String, (Vec<String>, Vec<String>)> = BTreeMap::new();
+    for p in &lf.packages {
+        let Some(src) = &p.source else { continue };
+        let src = src.to_string();
+        if !(is_own_name(p.name.as_str()) || is_own_url(&src))
+            || p.name.as_str().starts_with("blinc")
+        {
+            continue;
+        }
+        let e = seen.entry(p.name.as_str().to_string()).or_default();
+        push_new(&mut e.0, p.version.to_string());
+        push_new(&mut e.1, src);
+    }
+    let mut out = Vec::new();
+    for (name, (versions, sources)) in seen {
+        if versions.len() > 1 {
+            out.push(Finding::new(
+                Gate::Lock,
+                file,
+                format!(
+                    "`{name}` in {} versions ({}): one version per own crate",
+                    versions.len(),
+                    versions.join(", ")
+                ),
+            ));
+        }
+        if sources.len() > 1 {
+            out.push(Finding::new(
+                Gate::Lock,
+                file,
+                format!(
+                    "`{name}` from {} sources ({}): one source per own crate",
+                    sources.len(),
+                    sources.join(", ")
+                ),
+            ));
+        }
+        for s in &sources {
+            if !is_registry(s) {
+                out.push(Finding::new(
+                    Gate::Lock,
+                    file,
+                    format!("`{name}` comes from `{s}`, not from the registry `freesynergy`"),
+                ));
+            }
+        }
+    }
+    out
+}
+
+fn push_new(v: &mut Vec<String>, s: String) {
+    if !v.contains(&s) {
+        v.push(s);
+    }
+}
+
+fn is_registry(src: &str) -> bool {
+    ["registry+", "sparse+"]
+        .iter()
+        .find_map(|p| src.strip_prefix(p))
+        .is_some_and(|u| norm_registry(u) == REGISTRY)
+}

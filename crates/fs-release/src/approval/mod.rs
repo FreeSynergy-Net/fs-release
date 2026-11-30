@@ -6,6 +6,7 @@
 //! folder `wt/<task>` and wrote, with `Write` to its `BERICHT.md` (the only file a review run may write), a report whose first line names the same
 //! commit and whose rest is byte-equal to the rest of the verdict file. What this does not prove (the log has no MODE column; the files belong to the
 //! same user as the agents) is written down in the workflow step `ja-fuer-kopf`.
+pub mod cmd;
 pub mod reject;
 pub mod runner_log;
 pub mod runner_out;
