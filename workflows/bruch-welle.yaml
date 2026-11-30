@@ -1,9 +1,10 @@
 # bruch-welle: a BREAK (N+1, e.g. 0.1 -> 0.2: a field removed, a signature changed) of a library of ours that the consumers must follow - Glied by Glied in DAG order, abort on red, resume with `ab`.
 # Replaces `pin-kaskade` ONLY for N+1 breaks (W1, versions instead of rev pins). An APPEND (x+1) needs no wave: it is `bibliothek-fassung` and consumers do nothing. A wave goes over the registry versions
 # (the consumer raises its range `0.N` to `0.N+1` and takes the new registry version), never over `git`/`rev` pins; the DAG step stays (the order comes from the real dependencies).
-# Pattern: Published Language (Versioned Interface) - a break is a new major line (0.N+1) of the published interface that consumers adopt in order; deviation: the order comes from a derived DAG, not from the number.
+# Pattern: Published Language (Versioned Interface) - a break is a new major line (0.N+1) of the published interface that consumers adopt in order; deviation: the order comes from a derived DAG, not from the number.  Deviation (in one sentence): the flow is a checklist of steps over tools, not an interface type.
 # Order: `Workflow bruch-welle, parameters ausloeser (repo, tag of the break, e.g. fs-objects v0.2.0), glieder (list of { repo, art (bibliothek | programm), tag, allow, besonderes } in DAG order; programm = end product with Cargo.lock), ab, workdir`. FS profile: see README.md.
 # Rules (kept from `pin-kaskade`, only referenced there): [GATES-KOMPLETT], [NICHT-GELAUFEN-NIE-GRUEN], [BAU-ANMELDEN], [CARGO-UPDATE-DIREKT] (`cargo update -p` directly, not through the build slot), [TOOLCHAIN-ABWEICHUNG], [DEV-DEPS-ZUERST], [PIN-REFS-DIR] (only for the `uses: ...@sha` pins of GitHub Actions, which stay).
+# SPEC NOTE (review M2): steps marked `SPEC (missing: ...)` describe behaviour for which no script or gate exists yet; steps marked `EXISTS` name a tool that exists. The `@fs` calls of this file are specification.
 # Delimitation: the GitHub Actions self pins (`uses: ...@sha`, `pins.rs`, `check-pin-chain`) are another topic and untouched. Python scripts `kaskade-*` and `lock-gleich` are used only while they exist; they are replaced by the Rust gates of fs-release (W1 part 2).
 # Threat model [BEDROHUNGSMODELL]: stops mistakes (a consumer left on the old line, a cycle, a green flow without a gate result); it does not stop someone who can write to fs-crates or the allow list.
 # Loops: a red check step with repeats jumps back at most twice, the third red round goes to `eskalation`; the Glied steps do NOT repeat: red = abort.
@@ -39,7 +40,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Evidence of the break: the `cargo-semver-checks` report of the trigger version against the last version of the same line (the list of broken items; a waiver of `semver-waivers.toml` counts as a break that is allowed once and is named), and the new number is N+1 (`0.N+1.0`). No semver red and no waiver = no break = no wave: the flow ends and names `bibliothek-fassung`. The list is the checklist of the Glieder: each one must say how it follows."
+        freesynergy.net:summary: "SPEC (missing: the call `semver-break-list` has no script; `cargo-semver-checks` runs only in the pull job and prints no list per item to a file). Evidence of the break: the `cargo-semver-checks` report of the trigger version against the last version of the same line (the list of broken items; a waiver of `semver-waivers.toml` counts as a break that is allowed once and is named), and the new number is N+1 (`0.N+1.0`). No semver red and no waiver = no break = no wave: the flow ends and names `bibliothek-fassung`. The list is the checklist of the Glieder: each one must say how it follows."
   - lage:
       call: kaskade-lage:0.0.18@fs
       with:
@@ -54,7 +55,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Script `scripts/kaskade-lage` (read only): proves by `git ls-remote --tags` that the trigger tag exists, that the INDEX line of the trigger version is in fs-crates (a wave never starts before the registry has the new line: `fs-crate-index wait`), and shows the head of every Glied; never from an old clone."
+        freesynergy.net:summary: "SPEC (missing: `scripts/kaskade-lage` is Python and knows no registry and no index line (0 hits for fs-crates / registry / allowed-sources); the registry check needs `fs-crate-index wait` or a Rust port; no new Python, CLAUDE.md 7). Script `scripts/kaskade-lage` (read only): proves by `git ls-remote --tags` that the trigger tag exists, that the INDEX line of the trigger version is in fs-crates (a wave never starts before the registry has the new line: `fs-crate-index wait`), and shows the head of every Glied; never from an old clone."
   - plan:
       call: kaskade-plan:0.0.18@fs
       with:
@@ -66,7 +67,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "THE DAG STEP STAYS: derives the order of the Glieder from the REAL dependencies (Cargo.toml of main of every Glied, blobless clone; every dependency on an own crate of the registry `freesynergy` is mapped to its owner repo by the allow list; known foreign sources of `workflows/kaskade-fremdquellen.txt` are an exception list), builds the edges, sorts topologically with the stable tie order of `glieder`. A git or `rev` dependency on an own repo found here is a FINDING (it should not exist after W1) and is listed, not followed. Result `plan` = { reihenfolge, offen, befunde }."
+        freesynergy.net:summary: "SPEC (missing: `scripts/kaskade-plan` maps git dependencies (`tag`, `rev`) only; mapping registry dependencies to the owner repo through the allow list is new behaviour, to be built in Rust). THE DAG STEP STAYS: derives the order of the Glieder from the REAL dependencies (Cargo.toml of main of every Glied, blobless clone; every dependency on an own crate of the registry `freesynergy` is mapped to its owner repo by the allow list; known foreign sources of `workflows/kaskade-fremdquellen.txt` are an exception list), builds the edges, sorts topologically with the stable tie order of `glieder`. A git or `rev` dependency on an own repo found here is a FINDING (it should not exist after W1) and is listed, not followed. Result `plan` = { reihenfolge, offen, befunde }."
   - plan-check:
       call: kaskade-plan-regeln:0.0.18@fs
       with:
@@ -176,7 +177,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "The consumer raises the version RANGE of the broken crate in its Cargo.toml (`version = \"0.N+1\", registry = \"freesynergy\"`; dev- and build-dependencies FIRST [DEV-DEPS-ZUERST], then the normal ones) and adapts its code to the break (the list `bruch` is the checklist, each item is answered in the commit text). No `git`, no `rev`, no `[patch]`. A library keeps NO Cargo.lock; an end product (art `programm`) moves its lock with `timeout 120 cargo update -p <crate>` DIRECTLY in the worktree [CARGO-UPDATE-DIREKT] and proves `cargo tree -d --workspace --target all`: no duplicate fs crate (two lines of the same crate in two versions = a finding). Neighbours that still stand on the old line are NOT worked around: the wave goes over the OWNER of that neighbour first (`eskalation`)."
+        freesynergy.net:summary: "SPEC (missing: the call `bump-registry-range` has no script; today `lift` moves git tags, not registry ranges). The consumer raises the version RANGE of the broken crate in its Cargo.toml (`version = \"0.N+1\", registry = \"freesynergy\"`; dev- and build-dependencies FIRST [DEV-DEPS-ZUERST], then the normal ones) and adapts its code to the break (the list `bruch` is the checklist, each item is answered in the commit text). No `git`, no `rev`, no `[patch]`. A library keeps NO Cargo.lock; an end product (art `programm`) moves its lock with `timeout 120 cargo update -p <crate>` DIRECTLY in the worktree [CARGO-UPDATE-DIREKT] and proves `cargo tree -d --workspace --target all`: no duplicate fs crate (two lines of the same crate in two versions = a finding). Neighbours that still stand on the old line are NOT worked around: the wave goes over the OWNER of that neighbour first (`eskalation`)."
   - quellen:
       call: quellen-gates:0.0.18@fs
       with:
@@ -190,7 +191,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "The source gates of `fs-release` (see `bibliothek-fassung`, step `quellen`): one version and one source per own crate (registry `freesynergy`), no git dependency on an own repo in a library, no committed `[patch]`, `[replace]` or `path =` onto a neighbour. For an end product the lock check is strict. Not run = not green."
+        freesynergy.net:summary: "EXISTS since this head: `fs-release check-sources` (see `bibliothek-fassung` step `quellen`); call it with `--kind library|program --mode block`. SPEC (missing: no CI step runs it with `block` yet). The source gates of `fs-release` (see `bibliothek-fassung`, step `quellen`): one version and one source per own crate (registry `freesynergy`), no git dependency on an own repo in a library, no committed `[patch]`, `[replace]` or `path =` onto a neighbour. For an end product the lock check is strict. Not run = not green."
   - gates:
       call: gates-komplett:0.0.18@fs
       with:
@@ -364,7 +365,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "End check (read only, fresh clones at the TAGS of the done Glieder): every end product has ONE version of every own crate in its lock, from the registry, and the trigger crate stands on the new line in all of them (no old line left in the graph). A red end check goes to `eskalation` with `ab: null`."
+        freesynergy.net:summary: "SPEC (missing: `scripts/lock-gleich` is Python and checks git tags, not registry versions; the registry mode is new behaviour, to be built in Rust, or replaced by `check-sources --kind program` on the lock). End check (read only, fresh clones at the TAGS of the done Glieder): every end product has ONE version of every own crate in its lock, from the registry, and the trigger crate stands on the new line in all of them (no old line left in the graph). A red end check goes to `eskalation` with `ab: null`."
   - ende-weiter:
       switch:
         - gruen:

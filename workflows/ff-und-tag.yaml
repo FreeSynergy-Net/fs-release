@@ -38,13 +38,26 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "W1 (versions instead of rev pins; replaces the fixed list fs-types, fs-conformance, fs-records): reads the allow list `allowed-sources.txt` of the repo FreeSynergy-Net/fs-crates as `origin/main` WITH the head hash named (`gh api repos/FreeSynergy-Net/fs-crates/contents/allowed-sources.txt` or a fresh `git show origin/main:`; read only, never a stale clone) and parses it with the same rule as the tool (`fs-crate-index`, `allow.rs parse_allow`: `#` starts a comment, a line is `owner/repo first-version package...`). Result `allowed` = { head, repos: [repo name without owner, in file order], packages: { repo: [package...] } }. The repo of this order is a registry crate exactly when its name is in `allowed.repos` (step `eingaben-ableiten`); the file is the single source of truth, no second list in a flow. A file that cannot be read or parsed is red and goes to the person (never an empty list: an empty list would silently skip the index step). Specification like the other @fs calls (a Rust call in `fs-release` follows with the gates, part 2 of W1)."
+        freesynergy.net:summary: "W1 (versions instead of rev pins; replaces the fixed list fs-types, fs-conformance, fs-records): reads the allow list `allowed-sources.txt` of the repo FreeSynergy-Net/fs-crates as `origin/main` WITH the head hash named (`gh api repos/FreeSynergy-Net/fs-crates/contents/allowed-sources.txt` or a fresh `git show origin/main:`; read only, never a stale clone) and parses it with the same rule as the tool (`fs-crate-index`, `allow.rs parse_allow`: `#` starts a comment, a line is `owner/repo first-version package...`). Result `allowed` = { head, repos: [repo name without owner, in file order], from: { repo: [major, minor, patch] of the first version of its line }, packages: { repo: [package...] } }; SPEC (missing: the call `allowed-sources-read` has no script yet, `fs-crate-index` has `parse_allow` in Rust but no subcommand that prints this result). The repo of this order is a registry crate exactly when its name is in `allowed.repos` AND the tag is not below `allowed.from[repo]` (a lower tag is never entered by the pull job: git case, no index line comes; step `eingaben-ableiten`); the file is the single source of truth, no second list in a flow. A file that cannot be read or parsed is red and goes to the person (never an empty list: an empty list would silently skip the index step). Specification like the other @fs calls (a Rust call in `fs-release` follows with the gates, part 2 of W1)."
+  - allow-weiter:
+      switch:
+        - gruen:
+            when: '${ $context.allowed != null and ($context.allowed.red // false) == false and ($context.allowed.repos | type) == "array" }'
+            then: eingaben-ableiten
+        - sonst:
+            then: eskalation
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow (review M1) - a list that cannot be read or parsed, or no result, goes to `eskalation`: it is NEVER taken as `registry = false` (that would skip the index step silently). Only a readable list goes on to `eingaben-ableiten`."
   - eingaben-ableiten:
       set:
-        registry: '${ (.input.repo | split("/") | last) as $r | if .input.registry_crate != null then (.input.registry_crate == true) else (((.input.registry_crates // $context.allowed.repos) | index($r)) != null) end }'
+        registry: '${ (.input.repo | split("/") | last) as $r | if .input.registry_crate != null then (.input.registry_crate == true) else ((((.input.registry_crates // $context.allowed.repos) | index($r)) != null) and ((.input.registry_crates != null) or ((.input.tag | ltrimstr("v") | split(".") | map(tonumber)) >= ($context.allowed.from[$r] // [0,0,0])))) end }'
         pakete: '${ .input.pakete == true }'
         erstkette_ok: '${ .input.erstkette_ok == true }'
-        hinweise: '${ (.input.repo | split("/") | last) as $r | (if .input.registry_crate != null then (.input.registry_crate == true) else (((.input.registry_crates // $context.allowed.repos) | index($r)) != null) end) as $reg | [ (if .input.pakete == true then "paketname-gleich: runs" else "paketname-gleich: SKIPPED, input pakete is not true (a repo that builds rpm and deb sets pakete: true)" end), (if $reg then "index-zeile: runs (registry crate)" else "index-zeile: not applicable, the repo is not a registry crate (input registry_crate or the list registry_crates)" end) ] }'
+        hinweise: '${ (.input.repo | split("/") | last) as $r | (if .input.registry_crate != null then (.input.registry_crate == true) else ((((.input.registry_crates // $context.allowed.repos) | index($r)) != null) and ((.input.registry_crates != null) or ((.input.tag | ltrimstr("v") | split(".") | map(tonumber)) >= ($context.allowed.from[$r] // [0,0,0])))) end) as $reg | [ (if .input.pakete == true then "paketname-gleich: runs" else "paketname-gleich: SKIPPED, input pakete is not true (a repo that builds rpm and deb sets pakete: true)" end), (if $reg then "index-zeile: runs (registry crate)" else "index-zeile: not applicable, the repo is not a registry crate or the tag is below the first version of its allow line (git case, no index line will come; input registry_crate or the list registry_crates)" end) ] }'
       export:
         as: '${ $context + { eingaben: . } }'
       metadata:
