@@ -12,6 +12,8 @@
 
 mod allow;
 mod capnp_reader;
+mod cargo_rule;
+pub mod cli;
 mod finding;
 mod mode;
 mod reader;

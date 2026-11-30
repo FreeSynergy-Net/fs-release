@@ -12,6 +12,8 @@ publish = false
 toml = "0.9"
 globset = "0.4"
 walkdir = "2"
+# Rule C reads the dependency graph the way cargo resolves it (already in the lock of this workspace).
+cargo_metadata = "0.18"
 
 [dev-dependencies]
 tempfile = "3"
