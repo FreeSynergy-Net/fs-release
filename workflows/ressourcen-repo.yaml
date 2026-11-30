@@ -90,6 +90,16 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "Script - the board card of this run in fs-tasks (`timeout 15 fs-tasks list` first, then add, claim, in-progress; a note per interim state, done at the end). Specification, no script yet (`board-card`)."
+  - ausgenommen-start:
+      call: ausgenommen-start:0.0.18@fs
+      export:
+        as: '${ $context + { ausgenommen: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Starts the list `ausgenommen` of the run as empty (`[]`), so that every later read (`anlegen`, `regel-check`, `readme`, `karten-ausgenommen`) finds an exported value; `lizenz-umsetzen` replaces it with the entries left out by the license verdict. Specification, no script yet."
   - anlegen:
       call: ressourcen-anlegen-ai:0.0.18@fs
       with:
@@ -263,14 +273,14 @@ do:
         repo: ${ .input.repo }
         urteil: ${ $context.lizenz }
       export:
-        as: '${ $context + { ausgenommen: [ $context.lizenz.eintraege[] | select(.verdict != "ja") ] } }'
+        as: '${ $context + { ausgenommen: . } }'
       metadata:
         freesynergy.net:actor: ai
         freesynergy.net:actor-type: Service
         freesynergy.net:bot-seat: ressourcen-repo.lizenz-umsetzen
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Take every entry with `nein` or `vorerst-draussen` out of the repo head (folder and README row; the register keeps one line \"left out, reason\"); no entry is deleted from the sources outside the repo. The list `ausgenommen` stays in the context for the cards. Then back through `regel-check`, `readme-check` and `lesbarkeit` for the changed head; `lizenz-einmal` then jumps over the license round, the review reads the delta."
+        freesynergy.net:summary: "Take every entry with `nein` or `vorerst-draussen` out of the repo head (folder and README row; the register keeps one line \"left out, reason\"); no entry is deleted from the sources outside the repo. The list `ausgenommen` stays in the context for the cards. The call returns the list of the left-out entries (`ausgenommen`, each with verdict and reason). Then back through `regel-check`, `readme-check` and `lesbarkeit` for the changed head; `lizenz-einmal` then jumps over the license round, the review reads the delta."
       then: regel-check
   - kopf:
       call: resolve-head:0.0.18@fs
@@ -290,7 +300,7 @@ do:
             when: '${ ($workflow.input.erwartete_laeufe // []) | length == 0 }'
             then: karte-ci-zuerst
         - mit-ci:
-            then: continue
+            then: push-privat
       metadata:
         freesynergy.net:actor: machine
         freesynergy.net:actor-type: Service
