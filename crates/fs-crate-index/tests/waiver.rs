@@ -171,3 +171,19 @@ fn the_shipped_file_names_exactly_the_one_case() {
     assert_eq!(p[0].types, ["BasicType", "CommandKind"]);
     assert!(p[0].reason.contains("ADR 0093"));
 }
+
+/// Live find (first CI run, run 46363787763): the runner forces colour, so the real output has `ESC[1mFailed in:ESC[0m`, repeated type lines and progress lines around.
+#[test]
+fn the_real_coloured_output_of_the_ci_runner_is_read() {
+    let mut w = entered();
+    let real = "--- failure enum_marked_non_exhaustive: enum marked #[non_exhaustive] ---\n\n\u{1b}[1mDescription:\u{1b}[0m\nA public enum has been marked.\n        ref: https://x\n       impl: https://y\n\n\u{1b}[1mFailed in:\u{1b}[0m\n  enum CommandKind in /home/runner/work/fs-types/fs-types/crates/fs-types/src/types_capnp.rs:1566\n  enum CommandKind in /home/runner/work/fs-types/fs-types/crates/fs-types/src/types_capnp.rs:1566\n  enum BasicType in /home/runner/work/fs-types/fs-types/crates/fs-types/src/types_capnp.rs:11\n\u{1b}[1m\u{1b}[32m    Building\u{1b}[0m fs-types v0.0.8 (current)\n\u{1b}[1m\u{1b}[31m     Summary\u{1b}[0m semver requires new major version: 1 major and 0 minor checks failed\n";
+    let data = w.root.join("real.txt");
+    fs::write(&data, real).unwrap();
+    let bin = w.root.join("real.sh");
+    fs::write(&bin, format!("#!/bin/sh\ncat {}\nexit 1\n", data.display())).unwrap();
+    ok(&run(&w.root, "chmod", &["+x", bin.to_str().unwrap()], &[]));
+    let o = call(&mut w, bin.clone(), "0.0.8", &pass()).unwrap();
+    assert!(matches!(o, Outcome::Waived(..)), "{}", o.line("demo-base"));
+    // the same real text for another version stays red
+    assert!(call(&mut w, bin, "0.0.9", &pass()).is_err());
+}
