@@ -122,9 +122,9 @@ in_workdir() { cd "${GITHUB_WORKSPACE:-.}/$(plan_get workdir)"; }
 
 dist_dir() { mkdir -p "${GITHUB_WORKSPACE:-$PWD}/dist"; printf '%s/dist\n' "${GITHUB_WORKSPACE:-$PWD}"; }
 
-# pkg_dir PKG -> absolute directory of the cargo package PKG.
+# pkg_dir PKG -> absolute directory of the cargo package PKG (both separators: cargo metadata gives D:\a\x\Cargo.toml on Windows).
 pkg_dir() {
-  cargo metadata --format-version 1 --no-deps | jq -r --arg p "$1" '[.packages[] | select(.name == $p) | .manifest_path | sub("/Cargo.toml$"; "")][0] // empty'
+  cargo metadata --format-version 1 --no-deps | jq -r --arg p "$1" '[.packages[] | select(.name == $p) | .manifest_path | sub("[/\\\\]Cargo[.]toml$"; "")][0] // empty'
 }
 
 # --- Artefact file names (rule: see DESIGN.md "File names") ---
