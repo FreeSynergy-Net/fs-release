@@ -283,14 +283,14 @@ do:
         repo: ${ .input.repo }
         urteil: ${ $context.lizenz }
       export:
-        as: '${ $context + { ausgenommen: . } }'
+        as: '${ $context + { ausgenommen: [ $context.lizenz.eintraege[] | select(.verdict != "ja") ] } }'
       metadata:
         freesynergy.net:actor: ai
         freesynergy.net:actor-type: Service
         freesynergy.net:bot-seat: ressourcen-repo.lizenz-umsetzen
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Take every entry with `nein` or `vorerst-draussen` out of the repo head (folder and README row; the register keeps one line \"left out, reason\"); no entry is deleted from the sources outside the repo. The list `ausgenommen` stays in the context for the cards. The call returns the list of the left-out entries (`ausgenommen`, each with verdict and reason). Then back through `regel-check`, `readme-check` and `lesbarkeit` for the changed head; `lizenz-einmal` then jumps over the license round, the review reads the delta."
+        freesynergy.net:summary: "Take every entry with `nein` or `vorerst-draussen` out of the repo head (folder and README row; the register keeps one line \"left out, reason\"); no entry is deleted from the sources outside the repo. The list `ausgenommen` stays in the context for the cards. Then back through `regel-check`, `readme-check` and `lesbarkeit` for the changed head; `lizenz-einmal` then jumps over the license round, the review reads the delta."
       then: regel-check
   - kopf:
       call: resolve-head:0.0.18@fs
