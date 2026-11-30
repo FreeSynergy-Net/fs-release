@@ -100,6 +100,16 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "Starts the list `ausgenommen` of the run as empty (`[]`), so that every later read (`anlegen`, `regel-check`, `readme`, `karten-ausgenommen`) finds an exported value; `lizenz-umsetzen` replaces it with the entries left out by the license verdict. Specification, no script yet."
+  - lizenz-start:
+      call: lizenz-start:0.0.18@fs
+      export:
+        as: '${ $context + { lizenz: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Starts the license verdict of the run as empty (`null`), so that `lizenz-einmal` finds an exported value on its first read (loop-carried read); `lizenz-herkunft` replaces it with the verdict per entry. Specification, no script yet."
   - anlegen:
       call: ressourcen-anlegen-ai:0.0.18@fs
       with:
