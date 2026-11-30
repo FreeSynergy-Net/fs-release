@@ -1060,6 +1060,7 @@ version = "0.0.18"
 dependencies = [
  "cargo-lock",
  "clap",
+ "fs-crate-index",
  "fs-neutral-check",
  "fs-release-chain",
  "fs-texts-pack",

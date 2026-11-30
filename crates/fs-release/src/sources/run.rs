@@ -10,6 +10,7 @@ use clap::Args;
 use super::lock::check_lock;
 use super::manifest::{check_config, check_manifest};
 use super::model::{Finding, Kind, Mode};
+use super::own::Own;
 
 /// The source gates of a checkout: one version and one source per own crate (registry `freesynergy`), no git dependency on an own repo in a library, no committed patch onto a neighbour.
 #[derive(Args, Clone)]
@@ -23,15 +24,18 @@ pub struct SourcesArgs {
     /// `off` (nothing), `warn` (print, rc 0) or `block` (a finding is rc 1).
     #[arg(long, default_value = "warn")]
     mode: String,
+    /// `allowed-sources.txt` of the registry repo `fs-crates`: its packages are the own crates (without it no crate is own by name; an own git URL or the registry as source still counts).
+    #[arg(long)]
+    allow: Option<PathBuf>,
 }
 
 /// All findings of the three gates in `dir` (the lock only when `Cargo.lock` is at the root).
 #[must_use]
-pub fn check(dir: &Path, kind: Kind) -> Vec<Finding> {
+pub fn check(dir: &Path, kind: Kind, own: &Own) -> Vec<Finding> {
     let mut out = Vec::new();
     let lock = dir.join("Cargo.lock");
     if lock.is_file() {
-        out.extend(check_lock(&lock, "Cargo.lock"));
+        out.extend(check_lock(&lock, "Cargo.lock", own));
     }
     let mut files = Vec::new();
     walk(dir, dir, &mut files);
@@ -41,9 +45,9 @@ pub fn check(dir: &Path, kind: Kind) -> Vec<Finding> {
             continue;
         };
         if rel.file_name().is_some_and(|n| n == "Cargo.toml") {
-            out.extend(check_manifest(&text, &rel, kind));
+            out.extend(check_manifest(&text, &rel, kind, own));
         } else {
-            out.extend(check_config(&text, &rel));
+            out.extend(check_config(&text, &rel, own));
         }
     }
     out
@@ -88,7 +92,14 @@ pub fn run(a: &SourcesArgs) -> i32 {
     if mode == Mode::Off {
         return 0;
     }
-    let findings = check(&a.dir, kind);
+    let own = match own_of(a.allow.as_deref()) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("fs-release check-sources: {e}");
+            return 2;
+        }
+    };
+    let findings = check(&a.dir, kind, &own);
     let tag = if mode == Mode::Block { "red" } else { "warn" };
     for f in &findings {
         println!("{tag}: [{}] {}: {}", f.gate.name(), f.file, f.message);
@@ -99,4 +110,13 @@ pub fn run(a: &SourcesArgs) -> i32 {
         a.mode
     );
     i32::from(mode == Mode::Block && !findings.is_empty())
+}
+
+/// The own crates from the allow list file (none without a file).
+fn own_of(allow: Option<&Path>) -> Result<Own, String> {
+    let Some(p) = allow else {
+        return Ok(Own::none());
+    };
+    let text = fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    Own::from_allow_list(&text).map_err(|e| format!("{}: {e}", p.display()))
 }

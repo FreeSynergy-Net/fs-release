@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::fs;
 
-use fs_release::sources::{check, Finding, Gate, Kind};
+use fs_release::sources::{check, Finding, Gate, Kind, Own};
 use tempfile::TempDir;
 
 pub const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -22,12 +22,24 @@ pub fn tree(files: &[(&str, &str)]) -> TempDir {
 
 /// The findings of one gate in a checkout.
 pub fn of(files: &[(&str, &str)], kind: Kind, gate: Gate) -> Vec<Finding> {
+    of_own(files, kind, gate, &own())
+}
+
+/// The findings of one gate with a given list of own crates.
+pub fn of_own(files: &[(&str, &str)], kind: Kind, gate: Gate, own: &Own) -> Vec<Finding> {
     let d = tree(files);
-    check(d.path(), kind)
+    check(d.path(), kind, own)
         .into_iter()
         .filter(|f| f.gate == gate)
         .collect()
 }
+
+/// The own crates of the tests: an allow list as the registry repo writes it.
+pub fn own() -> Own {
+    Own::from_allow_list(ALLOW).unwrap()
+}
+
+pub const ALLOW: &str = "# test list\nFreeSynergy-Net/fs-types 0.0.7 fs-types fs-conformance fs-records\nFreeSynergy-Net/fs-objects 0.1.0 fs-objects\nFreeSynergy-Net/fs-interfaces 0.2.0 fs-interfaces fs-module\nFreeSynergy-Net/fs-capnpc 0.2.3 capnp-compiler # line may be active\n";
 
 /// A lock text: the program `app` and these packages `(name, version, source)`.
 pub fn lock(pkgs: &[(&str, &str, &str)]) -> String {

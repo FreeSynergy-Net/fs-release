@@ -4,12 +4,13 @@ use std::path::{Component, Path};
 
 use toml::{Table, Value};
 
-use super::model::{is_blinc, is_own_name, is_own_url, Finding, Gate, Kind};
+use super::model::{is_blinc, is_own_url, Finding, Gate, Kind};
+use super::own::Own;
 
 const KINDS: [&str; 3] = ["dependencies", "build-dependencies", "dev-dependencies"];
 
 /// Findings of one `Cargo.toml` (`rel` = path relative to the checkout root).
-pub(crate) fn check_manifest(text: &str, rel: &Path, kind: Kind) -> Vec<Finding> {
+pub(crate) fn check_manifest(text: &str, rel: &Path, kind: Kind, own: &Own) -> Vec<Finding> {
     let file = rel.display().to_string();
     let doc: Table = match text.parse() {
         Ok(d) => d,
@@ -30,12 +31,12 @@ pub(crate) fn check_manifest(text: &str, rel: &Path, kind: Kind) -> Vec<Finding>
             }
         }
     }
-    out.extend(patch_findings(&doc, rel, &file));
+    out.extend(patch_findings(&doc, rel, &file, own));
     out
 }
 
 /// Findings of a `.cargo/config(.toml)`: `[patch]` as above, and any `paths` override.
-pub(crate) fn check_config(text: &str, rel: &Path) -> Vec<Finding> {
+pub(crate) fn check_config(text: &str, rel: &Path, own: &Own) -> Vec<Finding> {
     let file = rel.display().to_string();
     let Ok(doc) = text.parse::<Table>() else {
         return vec![Finding::new(
@@ -44,7 +45,7 @@ pub(crate) fn check_config(text: &str, rel: &Path) -> Vec<Finding> {
             "the cargo config cannot be parsed",
         )];
     };
-    let mut out = patch_findings(&doc, rel, &file);
+    let mut out = patch_findings(&doc, rel, &file, own);
     if doc.contains_key("paths") {
         out.push(Finding::new(
             Gate::Patch,
@@ -121,14 +122,14 @@ fn leaves_root(base: &Path, path: &str) -> bool {
 }
 
 /// `[patch.*]` and `[replace]`: red when an entry names an own crate, an own git repo, a path outside the checkout, or the registry `freesynergy` itself.
-fn patch_findings(doc: &Table, rel: &Path, file: &str) -> Vec<Finding> {
+fn patch_findings(doc: &Table, rel: &Path, file: &str, own: &Own) -> Vec<Finding> {
     let mut out = Vec::new();
     if let Some(Value::Table(p)) = doc.get("patch") {
         for (source, entries) in p {
             let own_source = source == "freesynergy" || is_own_url(source);
             if let Value::Table(entries) = entries {
                 for (name, spec) in entries {
-                    if own_source || patched_own(name, spec, rel) {
+                    if own_source || patched_own(name, spec, rel, own) {
                         out.push(Finding::new(Gate::Patch, file, format!("[patch.{source}] replaces `{name}`: a patch is never committed (patch file outside the repo, `cargo --config`)")));
                     }
                 }
@@ -137,7 +138,9 @@ fn patch_findings(doc: &Table, rel: &Path, file: &str) -> Vec<Finding> {
     }
     if let Some(Value::Table(r)) = doc.get("replace") {
         for (name, spec) in r {
-            if patched_own(name, spec, rel) || is_own_name(name.split(':').next().unwrap_or(name)) {
+            if patched_own(name, spec, rel, own)
+                || own.is_name(name.split(':').next().unwrap_or(name))
+            {
                 out.push(Finding::new(
                     Gate::Patch,
                     file,
@@ -149,7 +152,7 @@ fn patch_findings(doc: &Table, rel: &Path, file: &str) -> Vec<Finding> {
     out
 }
 
-fn patched_own(name: &str, spec: &Value, rel: &Path) -> bool {
+fn patched_own(name: &str, spec: &Value, rel: &Path, own: &Own) -> bool {
     let crate_name = real_name(name, spec);
     if is_blinc(crate_name) {
         return false;
@@ -162,5 +165,5 @@ fn patched_own(name: &str, spec: &Value, rel: &Path) -> bool {
         .get("path")
         .and_then(Value::as_str)
         .is_some_and(|p| leaves_root(rel.parent().unwrap_or(Path::new("")), p));
-    is_own_name(crate_name) || git_own || path_out
+    own.is_name(crate_name) || git_own || path_out
 }

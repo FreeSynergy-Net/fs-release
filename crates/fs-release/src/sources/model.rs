@@ -89,11 +89,6 @@ pub(crate) fn is_own_url(url: &str) -> bool {
     url.to_ascii_lowercase().contains("github.com/freesynergy")
 }
 
-/// A crate name of ours. The Blinc fork (`blinc*`) is NOT counted: its source is held by `check_blinc_lock` until it moves into the registry.
-pub(crate) fn is_own_name(name: &str) -> bool {
-    !name.starts_with("blinc") && (name.starts_with("fs-") || name == "capnp-compiler")
-}
-
 /// A git dependency of the Blinc fork: exempt from the git gate (see above).
 pub(crate) fn is_blinc(name: &str) -> bool {
     name.starts_with("blinc")

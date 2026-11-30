@@ -5,10 +5,11 @@ use std::path::Path;
 
 use cargo_lock::Lockfile;
 
-use super::model::{is_own_name, is_own_url, norm_registry, Finding, Gate, REGISTRY};
+use super::model::{is_own_url, norm_registry, Finding, Gate, REGISTRY};
+use super::own::{crates_io_exception, Own};
 
 /// Findings of the lock `file` (name used in the message).
-pub(crate) fn check_lock(lock: &Path, file: &str) -> Vec<Finding> {
+pub(crate) fn check_lock(lock: &Path, file: &str, own: &Own) -> Vec<Finding> {
     let lf = match Lockfile::load(lock) {
         Ok(l) => l,
         Err(e) => {
@@ -24,8 +25,11 @@ pub(crate) fn check_lock(lock: &Path, file: &str) -> Vec<Finding> {
     for p in &lf.packages {
         let Some(src) = &p.source else { continue };
         let src = src.to_string();
-        if !(is_own_name(p.name.as_str()) || is_own_url(&src))
+        // own: by the allow list, by an own git URL, or because it comes from our registry (never by the name prefix)
+        let is_own = own.is_name(p.name.as_str()) || is_own_url(&src) || is_registry(&src);
+        if !is_own
             || p.name.as_str().starts_with("blinc")
+            || crates_io_exception(p.name.as_str(), &src)
         {
             continue;
         }
