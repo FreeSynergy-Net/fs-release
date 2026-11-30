@@ -37,6 +37,8 @@ impl Step for Gates {
             args: vec![
                 "-I".into(),
                 scripts.join("check_blinc_lock.py").display().to_string(),
+                "--approved".into(),
+                scripts.join("blinc-approved.txt").display().to_string(),
                 t.repo_dir.display().to_string(),
             ],
             ..Cmd::default()

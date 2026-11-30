@@ -33,10 +33,12 @@ check_in "blinc-lock: the error counts the packages" "$(cat "$TB/out")" "1 Blinc
 check_in "blinc-lock: the error names approve-blinc.sh" "$(cat "$TB/out")" "approve-blinc.sh"
 check_in "blinc-lock: the error names the approved tag" "$(cat "$TB/out")" "fs-blinc-3"
 # the real approved file is one full-sha line for the current tag
-if python3 -I "$ROOT/scripts/check_blinc_lock.py" - </dev/null >/dev/null; then pass "blinc-lock: real blinc-approved.txt parses"; else fail "blinc-lock: real blinc-approved.txt broken"; fi
+if python3 -I "$ROOT/scripts/check_blinc_lock.py" --approved "$ROOT/scripts/blinc-approved.txt" - </dev/null >/dev/null; then pass "blinc-lock: real blinc-approved.txt parses"; else fail "blinc-lock: real blinc-approved.txt broken"; fi
 # the gate: check_rust_rules.py reads <repo>/Cargo.lock without any switch
 printf '//! Entry.\n//! Pattern: none\nfn main() {}\n' > "$TB/repo/src/main.rs"
-RRL() { python3 -I "$ROOT/scripts/check_rust_rules.py" "$TB/repo" >/dev/null 2>&1; }
+# the checked repo is a copy of the scripts themselves (own checkout: reads its own approved file, no network); the main source has its own cases below
+mkdir -p "$TB/repo/scripts"; cp "$ROOT/scripts/check_rust_rules.py" "$ROOT/scripts/check_blinc_lock.py" "$ROOT/scripts/blinc-approved.txt" "$TB/repo/scripts/"
+RRL() { python3 -I "$TB/repo/scripts/check_rust_rules.py" "$TB/repo" >/dev/null 2>&1; }
 APPROVED_REAL=$(grep -v '^#' "$ROOT/scripts/blinc-approved.txt" | head -1)
 tag=${APPROVED_REAL% *}; sha=${APPROVED_REAL#* }
 lock "blinc_app=$B?tag=$tag#$sha" > "$TB/repo/Cargo.lock"; RRL && pass "rules: lock with the approved Blinc passes the gate" || fail "rules: approved lock must pass"
@@ -178,7 +180,7 @@ done
 python3 -I "$ROOT/scripts/check_blinc_lock.py" --approved "$RA" - </dev/null >/dev/null && pass "blinc-extra: real blinc-approved.txt loads" || fail "blinc-extra: real blinc-approved.txt must load"
 # the gate through check_rust_rules.py: EXTRA without approval is red, with approval green
 printf '//! Entry.\n//! Pattern: none\nfn main() {}\n' > "$TB/repo/src/main.rs"
-lockx "$CORE_OK" "$N_OK" > "$TB/repo/Cargo.lock"; if python3 -I "$ROOT/scripts/check_rust_rules.py" "$TB/repo" >/dev/null 2>&1; then fail "rules: EXTRA package without approval must fail the gate"; else pass "rules: EXTRA package without approval fails the gate"; fi
+lockx "$CORE_OK" "$N_OK" > "$TB/repo/Cargo.lock"; if RRL; then fail "rules: EXTRA package without approval must fail the gate"; else pass "rules: EXTRA package without approval fails the gate"; fi
 # approve-blinc.sh add-extra / remove-extra against local fork repos (directory = <base>/<name>)
 XB="$TB/forks"; mkdir -p "$XB"; G() { git -C "$XB/blinc_noise" -c user.name=t -c user.email=t@example.org "$@"; }
 git init -q "$XB/blinc_noise"; G commit -q --allow-empty -m upstream; UP=$(G rev-parse HEAD)
@@ -210,3 +212,55 @@ AX remove-extra blinc_noise fs-blinc_noise-0.1.0-2 >/dev/null; check_lacks "appr
 check_in "approve-blinc.sh remove-extra leaves the other extra line" "$(cat "$TB/s/blinc-approved.txt")" "fs-blinc_noise-0.1.0-1"
 if AX remove-extra blinc_noise fs-blinc_noise-0.1.0-2 >/dev/null 2>&1; then fail "approve-blinc.sh remove-extra: an unapproved line must fail"; else pass "approve-blinc.sh remove-extra: an unapproved line fails"; fi
 FS_BLINC_URL="$TB/bl" bash "$TB/s/approve-blinc.sh" replace fs-blinc-9 >/dev/null; check_in "approve-blinc.sh replace keeps the extra lines" "$(cat "$TB/s/blinc-approved.txt")" "extra blinc_noise fs-blinc_noise-0.1.0-1"
+# --- the approval as DATA from fs-release main (default source): head sha once, then the file at exactly that sha ---
+# A local repo stands in for GitHub (--approved-from); an HTTP server on a local port for raw.githubusercontent.com (--raw-base). No network.
+MS="$TB/main-src"; git init -q -b main "$MS"; mkdir -p "$MS/scripts"
+printf 'fs-blinc-3 %s\n' "$S3" > "$MS/scripts/blinc-approved.txt"
+GM() { git -C "$MS" -c user.name=t -c user.email=t@example.org "$@"; }
+GM add -A; GM commit -q -m approved; HEAD1=$(GM rev-parse HEAD)
+export FS_BLINC_RETRY_WAIT=0
+MAIN() { python3 -I "$ROOT/scripts/check_blinc_lock.py" "$@" - >"$TB/out" 2>&1; }
+LOCKOK=$(lock "blinc_app=$B?tag=fs-blinc-3#$S3"); LOCKBAD=$(lock "blinc_app=$B?tag=fs-blinc-2#$S2")
+printf '%s\n' "$LOCKOK" | MAIN --approved-from "$MS" && pass "main-data: local source repo is green" || fail "main-data: local source must be green: $(cat "$TB/out")"
+check_in "main-data: the log names the head sha" "$(cat "$TB/out")" "blinc-approved: read from $MS @ $HEAD1"
+printf '%s\n' "$LOCKBAD" | MAIN --approved-from "$MS" && fail "main-data: an unapproved tag must be red" || pass "main-data: an unapproved tag is red with the main source"
+# every failure is RED (exit 1, an ERROR line naming the cause), never "empty and go on"
+red() { local what=$1 want=$2; shift 2; if printf '%s\n' "$LOCKOK" | MAIN "$@"; then fail "main-data: $what must be red (was green)"; else [ $? = 1 ] && pass "main-data: $what is red" || fail "main-data: $what: exit code not 1"; check_in "main-data: $what names the cause" "$(cat "$TB/out")" "$want"; fi; }
+red "unreachable source" "cannot read the head of main" --approved-from "$TB/does-not-exist"
+GM mv scripts/blinc-approved.txt scripts/x.txt; GM commit -q -m gone
+red "approved file missing at the head" "no scripts/blinc-approved.txt at" --approved-from "$MS"
+GM mv scripts/x.txt scripts/blinc-approved.txt; : > "$MS/scripts/blinc-approved.txt"; GM add -A; GM commit -q -m empty
+red "empty file" "has no entry" --approved-from "$MS"
+printf '# only a comment\n' > "$MS/scripts/blinc-approved.txt"; GM add -A; GM commit -q -m comment
+red "file with comments only" "has no entry" --approved-from "$MS"
+printf 'fs-blinc-3 %s\nbad line\n' "$S3" > "$MS/scripts/blinc-approved.txt"; GM add -A; GM commit -q -m broken
+red "unparsable line" "expected" --approved-from "$MS"
+check_in "main-data: an error names the head sha" "$(cat "$TB/out")" "fs-release main head $(GM rev-parse HEAD)"
+printf 'fs-blinc-3 %s\n' "$S3" > "$MS/scripts/blinc-approved.txt"; GM add -A; GM commit -q -m fixed
+# head not 40-hex / ls-remote failing: a stub git first in PATH
+mkdir -p "$TB/fakegit"; printf '#!/usr/bin/env bash\ncase "$*" in *ls-remote*) printf "%%s\\trefs/heads/main\\n" "$FAKE_HEAD";; *) exec /usr/bin/env -i PATH="%s" git "$@";; esac\n' "$PATH" > "$TB/fakegit/git"; chmod +x "$TB/fakegit/git"
+PATH="$TB/fakegit:$PATH" FAKE_HEAD=abc123 red "head sha not 40-hex" "is not 40-hex" --approved-from "$MS"
+PATH="$TB/fakegit:$PATH" FAKE_HEAD="" red "empty ls-remote answer" "unexpected ls-remote answer" --approved-from "$MS"
+# HTTP path: raw.githubusercontent.com stand-in (python3 -m http.server on a free local port); 200 green, 404 / refused / empty body red
+HEAD2=$(GM rev-parse HEAD); WS="$TB/web"; mkdir -p "$WS/$HEAD2/scripts"; cp "$MS/scripts/blinc-approved.txt" "$WS/$HEAD2/scripts/"
+PORT=$((20000 + RANDOM % 20000)); (cd "$WS" && exec python3 -I -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1) & SRV=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.3; done
+printf '%s\n' "$LOCKOK" | MAIN --approved-from "$MS" --raw-base "http://127.0.0.1:$PORT" && pass "main-data: HTTP 200 for <head>/scripts/blinc-approved.txt is green" || fail "main-data: HTTP source must be green: $(cat "$TB/out")"
+printf '%s\n' "$LOCKBAD" | MAIN --approved-from "$MS" --raw-base "http://127.0.0.1:$PORT" && fail "main-data: HTTP source, unapproved tag must be red" || pass "main-data: HTTP source, unapproved tag is red"
+mkdir -p "$WS/empty"; red "HTTP 404 (not 200)" "HTTP Error 404" --approved-from "$MS" --raw-base "http://127.0.0.1:$PORT/empty"
+: > "$WS/$HEAD2/scripts/blinc-approved.txt"; red "HTTP 200 with an empty body" "has no entry" --approved-from "$MS" --raw-base "http://127.0.0.1:$PORT"
+kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null || true
+red "HTTP source not reachable (connection refused)" "cannot read http://127.0.0.1:$PORT" --approved-from "$MS" --raw-base "http://127.0.0.1:$PORT"
+# the default without any option reads GitHub, and an option mix is refused
+if printf '%s\n' "$LOCKOK" | MAIN --approved "$TB/approved.txt" --approved-from "$MS"; then fail "main-data: --approved together with --approved-from must be refused"; else pass "main-data: --approved together with --approved-from is refused"; fi
+# check_rust_rules.py on a foreign repo takes the main source: unreachable = red, never skipped (Cargo.lock present)
+mkdir -p "$TB/foreign/src" "$TB/foreign/scripts"; printf '//! Entry.\n//! Pattern: none\nfn main() {}\n' > "$TB/foreign/src/main.rs"; printf '%s\n' "$LOCKOK" > "$TB/foreign/Cargo.lock"
+cp "$ROOT/scripts/check_rust_rules.py" "$ROOT/scripts/check_blinc_lock.py" "$TB/"
+out=$(env -u FS_BLINC_RETRY_WAIT PATH="$TB/fakegit:$PATH" FAKE_HEAD=abc123 python3 -I "$TB/check_rust_rules.py" "$TB/foreign" 2>&1) && fail "main-data: rules on a foreign repo with an unreadable main source must be red" || pass "main-data: rules on a foreign repo with an unreadable main source is red"
+check_in "main-data: the rules error names blinc-approved" "$out" "blinc-approved:"
+# MUTANT: "error -> empty, go on" (the retry helper returns "" instead of raising) must make the unreachable-source case NOT red, i.e. the cases above would fail
+sed 's|raise ApprovedError(f"{what}: {err}")|return ""|' "$ROOT/scripts/check_blinc_lock.py" > "$TB/mutant.py"
+if cmp -s "$TB/mutant.py" "$ROOT/scripts/check_blinc_lock.py"; then fail "main-data mutant: the mutation did not apply (pattern gone)"; else
+  printf '%s\n' "$LOCKOK" | python3 -I "$TB/mutant.py" --approved-from "$TB/does-not-exist" - >"$TB/out" 2>&1 || true
+  if grep -q "cannot read the head" "$TB/out"; then fail "main-data mutant: the mutant still reports the cause; the red cases above prove nothing: $(cat "$TB/out")"; else pass "main-data mutant: error -> empty-and-go-on loses the cause (the red cases above fail on it; only the empty-file check still holds it red): $(head -c 120 "$TB/out")"; fi
+fi

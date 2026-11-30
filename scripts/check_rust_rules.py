@@ -30,13 +30,18 @@ Checks (exit 1 on any violation):
 import hashlib, importlib.util, re, subprocess, sys, tomllib
 from pathlib import Path
 
+BLINC_APPROVED = None     # --blinc-approved FILE: a local approved file for every repo (developer tools); None = main of fs-release (own checkout: own file)
+
 def _blinc_lock_errors(repo: Path):
     """Cargo.lock of every repo: Blinc only from the approved fs-blinc tag (scripts/check_blinc_lock.py, scripts/blinc-approved.txt).
     Only the root lock is read (known limit: nested locks, e.g. scripts/typing-test/inject/, are not). A repo with Blinc in its
     lock also may not hide a replacement in `.cargo/config(.toml)` (`paths`, `[source.*] replace-with`): always on, no switch."""
     spec = importlib.util.spec_from_file_location("check_blinc_lock", Path(__file__).resolve().parent / "check_blinc_lock.py")
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-    errors = mod.check_repo_lock(repo)
+    # no option = the approval of fs-release main (data, with the head sha in the log); fs-release's OWN checkout reads its own file,
+    # so a change to blinc-approved.txt is testable before it lands (only when the checked repo IS the checkout of this script)
+    own = repo.resolve() == Path(__file__).resolve().parent.parent
+    errors = mod.check_repo_lock(repo, BLINC_APPROVED or (mod.APPROVED if own else None))
     lock = repo / "Cargo.lock"
     if lock.is_file() and mod.lock_has_blinc(lock.read_text(encoding="utf-8")):
         for name in ("config.toml", "config"):
@@ -233,7 +238,10 @@ def check(repo: Path):
     return errors, warns
 
 def main():
-    repos = [Path(a) for a in sys.argv[1:]] or [Path.cwd()]
+    global BLINC_APPROVED
+    args = sys.argv[1:]
+    if args[:1] == ["--blinc-approved"] and len(args) >= 2: BLINC_APPROVED, args = Path(args[1]), args[2:]
+    repos = [Path(a) for a in args] or [Path.cwd()]
     total = 0
     for r in repos:
         e, w = check(r)

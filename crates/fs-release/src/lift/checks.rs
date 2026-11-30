@@ -84,9 +84,18 @@ impl Task<LiftEnv<'_>> for Rules {
     }
 
     fn run(&self, env: &LiftEnv) -> Result<String, Stop> {
+        // Same approval as the `lock-gate` step: the file of the fs-release checkout (the CI gate reads main).
+        let approved = env.opts.approved.clone().unwrap_or_else(|| {
+            env.opts
+                .release_dir
+                .join("scripts")
+                .join("blinc-approved.txt")
+        });
         let args = vec![
             "-I".to_string(),
             env.script("check_rust_rules.py"),
+            "--blinc-approved".to_string(),
+            approved.display().to_string(),
             env.opts.repo_dir.display().to_string(),
         ];
         verdict("rules", &env.exec("python3", args, vec![])?)

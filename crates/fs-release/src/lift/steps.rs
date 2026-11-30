@@ -162,9 +162,14 @@ impl Task<LiftEnv<'_>> for LockGate {
 
     fn run(&self, env: &LiftEnv) -> Result<String, Stop> {
         let mut args = vec!["-I".to_string(), env.script("check_blinc_lock.py")];
-        if let Some(f) = &env.opts.approved {
-            args.extend(["--approved".to_string(), f.display().to_string()]);
-        }
+        // The developer tool reads the approval of its own fs-release checkout (reviewed), as before; the CI gate reads main.
+        let local = env.opts.approved.clone().unwrap_or_else(|| {
+            env.opts
+                .release_dir
+                .join("scripts")
+                .join("blinc-approved.txt")
+        });
+        args.extend(["--approved".to_string(), local.display().to_string()]);
         args.push(env.opts.repo_dir.display().to_string());
         let o = env.exec("python3", args, vec![])?;
         if o.ok() {
