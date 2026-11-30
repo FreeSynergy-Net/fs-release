@@ -152,3 +152,16 @@ fn a_broken_workspace_is_an_error_not_silence() {
     assert_eq!(r.errors.len(), 1, "{:?}", r.errors);
     assert_eq!(r.code(Mode::Block), 2);
 }
+
+#[test]
+fn toolkit_behind_an_optional_feature_is_found() {
+    // The default build has no toolkit; the feature `headless` pulls it in (fs-components-replay): the graph of all features counts.
+    let deps = "[dependencies]\nblinc-stub = { path = \"../blinc-stub\", optional = true }\n[features]\nheadless = [\"dep:blinc-stub\"]\n";
+    let d = workspace(
+        &[TOOLKIT, ("replay", deps)],
+        "[neutral]\nblinc-crates = [\"blinc-stub\"]\n",
+    );
+    let got = lines(d.path());
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(got[0].contains("C: replay -> blinc-stub"), "{}", got[0]);
+}
