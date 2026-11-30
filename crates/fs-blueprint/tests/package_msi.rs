@@ -1,4 +1,4 @@
-//! Pattern: Golden master (the WiX source and the stage folder of `package msi app|module|data` are read back as XML and as files; the UpgradeCode is pinned) – runs on every system, no WiX needed.
+//! Pattern: Golden master (the `WiX` source and the stage folder of `package msi app|module|data` are read back as XML and as files; the `UpgradeCode` is pinned) – runs on every system, no `WiX` needed.
 mod common;
 use common::{cli, data, scratch};
 use fs_blueprint::package_msi::{upgrade_code, Art};
