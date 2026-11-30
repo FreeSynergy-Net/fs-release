@@ -103,7 +103,7 @@ if A add fs-blinc-8 >/dev/null 2>&1; then fail "approve-blinc.sh: add of a missi
 A replace fs-blinc-9 >/dev/null; check_lacks "approve-blinc.sh replace leaves only that tag" "$(cat "$TB/s/blinc-approved.txt")" "fs-blinc-9.1"
 python3 -I "$ROOT/scripts/check_blinc_lock.py" --approved "$TB/s/blinc-approved.txt" - </dev/null >/dev/null && pass "approve-blinc.sh output is read by the loader" || fail "approve-blinc.sh output must load"
 # ---- class EXTRA: the four fork crates (blinc_noise, blinc_canvas_kit, blinc_portal_ui, blinc_node_editor) from FreeSynergy-Net ----
-# Fixtures only: the four forks and their tags do not exist yet, nothing here is in the real blinc-approved.txt.
+# Fixtures only (made-up shas); the real file blinc-approved.txt is checked separately below.
 XO="git+https://github.com/FreeSynergy-Net"
 SN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; SC=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; SB=cccccccccccccccccccccccccccccccccccccccc
 printf 'fs-blinc-3.2 %s\nextra blinc_noise fs-blinc_noise-0.1.0-1 %s  # base %s\nextra blinc_canvas_kit fs-blinc_canvas_kit-0.5.1-1 %s  # base %s\n' "$S3" "$SN" "$SB" "$SC" "$SB" > "$TB/approved.txt"
@@ -136,6 +136,13 @@ lx_bad "an EXTRA name from the CORE URL is red" "$CORE_OK" "blinc_noise 0.1.0 $B
 lx_bad "a second blinc_core from project-blinc next to EXTRA is red" "$CORE_OK" "$N_OK" "blinc_core 0.6.0 git+https://github.com/project-blinc/Blinc.git?rev=$SX#$SX"
 lx_bad "two CORE sources next to EXTRA stay red" "$CORE_OK" "$N_OK" "blinc_app 0.6.0 $B?tag=fs-blinc-3.1#$SX"
 lx_bad "EXTRA path dependency (no source) is red" "$CORE_OK" "blinc_noise 0.1.0 "
+# rule "one source per EXTRA name" itself: -1 AND -2 are both approved here, so only the rule can turn the lock red
+printf 'fs-blinc-3.2 %s\nextra blinc_noise fs-blinc_noise-0.1.0-1 %s  # base %s\nextra blinc_noise fs-blinc_noise-0.1.0-2 %s  # base %s\n' "$S3" "$SN" "$SB" "$SB" "$SB" > "$TB/approved.txt"
+N_OK2="blinc_noise 0.1.0 $XO/blinc_noise?tag=fs-blinc_noise-0.1.0-2#$SB"
+lx_ok  "two approved tags of one EXTRA name: the lock holds one (-1) is green" "$CORE_OK" "$N_OK"
+lx_ok  "two approved tags of one EXTRA name: the lock holds the other (-2) is green" "$CORE_OK" "$N_OK2"
+lx_bad "two approved tags of one EXTRA name: the lock holds both is red" "$CORE_OK" "$N_OK" "$N_OK2"
+check_in "blinc-extra: the two-sources error names the package" "$(cat "$TB/out")" "two sources for blinc_noise"
 # the approval is missing
 printf 'fs-blinc-3.2 %s\n' "$S3" > "$TB/approved.txt"
 lx_bad "EXTRA package without any approval is red" "$CORE_OK" "$N_OK"
@@ -159,8 +166,16 @@ check_in "blinc-extra: the expired error names name, tag and date" "$(cat "$TB/o
 if lockx "blinc_noise 0.1.0 $XO/blinc_noise?tag=fs-blinc_noise-0.1.0-2#$SC" | LK; then fail "blinc-extra: any expired entry makes the gate red"; else pass "blinc-extra: any expired entry makes the gate red, also for the other tag"; fi
 if lockx | LK; then fail "blinc-extra: expiry is red also for a lock without Blinc"; else pass "blinc-extra: expiry is red for every repo"; fi
 unset BLINC_TODAY
-# the real file still has no extra line (the forks do not exist yet) and still loads
-if grep -q '^extra ' "$ROOT/scripts/blinc-approved.txt"; then fail "blinc-extra: real blinc-approved.txt must not carry extra lines before the forks exist"; else pass "blinc-extra: real blinc-approved.txt has no extra lines yet"; fi
+# the real file carries exactly the four fork approvals (tag, full sha, base) and loads
+RA="$ROOT/scripts/blinc-approved.txt"
+[ "$(grep -c '^extra ' "$RA")" = 4 ] && pass "blinc-extra: real blinc-approved.txt has exactly four extra lines" || fail "blinc-extra: real blinc-approved.txt must have exactly four extra lines"
+for l in "blinc_noise fs-blinc_noise-0.1.0-1 38e109ac11845699e6537b8ed0170f44fe451fad  # base 38e109ac11845699e6537b8ed0170f44fe451fad" \
+  "blinc_canvas_kit fs-blinc_canvas_kit-0.5.1-1 d45fec2cd1991e4ce1a956826006ed5feb82570d  # base 09031aa934328313ed4488060b56f58897ae73bb" \
+  "blinc_portal_ui fs-blinc_portal_ui-0.1.0-1 8f6808831f7fe49d18c997c6ffc37b6666d134f4  # base 41c40a9e3da33148eb789e096debbd8ac9eb56a8" \
+  "blinc_node_editor fs-blinc_node_editor-0.1.0-1 587f4e001926f29ed0278769a46afa2dac5329cc  # base 248be85d54d2c0b1b02e872a02a1e43a962373e0"; do
+  grep -qxF "extra $l" "$RA" && pass "blinc-extra: real file has extra ${l%% *}" || fail "blinc-extra: real file lacks the line of extra ${l%% *}"
+done
+python3 -I "$ROOT/scripts/check_blinc_lock.py" --approved "$RA" - </dev/null >/dev/null && pass "blinc-extra: real blinc-approved.txt loads" || fail "blinc-extra: real blinc-approved.txt must load"
 # the gate through check_rust_rules.py: EXTRA without approval is red, with approval green
 printf '//! Entry.\n//! Pattern: none\nfn main() {}\n' > "$TB/repo/src/main.rs"
 lockx "$CORE_OK" "$N_OK" > "$TB/repo/Cargo.lock"; if python3 -I "$ROOT/scripts/check_rust_rules.py" "$TB/repo" >/dev/null 2>&1; then fail "rules: EXTRA package without approval must fail the gate"; else pass "rules: EXTRA package without approval fails the gate"; fi
@@ -171,6 +186,7 @@ G tag fs-blinc_noise-0.1.0-1                                  # tag directly on 
 G commit -q --allow-empty -m deps; FORK=$(G rev-parse HEAD); G tag -a -m x fs-blinc_noise-0.1.0-2   # annotated tag on a child of upstream
 G commit -q --allow-empty -m more; G commit -q --allow-empty -m more2; DEEP=$(G rev-parse HEAD); G tag fs-blinc_noise-0.1.0-3
 G tag fs-blinc_noise-0.1.0-9 "$UP"
+G tag fs-blinc_noise-0.1-1 "$UP"                              # tag of a wrong form: only write_checked refuses it
 cp "$ROOT/scripts/check_blinc_lock.py" "$TB/s/"
 AX() { FS_BLINC_EXTRA_URL="$XB" bash "$TB/s/approve-blinc.sh" "$@"; }
 printf '# header\nfs-blinc-3.2 %s\n' "$S3" > "$TB/s/blinc-approved.txt"
@@ -187,6 +203,9 @@ if AX add-extra blinc_noise fs-blinc_noise-0.1.0-2 "$UP" "$UP" >/dev/null 2>&1; 
 if AX add-extra blinc_noise fs-blinc_noise-0.1.0-7 "$UP" "$UP" >/dev/null 2>&1; then fail "approve-blinc.sh add-extra: a missing tag must fail"; else pass "approve-blinc.sh add-extra: a missing tag fails"; fi
 if AX add-extra blinc_noise fs-blinc_noise-0.1.0-1 "${UP:0:12}" "$UP" >/dev/null 2>&1; then fail "approve-blinc.sh add-extra: a short sha must fail"; else pass "approve-blinc.sh add-extra: a short sha fails"; fi
 if AX add-extra blinc_noise fs-blinc_canvas_kit-0.5.1-1 "$UP" "$UP" >/dev/null 2>&1; then fail "approve-blinc.sh add-extra: a tag of another name must fail"; else pass "approve-blinc.sh add-extra: a tag of another name fails"; fi
+cp "$TB/s/blinc-approved.txt" "$TB/s/before.txt"
+if AX add-extra blinc_noise fs-blinc_noise-0.1-1 "$UP" "$UP" >/dev/null 2>&1; then fail "approve-blinc.sh add-extra: a tag of a wrong form must be refused"; else pass "approve-blinc.sh add-extra: a tag of a wrong form is refused (write_checked)"; fi
+cmp -s "$TB/s/before.txt" "$TB/s/blinc-approved.txt" && pass "approve-blinc.sh add-extra: the refused write leaves the old file" || fail "approve-blinc.sh add-extra: a refused write must leave the old file"
 AX remove-extra blinc_noise fs-blinc_noise-0.1.0-2 >/dev/null; check_lacks "approve-blinc.sh remove-extra takes the line out" "$(cat "$TB/s/blinc-approved.txt")" "0.1.0-2"
 check_in "approve-blinc.sh remove-extra leaves the other extra line" "$(cat "$TB/s/blinc-approved.txt")" "fs-blinc_noise-0.1.0-1"
 if AX remove-extra blinc_noise fs-blinc_noise-0.1.0-2 >/dev/null 2>&1; then fail "approve-blinc.sh remove-extra: an unapproved line must fail"; else pass "approve-blinc.sh remove-extra: an unapproved line fails"; fi

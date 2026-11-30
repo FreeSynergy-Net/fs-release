@@ -4,3 +4,7 @@
 fs-blinc-3.1 cf925af1230dafdb06598d8c33c4b1c9f00b13a9
 fs-blinc-3 8a0251b2105a070626ad8390cd14d7ef7483c0f5  # expires 2026-12-15
 fs-blinc-3.2 cd3e196eca4dd68360bd5f86fa35355a7f5eec4a
+extra blinc_noise fs-blinc_noise-0.1.0-1 38e109ac11845699e6537b8ed0170f44fe451fad  # base 38e109ac11845699e6537b8ed0170f44fe451fad
+extra blinc_canvas_kit fs-blinc_canvas_kit-0.5.1-1 d45fec2cd1991e4ce1a956826006ed5feb82570d  # base 09031aa934328313ed4488060b56f58897ae73bb
+extra blinc_portal_ui fs-blinc_portal_ui-0.1.0-1 8f6808831f7fe49d18c997c6ffc37b6666d134f4  # base 41c40a9e3da33148eb789e096debbd8ac9eb56a8
+extra blinc_node_editor fs-blinc_node_editor-0.1.0-1 587f4e001926f29ed0278769a46afa2dac5329cc  # base 248be85d54d2c0b1b02e872a02a1e43a962373e0
