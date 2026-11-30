@@ -1,9 +1,9 @@
-//! Pattern: Template method – one WiX skeleton (`render`), the kind (app, module, data) only fills in the target folder and the file list; the file list of a module or data package is the one of the RPM (`RpmSpec`), mapped by an Adapter to the Windows layout. Deviation: a function with an enum instead of subclasses (no state, three fixed cases).
+//! Pattern: Template method – one `WiX` skeleton (`render`), the kind (app, module, data) only fills in the target folder and the file list; the file list of a module or data package is the one of the RPM (`RpmSpec`), mapped by an Adapter to the Windows layout. Deviation: a function with an enum instead of subclasses (no state, three fixed cases).
 //!
 //! ADR 0069 (Windows addendum, draft) and `ENTSCHEID-schnitt` (3): one MSI per machine below the anchor `C:\Program Files\FreeSynergy\`.
 //! app → `FreeSynergy\<bin>.exe`, module → `FreeSynergy\modules\<name>\service.exe` (+ `catalog\`, texts), data → `FreeSynergy\programs\<name>\`.
 //! No `Permission` element anywhere: files inherit the folder rights of `Program Files` (measured in WH0: owner SYSTEM, users read and execute only).
-//! The UpgradeCode is fixed per kind and name (UUID version 5): the same package of a later version replaces the old one, a different package never does.
+//! The `UpgradeCode` is fixed per kind and name (UUID version 5): the same package of a later version replaces the old one, a different package never does.
 
 use crate::package_module::{MODULES_LIBEXEC, MODULES_SHARE};
 use crate::package_rpm::PROGRAMS_DIR;
@@ -52,10 +52,10 @@ impl Art {
     }
 }
 
-/// One file of the MSI: its place below the root folder (forward slashes) and where WiX reads it from.
+/// One file of the MSI: its place below the root folder (forward slashes) and where `WiX` reads it from.
 pub struct Entry {
     pub rel: String,
-    /// The `Source` of the `File` element, with WiX variables (`$(var.Stage)\service.exe`).
+    /// The `Source` of the `File` element, with `WiX` variables (`$(var.Stage)\service.exe`).
     pub source: String,
 }
 
@@ -65,7 +65,7 @@ pub struct Staged {
     pub bytes: Vec<u8>,
 }
 
-/// The fixed UpgradeCode of a package: UUID v5 of `kind:name` in the URL namespace of the project.
+/// The fixed `UpgradeCode` of a package: UUID v5 of `kind:name` in the URL namespace of the project.
 #[must_use]
 pub fn upgrade_code(art: Art, name: &str) -> String {
     let key = format!("https://freesynergy.net/msi-upgrade/{}/{name}", art.word());
@@ -131,7 +131,7 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// The WiX source (`main.wxs`). Variables the caller gives to `candle`: `Version` (x.y.z) always; `name` is the package (UpgradeCode), `inner` the module or program name (the folder); `Stage` for module and data. `cargo wix` gives `Version` and `CargoTargetBinDir` for an app.
+/// The `WiX` source (`main.wxs`). Variables the caller gives to `candle`: `Version` (x.y.z) always; `name` is the package (`UpgradeCode`), `inner` the module or program name (the folder); `Stage` for module and data. `cargo wix` gives `Version` and `CargoTargetBinDir` for an app.
 #[must_use]
 pub fn render(art: Art, name: &str, inner: &str, product: &str, entries: &[Entry]) -> String {
     let mut sorted: Vec<&Entry> = entries.iter().collect();

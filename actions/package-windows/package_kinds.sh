@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pattern: Template method - the Windows packager for kind module and data: ONE MSI per machine below C:\Program Files\FreeSynergy\ (modules\<name>\service.exe, programs\<name>\).
 # The file list is the one of the RPM (`fs-blueprint package msi`); here only the build, the check of the binary and candle + light. Sourced by package.sh after lib.sh.
+# shellcheck disable=SC2154  # name, version, core, dist, bins, ARCH and TRIPLE are set by package.sh, which sources this file
 set -euo pipefail
 
 # pe_ok FILE -> a plain file that starts with the PE magic "MZ" (never a link: the path is OUR build output).
