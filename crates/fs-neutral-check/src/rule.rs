@@ -22,9 +22,14 @@ pub const NAMES: [&str; 10] = [
     "blinc", "egui", "bevy", "winit", "wgpu", "gtk", "qt", "iced", "slint", "taffy",
 ];
 /// The types and functions of T2 (exact, case-sensitive identifiers).
-pub const TYPES: [&str; 5] = ["Div", "ElementBuilder", "AppWidget", "Stateful", "flex_row"];
-/// More T2 identifiers (kept apart so that both lists stay short).
-pub const TYPES_MORE: [&str; 1] = ["flex_col"];
+pub const TYPES: [&str; 6] = [
+    "Div",
+    "ElementBuilder",
+    "AppWidget",
+    "Stateful",
+    "flex_row",
+    "flex_col",
+];
 /// The units of T3.
 pub const UNITS: [&str; 7] = ["px", "sp", "dp", "pt", "rem", "vh", "vw"];
 
@@ -86,7 +91,7 @@ impl Rule for ToolkitTypes {
     fn words(&self, text: &str) -> Vec<String> {
         let mut out: Vec<String> = text
             .split(|c: char| !is_ident(c))
-            .filter(|w| TYPES.contains(w) || TYPES_MORE.contains(w))
+            .filter(|w| TYPES.contains(w))
             .map(str::to_string)
             .collect();
         for (at, _) in text.match_indices("div(") {
@@ -132,13 +137,22 @@ impl Rule for ToolkitUnits {
                 i += 1;
             }
             let glued = start > 0 && is_ident(chars[start - 1]);
+            let number_end = i;
+            while i < chars.len() && chars[i] == ' ' {
+                i += 1;
+            }
             let unit_start = i;
             while i < chars.len() && chars[i].is_alphabetic() {
                 i += 1;
             }
-            let unit: String = chars[unit_start..i].iter().collect();
+            let unit: String = chars[unit_start..i]
+                .iter()
+                .collect::<String>()
+                .to_lowercase();
             if !glued && UNITS.contains(&unit.as_str()) {
                 out.push(chars[start..i].iter().collect());
+            } else {
+                i = number_end;
             }
         }
         out

@@ -81,6 +81,15 @@ fn t3_lpx_and_em_are_allowed() {
 }
 
 #[test]
+fn t3_space_and_case_are_still_units() {
+    assert_eq!(
+        t3("12 px and 12PX and 3 Rem"),
+        vec!["12 px", "12PX", "3 Rem"]
+    );
+    assert!(t3("12 em 12 lpx 5 points 7 x").is_empty(), "expected none");
+}
+
+#[test]
 fn t3_no_number_or_no_unit_is_no_hit() {
     assert!(
         t3("px sp 12 12x 12pxx x86px 3 points").is_empty(),

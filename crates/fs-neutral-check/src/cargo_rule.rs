@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
 use cargo_metadata::camino::Utf8PathBuf;
-use cargo_metadata::{DependencyKind, MetadataCommand};
+use cargo_metadata::{CargoOpt, DependencyKind, MetadataCommand};
 
 use crate::finding::Finding;
 
@@ -59,7 +59,9 @@ pub fn check(root: &Path, allowed: &[String]) -> Result<Vec<Finding>, String> {
             .map_err(|e| format!("{}: {e}", root.display()))?,
     )
     .map_err(|p| format!("{}: not UTF-8", p.display()))?;
+    // All features: the graph a user can build, not only the default one (a toolkit behind an optional feature counts).
     let meta = MetadataCommand::new()
+        .features(CargoOpt::AllFeatures)
         .current_dir(root)
         .exec()
         .map_err(|e| format!("cargo metadata: {e}"))?;

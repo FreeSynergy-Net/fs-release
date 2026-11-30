@@ -47,6 +47,17 @@ pub fn load(root: &Path) -> Settings {
         }
     };
     let neutral = doc.get("neutral");
+    let mut errors = Vec::new();
+    if let Some(t) = neutral.and_then(toml::Value::as_table) {
+        for k in t
+            .keys()
+            .filter(|k| !["allow", "blinc-crates"].contains(&k.as_str()))
+        {
+            errors.push(format!(
+                ".fs-rules.toml: unknown key `[neutral] {k}` (known: blinc-crates, allow)"
+            ));
+        }
+    }
     let blinc_crates = neutral
         .and_then(|n| n.get("blinc-crates"))
         .and_then(toml::Value::as_array)
@@ -59,7 +70,7 @@ pub fn load(root: &Path) -> Settings {
         .and_then(|n| n.get("allow"))
         .and_then(toml::Value::as_array)
         .map_or(&[][..], Vec::as_slice);
-    let (mut allows, mut errors) = (Vec::new(), Vec::new());
+    let mut allows = Vec::new();
     for (i, e) in entries.iter().enumerate() {
         let text_of = |k: &str| {
             e.get(k)

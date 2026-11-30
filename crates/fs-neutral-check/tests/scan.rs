@@ -213,3 +213,23 @@ fn a_rule_switched_off_hides_its_finding() {
     let only: Vec<Box<dyn Rule>> = vec![Box::new(ToolkitNames)];
     assert_eq!(scan_with(d.path(), &only).findings.len(), 1);
 }
+
+#[test]
+fn unknown_key_in_neutral_is_an_error() {
+    let d = TempDir::new().unwrap();
+    put(
+        d.path(),
+        ".fs-rules.toml",
+        "[neutral]\nblinc-crate = [\"a\"]\n",
+    );
+    let r = scan(d.path());
+    assert_eq!(r.errors.len(), 1, "{:?}", r.errors);
+    assert!(r.errors[0].contains("blinc-crate"), "{}", r.errors[0]);
+    assert_eq!(r.code(Mode::Warn), 2);
+    put(
+        d.path(),
+        ".fs-rules.toml",
+        "[neutral]\nblinc-crates = []\n[[neutral.allow]]\npath = \"x\"\nreason = \"r\"\n",
+    );
+    assert_eq!(scan(d.path()).errors.len(), 0, "known keys are fine");
+}
