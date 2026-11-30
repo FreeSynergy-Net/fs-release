@@ -109,6 +109,7 @@ do:
       with:
         repo: ${ .input.repo }
         art: ${ .input.art }
+        ausgenommen: ${ $context.ausgenommen // [] }
       export:
         as: '${ $context + { regelcheck: . } }'
       metadata:
