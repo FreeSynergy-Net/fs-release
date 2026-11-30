@@ -44,6 +44,12 @@ name = "person"
 kind = "standard"
 tags = ["0.0.1", "0.0.3"]
 
+# Art 1 (standard): the event standard of the repo fs-module-event (the module is called `event`, the RPM `fs-module-event`; JSCalendar Event, RFC 8984). Tags of the repo (git ls-remote --tags 2026-11-30): v0.0.1 (annotated, ^{} = 5370845bc7f2607f99a630e7961cf063125bd551). Needed so that a program package (fs-calendars) gets `Requires: fs-module-event >= 0.0.1`.
+[[module]]
+name = "event"
+kind = "standard"
+tags = ["0.0.1"]
+
 # Art 3 (components): crates of fs-components (tag v0.0.29): `task_card` in fs-components-widgets, the board in fs-components-kanban.
 [[module]]
 name = "task-card"
