@@ -20,6 +20,12 @@ applies; there is no copy in the repo). Measuring counts cost and tokens per run
 `python3 -I scripts/measure-prompts.py --since <date>` (5 build and 5 review runs before and after the date; without `--since`
 the mean size and cost per kind).
 
+## Reading and inventory orders
+
+**DE.** Ein Lese- oder Inventur-Auftrag (nur lesen, Bericht in eine Datei) nennt zusätzlich: **Stand = `origin/main` des Repos, der Kopf-Hash steht im Bericht.** Ein lokaler Klon darf alt sein; liest der Agent nur lokal, steht das im Bericht („lokal, Stand `<hash>`, `origin/main` nicht geprüft“). Abfragen an crates.io und GitHub laufen nur mit `gh` oder `curl` plus `jq`, **kein Python** (CLAUDE.md §7); der Agent setzt dazu den Header `User-Agent`. Was nicht geprüft wurde, steht als „ungeprüft“ da, nie geraten.
+
+**EN.** A reading or inventory order (read only, report into one file) also states: **state = `origin/main` of the repo, the head hash is named in the report.** A local clone may be old; if the agent read only locally, the report says so ("local, state `<hash>`, `origin/main` not checked"). Queries to crates.io and GitHub use `gh` or `curl` plus `jq` only, **no Python** (CLAUDE.md section 7); the agent sets a `User-Agent` header. What was not checked is marked "ungeprüft", never guessed.
+
 ## Template (each at most 12 lines)
 
 Build:
