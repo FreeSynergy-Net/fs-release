@@ -170,7 +170,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends -o "Dir::Cache::archives=$ARCHIVES" $PACKAGES
           # the cache step (a post step as the runner user) must be able to read what apt wrote
           sudo chmod -R a+rX "$ARCHIVES"
-      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@27df8dd9d482e807738741f78afec2fbcf815238
+      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@8329fd3ae33d7fe3f471954966f2e87446e91493
         with:
           toolchain: pinned
           components: rustfmt,clippy
@@ -204,7 +204,7 @@ jobs:
       - name: Gates (fmt, clippy pedantic, test, FreeSynergy coding rules - ADR 0043)
         id: gates-fmt-clippy
         continue-on-error: true
-        uses: FreeSynergy-Net/fs-release/actions/gates@27df8dd9d482e807738741f78afec2fbcf815238
+        uses: FreeSynergy-Net/fs-release/actions/gates@8329fd3ae33d7fe3f471954966f2e87446e91493
         with:
           working-directory: ${{ inputs.working-directory }}
           diff-base: ${{ (!inputs.full && startsWith(github.ref, 'refs/heads/unreviewed/')) && 'origin/main' || '' }}
@@ -330,7 +330,7 @@ jobs:
         id: release-plan-probe
         continue-on-error: true
         if: steps.release-inputs.outputs.probe == 'true'
-        uses: FreeSynergy-Net/fs-release/actions/plan@27df8dd9d482e807738741f78afec2fbcf815238
+        uses: FreeSynergy-Net/fs-release/actions/plan@8329fd3ae33d7fe3f471954966f2e87446e91493
         with:
           tag: ${{ steps.release-inputs.outputs.tag }}
           name: ${{ steps.release-inputs.outputs.name }}
