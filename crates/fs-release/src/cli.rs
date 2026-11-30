@@ -41,6 +41,8 @@ enum Sub {
         #[arg(default_value = ".")]
         dir: PathBuf,
     },
+    /// No toolkit (name, type, unit) in the contracts and data of a checkout: schema, forms, blocks (rc 1 = a finding, `--mode warn` keeps rc 0).
+    CheckNeutral(crate::neutral::NeutralArgs),
     /// Chain gate: the code reached through the self-pins (release.yml -> _release-publish.yml -> publish-release ...) equals the code at the start head, except the pins (rc 1 = red, 2 = bad input).
     CheckPinChain(crate::pin_chain::PinChainArgs),
     /// `JA am <SHA>` only with the proof of the runner (cost-log row, run record, byte-equal report); rc 1 = refused (hand-written verdict).
@@ -146,6 +148,7 @@ pub fn main_with(args: Vec<String>) -> i32 {
         Sub::Bump(s) => one(&s, 3),
         Sub::Flow { lift, flow } => full(&lift, &flow),
         Sub::CheckCiTools { dir } => crate::ci_tools::run(&dir),
+        Sub::CheckNeutral(a) => crate::neutral::run(&a),
         Sub::CheckPinChain(a) => crate::pin_chain::run(&a),
         Sub::CheckApproval(a) => check_approval(&a),
     }

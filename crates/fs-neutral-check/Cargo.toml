@@ -1,0 +1,17 @@
+[package]
+name = "fs-neutral-check"
+version = "0.0.18"
+description = "fs-neutral-check: no toolkit (names, types, units) in the contracts and data of a repo; one rule per kind of source (schema, forms, blocks)"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+# Existing first (CLAUDE.md section 8): the TOML parser with spans, the glob matcher and the directory walker are the usual crates (walkdir is already in the lock).
+toml = "0.9"
+globset = "0.4"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
