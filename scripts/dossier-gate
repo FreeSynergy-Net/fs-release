@@ -9,6 +9,12 @@ Table (in a .md file of the dossier, e.g. states.md): header cells `Zustand`, `b
   belegt = `ja`      -> Quelle names a source (not empty, not `-`, not `ohne Vorbild`).
   belegt = `[offen]` -> Quelle says `ohne Vorbild` (own version, eigene Fassung); no source needed.
   anything else      -> red: a state that is neither belegt nor marked `ohne Vorbild`.
+
+Function lists (rule 30.11.2026): every table with the header cell `Funktion` needs the column `unser Modul dafür`
+(which of our modules covers the model's function instead of rebuilding it, e.g. effect pipeline -> workflows,
+calendar chat -> messages, "virtual people" -> people + tasks). A missing column or an empty cell -> red
+`datei:zeile: Funktion: dossier-modulspalte-fehlt`. Filled = a module name, `[neu?] <reason>` (no module fits; the
+reason is required, a bare `[neu?]` is red) or `[unklar]`. Same Zweitvorbild rule as below (only hinweis).
 A file with the line `Rolle: Zweitvorbild` is a second model (e.g. Microsoft Store without a Windows machine):
 its gaps are only hinweis, never red. A folder argument checks its *.md files; files without the table are listed, not checked.
 """
@@ -22,6 +28,41 @@ OWN = "ohne vorbild"
 SEP = re.compile(r":?-{3,}:?")
 SECOND = re.compile(r"^\s*Rolle:\s*Zweitvorbild\s*$", re.M | re.I)
 NO_SOURCE = ("", "-", "—")
+FUNC = "funktion"
+MODCOL = "unser modul dafür"
+MODCODE = "dossier-modulspalte-fehlt"
+
+
+def module_cell_ok(cell):
+    """True when the cell names a module, `[neu?]` with a reason, or `[unklar]`."""
+    t = plain(cell)
+    if t in NO_SOURCE:
+        return False
+    if t.startswith("[neu?]"):
+        return plain(t[len("[neu?]"):]).strip(" :-–—") not in NO_SOURCE
+    return True
+
+
+def func_tables(lines):
+    """[(zeile der Kopfzeile, spalte_da, rows)]; a row is (zeile, funktion, modul-zelle)."""
+    found, i = [], 0
+    while i < len(lines):
+        head = cells(lines[i])
+        sep = cells(lines[i + 1]) if i + 1 < len(lines) else None
+        names = [plain(c) for c in head] if head else []
+        if head and sep and all(SEP.fullmatch(c) for c in sep) and FUNC in names:
+            k, m = names.index(FUNC), (names.index(MODCOL) if MODCOL in names else None)
+            rows, j = [], i + 2
+            while j < len(lines) and cells(lines[j]) is not None:
+                cs = cells(lines[j])
+                rows.append((j + 1, cs[k] if k < len(cs) else "",
+                             (cs[m] if m < len(cs) else "") if m is not None else ""))
+                j += 1
+            found.append((i + 1, m is not None, rows))
+            i = j
+        else:
+            i += 1
+    return found
 
 
 def cells(line):
@@ -109,7 +150,8 @@ def main(argv):
             print(f"{name}: nicht lesbar ({e.__class__.__name__})")
             return 2
         found = tables(text.splitlines())
-        if not found:
+        funcs = func_tables(text.splitlines())
+        if not found and not funcs:
             notes.append(f"{name}: ohne Tabelle Zustand | belegt | Quelle (nicht geprueft)")
             continue
         second = bool(SECOND.search(text))
@@ -122,6 +164,15 @@ def main(argv):
                 counts["rot"] += 1
                 red_lines.append(f"{name}:{line}: {zustand}: {reason}")
 
+        for start, has_col, rows in funcs:
+            found_total += 1
+            if not has_col:
+                blocking(start, "Funktion", f"{MODCODE}: Spalte 'unser Modul dafür' fehlt")
+                continue
+            for line, funktion, modul in rows:
+                if not module_cell_ok(modul):
+                    blocking(line, "Funktion", f"{MODCODE}: Zelle 'unser Modul dafür' leer "
+                             f"oder [neu?] ohne Grund ({funktion.strip() or '(leer)'})")
         for start, rows in found:
             found_total += 1
             if not rows:

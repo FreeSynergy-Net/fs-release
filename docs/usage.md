@@ -472,7 +472,7 @@ Dossier template (flow `dossier`, step `research`; the short dossier of `feature
 `Menübaum (vollständig)` (every main menu opened: entries, order, separators, submenus, check marks / radio groups, disabled entries,
 shortcuts), `Kontextmenüs` (right click on an element and on empty space, per place), `Werkzeugleiste` (buttons in order) and
 `Tastenkürzel`. Source: official documentation screenshots or the real program in a container (concept only, no code, no graphics).
-Rule: what is not proven is written `nicht belegt`, never invented. `feature-liste` takes the section `Menübaum je Vorbild` into the list.
+Every function list also has the column `unser Modul dafür` (module name, `[neu?] <reason>` or `[unklar]`; red `dossier-modulspalte-fehlt`, user rule 30.11.2026). Rule: what is not proven is written `nicht belegt`, never invented. `feature-liste` takes the section `Menübaum je Vorbild` into the list.
 
 Capabilities `fs-components` must offer, so that every program defines its menus freely (a program that follows its model needs all of them):
 

@@ -60,6 +60,10 @@ Workflow dossier, Schritt research. Parameter: frontend=fs-texts, repo=fs-docume
 Quellen und Vorbilder: <Namen/URLs, die erlaubt sind>. Schwerpunkt: <z. B. Kontextmenüs, Kürzel>.
 ```
 
+Dossier format: every function list (table with the header cell `Funktion`, also in `bausteine.md`) has the required column
+`unser Modul dafür` (our module that covers the function instead of a rebuild, e.g. workflows, messages, people + tasks;
+`[neu?] <reason>` if none fits, `[unklar]` if open). Empty or missing: `scripts/dossier-gate` is red `dossier-modulspalte-fehlt`.
+
 ## Before / after: `rev-store-016`
 
 Before (`prompts/rev-store-016.txt`, about 3 KB): role line, branch and delta, "schlank (<= 40 Tool-Aufrufe)", read
