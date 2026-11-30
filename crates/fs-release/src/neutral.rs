@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use clap::Args;
 use fs_neutral_check::Mode;
 
-/// Arguments of `check-neutral`.
+/// No toolkit (name, type, unit) in the contracts and data of a checkout: schema, forms, blocks (rc 1 = a finding, `--mode warn` keeps rc 0).
 #[derive(Args, Clone)]
 pub struct NeutralArgs {
     /// The checkout to scan.

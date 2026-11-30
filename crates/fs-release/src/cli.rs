@@ -41,7 +41,6 @@ enum Sub {
         #[arg(default_value = ".")]
         dir: PathBuf,
     },
-    /// No toolkit (name, type, unit) in the contracts and data of a checkout: schema, forms, blocks (rc 1 = a finding, `--mode warn` keeps rc 0).
     CheckNeutral(crate::neutral::NeutralArgs),
     /// Chain gate: the code reached through the self-pins (release.yml -> _release-publish.yml -> publish-release ...) equals the code at the start head, except the pins (rc 1 = red, 2 = bad input).
     CheckPinChain(crate::pin_chain::PinChainArgs),
