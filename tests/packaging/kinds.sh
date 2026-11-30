@@ -19,14 +19,14 @@ chmod +x "$T/bin/fs-blueprint"
 # --- plan.py
 plan=$(make_plan "$TK/mod" BINARIES=planning-service KIND=module NAME=planning)
 check_in "kinds: module plan has the kind" "$(jq -c .kind <<<"$plan")" '"module"'
-check_in "kinds: module builds Linux RPM only" "$(jq -c '[.linux_formats,.has_windows,.has_macos,.has_arch]' <<<"$plan")" '["rpm",false,false,false]'
+check_in "kinds: module builds the Linux RPM and one Windows MSI, nothing else" "$(jq -c '[.linux_formats,.windows_formats,.has_windows,.has_macos,.has_arch]' <<<"$plan")" '["rpm","msi",true,false,false]'
 check_in "kinds: module keeps both Linux CPUs" "$(jq -c '[.linux_matrix[].arch]' <<<"$plan")" '["x86_64","aarch64"]'
 for bad in "KIND=module BINARIES=planning-service NAME=fs-planning" "KIND=module BINARIES=planning-service" "KIND=module BINARIES=a,b NAME=planning" "KIND=module NAME=planning" "KIND=module BINARIES=planning-service NAME=Pla/ning"; do
   # shellcheck disable=SC2086
   if make_plan "$TK/mod" $bad >/dev/null 2>&1; then fail "kinds: plan must fail for $bad"; else pass "kinds: plan fails for $bad"; fi
 done
 mkdir -p "$T/none"; dplan=$(make_plan "$T/none" KIND=data NAME=fs-tasks)
-check_in "kinds: data plan is noarch (one Linux job)" "$(jq -c '[(.linux_matrix|length), .has_windows, .has_macos, .has_arch, .linux_formats]' <<<"$dplan")" '[1,false,false,false,"rpm"]'
+check_in "kinds: data plan is noarch (one Linux job)" "$(jq -c '[(.linux_matrix|length), .has_windows, .has_macos, .has_arch, .linux_formats]' <<<"$dplan")" '[1,true,false,false,"rpm"]'
 if make_plan "$T/none" KIND=data NAME=fs-tasks BINARIES=x >/dev/null 2>&1; then fail "kinds: data with binaries must fail"; else pass "kinds: data with binaries fails"; fi
 if make_plan "$T/none" KIND=bogus NAME=x BINARIES=x >/dev/null 2>&1; then fail "kinds: unknown kind must fail"; else pass "kinds: unknown kind fails"; fi
 
@@ -75,7 +75,7 @@ out=$(STUB_MAGIC=XYZ STUB_ELF=3e run_kind "$TK/mod" "$plan"); KRC=$(cat "$T/krc"
 
 # K-W1 / MUSS-1: what the plan says out loud (decided in the plan job, before the signing approval)
 plan_out() { (cd "$1" && shift && env TAG=v0.1.1 LINUX_TARGETS=x86_64 WINDOWS_TARGETS=x86_64 MACOS=true "$@" GITHUB_OUTPUT="$T/out" python3 -I "$ROOT/actions/plan/plan.py" 2>&1); }
-check_in "kinds: module says it has no Windows build yet (WIN-b)" "$(plan_out "$TK/mod" BINARIES=planning-service KIND=module NAME=planning)" "::warning::kind module: no Windows package yet"
+check_lacks "kinds: module no longer says that Windows is missing (WIN-b done)" "$(plan_out "$TK/mod" BINARIES=planning-service KIND=module NAME=planning)" "no Windows package yet"
 check_in "kinds: data says it has no SBOM, before the approval" "$(plan_out "$T/none" KIND=data NAME=fs-tasks)" "::notice::kind data: no SBOM"
 # the finalize job: the SBOM step is skipped for data, and a release without *.spdx.json says so in its notes
 # the exact condition (a text search for a part of it would survive `|| true`)

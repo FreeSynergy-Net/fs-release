@@ -4,6 +4,7 @@ use crate::cli::{print, read_catalog, Options};
 use crate::emit::generate::planned_paths;
 use crate::kit::KitCatalog;
 use crate::model::Blueprint;
+use crate::package_msi::{self, Art};
 use crate::package_rpm::{
     filesystem_spec, module_spec, program_spec, release_spec, ModuleInput, PAGES_URL,
 };
@@ -25,6 +26,10 @@ struct Extra {
     binary: Option<PathBuf>,
     name: Option<String>,
     arch: Option<String>,
+    /// `msi KIND`: the files go to an MSI source folder instead of an RPM.
+    msi: Option<Art>,
+    bins: Vec<String>,
+    product: Option<String>,
 }
 
 fn split(words: &[String]) -> Result<(Extra, Vec<String>), String> {
@@ -41,6 +46,9 @@ fn split(words: &[String]) -> Result<(Extra, Vec<String>), String> {
         binary: None,
         name: None,
         arch: None,
+        msi: None,
+        bins: Vec::new(),
+        product: None,
     };
     let (mut rest, mut it) = (Vec::new(), words.iter());
     while let Some(w) = it.next() {
@@ -59,6 +67,8 @@ fn split(words: &[String]) -> Result<(Extra, Vec<String>), String> {
             "--binary" => x.binary = Some(PathBuf::from(v()?)),
             "--name" => x.name = Some(v()?),
             "--arch" => x.arch = Some(v()?),
+            "--bin" => x.bins.extend(v()?.split(',').map(str::to_string)),
+            "--product" => x.product = Some(v()?),
             "--source-date" => {
                 x.source_date = Some(
                     v()?.parse()
@@ -72,6 +82,9 @@ fn split(words: &[String]) -> Result<(Extra, Vec<String>), String> {
 }
 
 fn finish(mut spec: RpmSpec, x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
+    if let Some(art) = x.msi {
+        return msi_source(art, &spec, x, o, out);
+    }
     spec.source_date = x.source_date;
     let dir = o.out_dir.clone().unwrap_or_else(|| PathBuf::from("."));
     let path = spec.write_into(&dir)?;
@@ -79,6 +92,71 @@ fn finish(mut spec: RpmSpec, x: &Extra, o: &Options, out: &mut dyn Write) -> Res
         out,
         "fs-blueprint: made {} (not signed: signing is the CI)",
         path.display()
+    ));
+    Ok(0)
+}
+
+/// `msi module|data`: the same file list as the RPM, written as a stage folder plus `main.wxs` (candle and light make the MSI).
+fn msi_source(
+    art: Art,
+    spec: &RpmSpec,
+    x: &Extra,
+    o: &Options,
+    out: &mut dyn Write,
+) -> Result<i32, String> {
+    let inner = match art {
+        Art::Module => x.name.clone().unwrap_or_default(),
+        _ => spec
+            .name
+            .strip_prefix("fs-")
+            .unwrap_or(&spec.name)
+            .to_string(),
+    };
+    let files = package_msi::staged(art, &inner, spec)?;
+    let product = x.product.clone().unwrap_or_else(|| spec.summary.clone());
+    let wxs = package_msi::render(
+        art,
+        &spec.name,
+        &inner,
+        &product,
+        &package_msi::stage_entries(&files),
+    );
+    let dir = o.out_dir.clone().ok_or("package msi needs --out DIR")?;
+    package_msi::write(&dir, &wxs, &files)?;
+    drop(writeln!(
+        out,
+        "fs-blueprint: made {}/main.wxs and {} staged files (UpgradeCode {})",
+        dir.display(),
+        files.len(),
+        package_msi::upgrade_code(art, &spec.name)
+    ));
+    Ok(0)
+}
+
+/// `msi app --name N --bin B[,B...] --out DIR`: the `wix/main.wxs` that `cargo wix` builds (the binaries come from its build folder).
+fn msi_app(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
+    let name = x
+        .name
+        .as_deref()
+        .ok_or("package msi app needs --name (the cargo package)")?;
+    if x.bins.is_empty() {
+        return Err("package msi app needs at least one --bin".into());
+    }
+    let product = x.product.clone().unwrap_or_else(|| name.to_string());
+    let wxs = package_msi::render(
+        Art::App,
+        name,
+        name,
+        &product,
+        &package_msi::app_entries(&x.bins),
+    );
+    let dir = o.out_dir.clone().ok_or("package msi needs --out DIR")?;
+    package_msi::write(&dir, &wxs, &[])?;
+    drop(writeln!(
+        out,
+        "fs-blueprint: made {}/main.wxs (UpgradeCode {})",
+        dir.display(),
+        package_msi::upgrade_code(Art::App, name)
     ));
     Ok(0)
 }
@@ -184,17 +262,33 @@ fn module(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
 /// The words are wrong, a file cannot be read or the package cannot be made.
 pub fn run_package(words: &[String], out: &mut dyn Write) -> Result<i32, String> {
     let Some((kind, rest)) = words.split_first() else {
-        return Err("package needs a kind: rpm | release | filesystem | module".into());
+        return Err("package needs a kind: rpm | release | filesystem | module | msi".into());
     };
-    let (x, rest) = split(rest)?;
+    let (mut kind, mut rest) = (kind, rest);
+    let mut msi = None;
+    if kind == "msi" {
+        let (art, more) = rest
+            .split_first()
+            .ok_or("package msi needs a kind: app | module | data")?;
+        msi = Some(
+            Art::parse(art)
+                .ok_or_else(|| format!("unknown msi kind {art} (app | module | data)"))?,
+        );
+        (kind, rest) = (art, more);
+    }
+    let (mut x, rest) = split(rest)?;
+    x.msi = msi;
     let o = crate::cli::parse(&rest)?;
     match kind.as_str() {
+        "app" if x.msi.is_some() => msi_app(&x, &o, out),
+        "data" if x.msi.is_some() => rpm(&x, &o, out),
+        "rpm" if x.msi.is_some() => Err("use package msi data BAUPLAN".into()),
         "rpm" => rpm(&x, &o, out),
         "release" => release(&x, &o, out),
         "filesystem" => filesystem(&x, &o, out),
         "module" => module(&x, &o, out),
         other => Err(format!(
-            "unknown package kind {other} (rpm | release | filesystem | module)"
+            "unknown package kind {other} (rpm | release | filesystem | module | msi)"
         )),
     }
 }

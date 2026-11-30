@@ -1,0 +1,98 @@
+# Probe for actions/package-windows (WiX template per kind: app, module, data): builds the MSI of a small fixture with THIS commit's actions
+# (fs-blueprint, candle, light), installs it as a person would (PowerShell, msiexec /i /qn, not from git-bash), and prints the proof into the log:
+# Get-ChildItem and icacls of C:\Program Files\FreeSynergy\... and the uninstall. The fixtures are tests/module-probe (service / app) and
+# crates/fs-blueprint/tests/data/repos/ok (data); the fixture module only borrows the NAME planning (the path in the log), it is not the real module. On a push to `unreviewed/win-w3-*` and by hand. No secrets.
+name: windows-msi-probe
+on:
+  push:
+    branches: ['unreviewed/win-w3-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-msi-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  probe:
+    name: msi ${{ matrix.kind }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: module, workdir: tests/module-probe, name: planning, binaries: probe-service }
+          - { kind: data, workdir: crates/fs-blueprint/tests/data/repos/ok, name: fs-demo, binaries: "" }
+          - { kind: app, workdir: tests/module-probe, name: probe, binaries: probe-service }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup-rust
+        with:
+          toolchain: pinned
+          targets: x86_64-pc-windows-msvc
+          cache-key: windows-msi-probe
+      - if: matrix.kind == 'app'
+        uses: ./actions/install-tools
+        with:
+          tools: cargo-wix@0.3.9
+      - name: fs-blueprint of this commit
+        run: |
+          cargo install --path crates/fs-blueprint --locked --root "$RUNNER_TEMP/fsbp"
+          echo "$RUNNER_TEMP/fsbp/bin" >> "$GITHUB_PATH"
+      - name: plan
+        id: plan
+        env:
+          TAG: v0.1.1
+          KIND: ${{ matrix.kind }}
+          NAME: ${{ matrix.name }}
+          BINARIES: ${{ matrix.binaries }}
+          WORKDIR: ${{ matrix.workdir }}
+          LINUX_TARGETS: x86_64
+          WINDOWS_TARGETS: x86_64
+          MACOS: "false"
+        run: python -I actions/plan/plan.py
+      - name: package-windows (this commit)
+        uses: ./actions/package-windows
+        with:
+          plan: ${{ steps.plan.outputs.plan }}
+          arch: x86_64
+          triple: x86_64-pc-windows-msvc
+      - name: smoke (this commit): msiexec via PowerShell, files, rights, uninstall
+        uses: ./actions/smoke
+        with:
+          plan: ${{ steps.plan.outputs.plan }}
+          format: msi
+      - name: proof in the log (install, list, icacls, uninstall)
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem dist -Filter *.msi | Select-Object -First 1
+          Write-Host "MSI: $($msi.FullName)"
+          $p = Start-Process msiexec -ArgumentList '/i', "`"$($msi.FullName)`"", '/qn', '/norestart' -Wait -PassThru
+          Write-Host "msiexec /i rc=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+          $root = Join-Path ${env:ProgramFiles} 'FreeSynergy'
+          Get-ChildItem -Recurse -Force $root | Select-Object FullName, Length | Format-Table -AutoSize -Wrap | Out-String -Width 220
+          icacls $root
+          Get-ChildItem -Recurse -File $root | ForEach-Object { icacls $_.FullName }
+          $p = Start-Process msiexec -ArgumentList '/x', "`"$($msi.FullName)`"", '/qn', '/norestart' -Wait -PassThru
+          Write-Host "msiexec /x rc=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+          Write-Host "left after uninstall:"; if (Test-Path $root) { Get-ChildItem -Recurse -Force $root | ForEach-Object FullName }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msi-probe-${{ matrix.kind }}
+          path: dist/*.msi
+          if-no-files-found: error
+          retention-days: 3

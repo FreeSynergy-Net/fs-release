@@ -11,7 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib.sh"
 
 smoke_args=${SMOKE_ARGS---version}
 read -ra bins <<<"$(plan_get binaries | tr ',' ' ')"
-[[ ${#bins[@]} -gt 0 ]] || die "the plan lists no binaries - nothing to start"
+[[ ${#bins[@]} -gt 0 || "$(plan_get kind)" == data ]] || die "the plan lists no binaries - nothing to start"
 
 # Who starts the binaries. Empty = the current user. In the container we are root, and a program may (rightly) refuse to
 # run as root (fs-packages does), so deb_inside starts them as a plain user, like a person would.
@@ -78,9 +78,25 @@ zip_package() {
   rm -rf "$tmp"; echo "zip ok"
 }
 
+# msi_kind_package -> kind module/data: install the MSI, the files lie where the host looks (anchor, ADR 0069 addendum), users can read but not write, uninstall removes them.
+# A module service is not started (it needs the host); the start of a real module is the picture test of the workflow picture-acceptance.
+msi_kind_package() {
+  local m=("$DIST"/*.msi) f want n root="/c/Program Files/FreeSynergy"
+  n=$(plan_get name)
+  if [[ "$(plan_get kind)" == module ]]; then want="$root/modules/$n/service.exe"; else want="$root/programs/${n#fs-}/scaffold.toml"; fi
+  for f in "${m[@]}"; do ps_run msiexec /i "$(cygpath -w "$f")" /qn /norestart "/l*v" "$(cygpath -w "$RUNNER_TEMP")\\msi-install.log" || die "msiexec /i $f failed (see msi-install.log)"; done
+  [[ -f "$want" ]] || die "$want is missing after installing the msi"
+  powershell -NoProfile -Command "Get-ChildItem -Recurse -Force '$(cygpath -w "$(dirname "$want")")' | Select-Object FullName,Length | Format-Table -AutoSize -Wrap | Out-String -Width 200; icacls '$(cygpath -w "$want")'"
+  powershell -NoProfile -Command "\$bad = (Get-Acl '$(cygpath -w "$want")').Access | Where-Object { \$_.IdentityReference -match 'Users\$|Everyone|Authenticated Users' -and \$_.FileSystemRights -match 'Write|Modify|FullControl|Delete|ChangePermissions|TakeOwnership' }; if (\$bad) { \$bad | Format-List | Out-String; exit 1 }" || die "$want is writable for users"
+  for f in "${m[@]}"; do ps_run msiexec /x "$(cygpath -w "$f")" /qn /norestart || die "msiexec /x $f failed"; done
+  [[ ! -e "$want" ]] || die "$want is still there after uninstalling the msi"
+  echo "msi ok ($(plan_get kind)): $want"
+}
+
 msi_package() {
   local m=("$DIST"/*.msi) f b exe
   [[ -e "${m[0]}" ]] || die "no .msi in $DIST"
+  case "$(plan_get kind)" in module|data) msi_kind_package; return ;; esac
   for f in "${m[@]}"; do
     ps_run msiexec /i "$(cygpath -w "$f")" /qn /norestart "/l*v" "$(cygpath -w "$RUNNER_TEMP")\\msi-install.log" || die "msiexec /i $f failed (see msi-install.log)"
   done

@@ -26,8 +26,8 @@ WINDOWS = {
 }
 DEFAULT_FORMATS = {
     "linux": {"app": "tar.gz,deb,rpm,appimage,arch", "cli": "tar.gz,deb,rpm,arch", "daemon": "tar.gz,deb,rpm,arch", "module": "rpm", "data": "rpm"},
-    # module/data: Linux RPM only. Windows (WiX template `modules\\<name>\\service.exe`, WIN-b) and macOS are not built yet: no job, never a silent half release.
-    "windows": {"app": "zip,msi,exe", "cli": "zip,msi", "daemon": "zip,msi", "module": "", "data": ""},
+    # module/data: Linux RPM and, per machine, ONE Windows MSI (`fs-blueprint package msi`: modules\\<name>\\service.exe, programs\\<name>\\; x86_64 only, WiX 3 has no arm64). macOS is not built: no job, never a silent half release.
+    "windows": {"app": "zip,msi,exe", "cli": "zip,msi", "daemon": "zip,msi", "module": "msi", "data": "msi"},
     "macos": {"app": "dmg", "cli": "tar.gz", "daemon": "tar.gz", "module": "", "data": ""},
 }
 PACKAGE_KINDS = ("module", "data")  # built by `fs-blueprint package module|rpm`, not by the binary formats
@@ -57,6 +57,14 @@ def matrix(kind, wanted, table):
     return out
 
 
+def msi_matrix():
+    """The Windows jobs of kind module/data: x86_64 only (an MSI of WiX 3 has no arm64 story); a wish for another CPU is said out loud."""
+    m = matrix("windows", env("WINDOWS_TARGETS"), WINDOWS)
+    if any(j["arch"] != "x86_64" for j in m):
+        print("::warning::kind module/data: the Windows MSI is built for x86_64 only; the other windows-targets are ignored")
+    return [j for j in m if j["arch"] == "x86_64"]
+
+
 def cargo_packages(workdir):
     raw = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--no-deps"],
@@ -83,13 +91,14 @@ def main():
         name = env("NAME") or env("GITHUB_REPOSITORY").rsplit("/", 1)[-1]
         if not name:
             fail("kind 'data' needs the input 'name' (the program name)")
+        wmatrix = msi_matrix()
         plan = {
             "tag": tag, "version": version, "version_core": core, "prerelease": "-" in version, "kind": "data",
             "name": name, "binaries": [], "workdir": env("WORKDIR", "."), "blueprint": "scaffold.toml",
-            "linux_formats": "rpm", "windows_formats": "", "macos_formats": "",
+            "linux_formats": "rpm", "windows_formats": DEFAULT_FORMATS["windows"]["data"], "macos_formats": "",
             # the RPM is noarch: ONE Linux job (x86_64) builds it, no aarch64 twin
-            "linux_matrix": [{"arch": "x86_64", "runner": LINUX["x86_64"][0], "triple": LINUX["x86_64"][1]}], "windows_matrix": [],
-            "has_linux": True, "has_windows": False, "has_macos": False, "has_arch": False,
+            "linux_matrix": [{"arch": "x86_64", "runner": LINUX["x86_64"][0], "triple": LINUX["x86_64"][1]}], "windows_matrix": wmatrix,
+            "has_linux": True, "has_windows": bool(wmatrix), "has_macos": False, "has_arch": False,
         }
         # Decided HERE, long before the approval of the signing job: no SBOM for a data package (see README "SBOM per kind"), said out loud, never silent.
         print("::notice::kind data: no SBOM (a data package has no Rust code; cargo sbom would list crates that are not in the RPM, so none is made). The release notes say so.")
@@ -170,8 +179,7 @@ def main():
     }
     linux, windows = matrix("linux", env("LINUX_TARGETS"), LINUX), matrix("windows", env("WINDOWS_TARGETS"), WINDOWS)
     if kind == "module":
-        windows = []  # TODO WIN-b: WiX template, MSI per machine into the anchor; until then no Windows job
-        print("::warning::kind module: no Windows package yet (not built, WIN-b); windows-targets is ignored")
+        windows = msi_matrix()  # one MSI per machine into the anchor (WiX template of fs-blueprint)
         # Decided HERE, before the approval of the signing job: no SBOM for a module yet (cargo sbom lists all platforms and features, not the RPM), said out loud.
         print("::notice::kind module: no SBOM for now (cargo sbom would name crates that are not in the RPM; an exact SBOM comes later). The release notes say so.")
     plan = {

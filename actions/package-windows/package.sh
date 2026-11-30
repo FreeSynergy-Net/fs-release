@@ -14,6 +14,13 @@ in_workdir
 if [[ -x packaging/prepare.sh ]]; then group "prepare"; packaging/prepare.sh; endgroup; fi
 base="$name-$version-windows-$ARCH"
 read -ra bins <<<"$(plan_get binaries | tr ',' ' ')"
+# kind module/data: one MSI per machine from `fs-blueprint package msi` (candle + light), nothing of the zip/exe formats.
+case "$(plan_get kind)" in module|data)
+  # shellcheck source=package_kinds.sh
+  source "$here/package_kinds.sh"
+  msi_kind_package; ls -l "$dist"; exit 0 ;;
+esac
+
 groups=(); group_list   # one entry per cargo package: "<package>TAB<bin,bin>"
 sel=()
 
@@ -39,7 +46,12 @@ make_msi() {
     sel=(); while IFS= read -r _l; do sel+=("$_l"); done < <(wix_select "$p")   # cargo-wix needs -p in ANY workspace, also with one group
     dir=$(pkg_dir "$p")
     # wix/main.wxs lives in the package directory; an existing one (the app repo's own) is never overwritten.
-    [[ -f "$dir/wix/main.wxs" ]] || cargo wix init ${sel[@]+"${sel[@]}"}
+    # kind app: our template (anchor C:\Program Files\FreeSynergy\, fixed UpgradeCode); cli and daemon keep the cargo-wix default.
+    if [[ ! -f "$dir/wix/main.wxs" ]]; then
+      if [[ "$(plan_get kind)" == app ]]; then
+        fs-blueprint package msi app --name "$p" --bin "${g#*$'\t'}" --out "$dir/wix"
+      else cargo wix init ${sel[@]+"${sel[@]}"}; fi
+    fi
     cargo wix --no-build --nocapture --target "$TRIPLE" ${sel[@]+"${sel[@]}"} --install-version "$core" --output "$out"
   done
 }

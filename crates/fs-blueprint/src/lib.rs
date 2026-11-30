@@ -25,6 +25,7 @@ pub mod messages;
 pub mod mf2;
 pub mod model;
 pub mod package_module;
+pub mod package_msi;
 pub mod package_rpm;
 mod package_texts;
 pub mod release_args;
