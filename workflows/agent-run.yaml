@@ -29,6 +29,20 @@ document:
   version: 0.0.18
   title: An agent builds a change in its own worktree, Opus reviews it, a human publishes it
 do:
+  - reste-pruefen:
+      call: check-leftovers:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        branch: ${ .input.branch }
+      export:
+        as: '${ $context + { reste: . } }'
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: agent-run.reste-pruefen
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "[RESTE-PRUEFEN] (CLAUDE.md section 11, user 30.11.2026) MANDATORY FIRST step, before anything new starts (read only, HANDLAUF, no script): in the repo/worktree of the order read `git status`, untracked files, local branches without push (`git branch -vv`, compare with `git ls-remote`), `unreviewed/*` branches without a request/Antrag, begun reports. After an interruption (the sessions end hard when the quota is used up; week boundary: Sunday 18:00) FIRST read what was last done on the branch (log, diff, report, handoff) and whether something is still to finish. Every find is either finished, or put as a card into `.scratch/FEATURES-OFFEN.md`, or noted as obsolete with a reason - never left silently, never silently overwritten, never deleted. Result `reste` (list: ort, art, einordnung) goes into the report; an unclassified find stops the run before `order`."
   - order:
       set:
         repo: ${ .input.repo }
