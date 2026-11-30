@@ -19,6 +19,7 @@
 #   Occasion: fs-capnpc v0.2.3 - first real release chain of that repo, GPG secrets not proven, decision to the user.
 # [KOPF-NEU-LESEN] Every review promise names "exactly this head"; right before a push `main` of the remote is read again (`git ls-remote`), because every new main costs one CI round (steps `kopf-und-ff` first reading, `main-vor-push` directly before `push-ff`; `ja-fuer-kopf`).
 # [BEDROHUNGSMODELL] (r1, K5) `rot_freigabe` and `erstkette_ok` open a gate and are TEXT in the order: whoever writes the order opens the gate (the strategy by the word of the user). Nothing more is claimed: no signature, no proof of the word; the check binds the release only to the run ids (branch) and workflow names (main) it names (`alle-weiter`, `main-ci-weiter`). Same known limit as `check-approval`.
+# [UMGEBUNG-VOR-ERSTEM-TAG] / [PIN-KETTE-VOR-TAG] (workflow-pflege W-pflege-4-karten, 01.12.): directly before `tag` two more mandatory checks - `release-umgebung-pruefen` before the FIRST tag of a repo, `check-pin-chain` before EVERY tag of a caller. Optional inputs: `aufrufer` (true = the repo calls workflows of fs-release; not set = pin chain step skipped and named), `org` (default FreeSynergy-Net).
 document:
   dsl: 1.0.3
   namespace: freesynergy.net
@@ -431,6 +432,66 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "Control flow - directly before `tag`: the first release of a repo without the knowledge of the user (and a dry run) escalates (main stays as landed, no tag); every other repo goes on (a missing result of `erst` is `erstes` unknown and is NOT ok: it escalates too)."
+  - release-umgebung-pruefen:
+      run:
+        workflow:
+          namespace: freesynergy.net
+          name: release-umgebung-pruefen
+          version: 0.0.18
+        input:
+          repos: ${ .input.repo }
+          org: ${ .input.org // "FreeSynergy-Net" }
+          env: release-signing
+          strict: true
+      if: ${ $context.erst.erstes == true }
+      export:
+        as: '${ $context + { umgebung: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "[UMGEBUNG-VOR-ERSTEM-TAG] MANDATORY before the FIRST tag of a repo (`erst.erstes == true`), directly after `erst-weiter`: runs the existing read only workflow `release-umgebung-pruefen` (script `scripts/check_release_env.sh`, GET calls of `gh api` only; referenced, not copied) with `strict: true` for exactly this repo: environment `release-signing` exists, required reviewer >= 1, tag rule `v*`, GPG_PRIVATE_KEY and GPG_PASSPHRASE as ENVIRONMENT secrets (names only, never values). Result in `umgebung` (rc, line of the repo). Occasion: release of fs-module-event v0.0.1 red because the environment `release-signing` had no secrets (8e, 30.11.); `secrets-pruefen` only reads the repository entries and does not see this. Not needed for a repo that already has a release (the weiche below lets it pass)."
+  - umgebung-weiter:
+      switch:
+        - umgebung-nicht-ok:
+            when: '${ ($context.erst.erstes == true) and (($context.umgebung == null) or (($context.umgebung.rc // 2) != 0)) }'
+            then: eskalation
+        - sonst:
+            then: continue
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - the first tag of a repo without a green `release-umgebung-pruefen` (rc != 0, WARN or FEHLT of the repo with `strict`, missing result, rc 2 = call error) escalates: no tag; the owner repairs the environment (step `einrichten` of that workflow), then ff-und-tag runs again. A missing result is NOT ok (never-green rule NICHT-GELAUFEN-NIE-GRUEN). The environment itself is set up by the owner on GitHub, never by an agent."
+  - pin-kette-vor-tag:
+      call: check-pin-chain:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        head: ${ .input.head }
+      if: ${ .input.aufrufer == true }
+      export:
+        as: '${ $context + { pinkette: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "[PIN-KETTE-VOR-TAG] (card K2 of C4, review pin-chain-r1, 01.12.) Before EVERY tag of a CALLER (a repo whose workflows call `release.yml`/`check.yml` of fs-release; input `aufrufer: true`, else skipped and named in the output): `fs-release check-pin-chain <fs-release head the caller pins>` (REAL command of the crate fs-release; rule [PIN-KETTE-GRUEN] of `pin-kaskade`) must be green (rc 0). Until now the rule held only mechanically at re-pinning (`scripts/pin-refs.sh --dir`), not at the tag. Occasion: fs-starter pin-21, `check-pin-chain 7659dcc1` was red (nested pins differed) and nobody saw it. Red or not run = no tag (`pin-kette-weiter`); fix in fs-release (`bash scripts/pin-refs.sh`, new head, check again), never loosen the check. The call uses the run of the CI where it exists; nothing is run by agents on foreign machines."
+  - pin-kette-weiter:
+      switch:
+        - pin-kette-rot:
+            when: '${ (.input.aufrufer == true) and (($context.pinkette == null) or (($context.pinkette.rc // 2) != 0)) }'
+            then: eskalation
+        - sonst:
+            then: continue
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - directly before `tag`: a caller whose `check-pin-chain` is red, did not run or has no rc goes to `eskalation` (no tag); every non-caller passes (named as `aufrufer` not set in the output, never as green)."
   - tag:
       call: tag-annotated:0.0.18@fs
       with:

@@ -83,6 +83,26 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: cargo fmt by the coordinator's machine step, not by the agent ([EFFIZIENZ] - mechanics is a script, not an agent).
+  - tuev:
+      run:
+        workflow:
+          namespace: freesynergy.net
+          name: testlauf
+          version: 0.0.18
+        input:
+          repo: ${ .input.repo }
+          branch: ${ .input.branch }
+          head: ${ .input.head }
+          delta: ${ .input.delta }
+          scope: tuev
+      export:
+        as: '${ $context + { tuev: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "[TUEV-DURCHGAENGIG] (user 30.11.2026) ONE full run WITHOUT fail-fast before the review: `testlauf` with `scope: tuev` (all gate stages, tests, clippy, fmt, rust-rules, semver and the Windows check; a stage that did not run is a defect, never green) returns ONE list of ALL defects (`tuev.maengel`). Not empty: the worker fixes the WHOLE list in one go, commits once, runs this step ONCE more (the recheck) - only then the order for the review is written. The extra profile in rotation (security -> picture -> platform -> time) runs on every push of `unreviewed/*` (`testlauf` scope `push`, [TESTPROFILE-REIHUM]); WIRING in `check.yml` / `gates.sh` is a separate card of C4 and is NOT part of this workflow. The later step `ci-beleg` is still the proof of the branch CI at the exact head incl. windows; this step is the early, complete defect list, not a replacement."
   - adresse-pruefen:
       call: identity-check:0.0.18@fs
       with:

@@ -2,7 +2,7 @@
 # `geaendert`, `slot`, `gezielt`, `fix`, `kopf` and the other names are a specification, and no SW 1.0 run exists.
 # Rule: while working only the changed parts are tested (`-p <crate>` and `--test <file>`); the full workspace run is only an end gate or CI,
 # runs in the background, is timed, and only its summary is read (never the whole log). All cargo calls go through build-slot.sh (at most 3 slots).
-# Input: repo, branch, head, delta, scope (`gezielt` = only targeted, `end` = targeted, then the full run as end gate).
+# Input: repo, branch, head, delta, scope (`gezielt` = only targeted, `end` = targeted, then the full run as end gate, `tuev` = ONE full run without fail-fast with the complete defect list before the review, `push` = the extra profile in rotation on a push of `unreviewed/*`; see [TUEV-DURCHGAENGIG] and [TESTPROFILE-REIHUM] below; output status can also be `maengel`).
 # Output (to the caller): `status` (green | escalated | skipped), `red`, `runde`, `eskaliert`, `timeout`, `head` (the head that was really tested last). Only `status == "green"` is green; a missing result is `skipped`.
 # The full run is `scripts/workspace-test-background` (self test: scripts/test_workspace_test_background.sh): `start` returns at once, `wait` blocks on a lock (no
 # polling loop) with a timeout of 2 hours and returns the result file contract {head, red, runde, seconds, exit, summary}; a timeout, a failed wait or no result goes to `eskalation`. A red head started again is run again and counted (`runde`), so a fix without a new commit ends in `runde` 3 and `eskalation`.
@@ -45,7 +45,11 @@
 #   push on main (the landing head): `quick` over the WHOLE workspace, then `security` over the whole workspace, then `picture` and `platform` (steps `test-picture`, `test-platform`, each its own rc) only for the crates changed
 #     since the previous main (base = github.event.before, not origin/main) and their dependants; nothing changed = skipped with a line; no usable base or `full: true` = whole workspace; a profile the caller does not define = skipped with a line;
 #   tag: `release` (everything, CI only, hard limit 1). A caller without that profile is not red: `profile <name> not defined here ... running default` runs everything.
-#   NOT WIRED (only a plan): `picture`/`platform`/`security` on `unreviewed/*` branches "when the change fits" (there only `quick` runs); `time` (minutes) runs in no check at all except through `release` on a tag;
+#  [TUEV-DURCHGAENGIG] (user 30.11.2026, card TUEV DURCHGAENGIG; occasion 8e: clippy red, then Windows red, then a second and third review - the defects came one after the other) Pattern: Template Method - one fixed skeleton (full run, one list, fix all, one recheck), the profiles are the varying part.
+#   Scope `tuev` = BEFORE the review ONE full run WITHOUT fail-fast (`gates.sh --like-ci` all stages, then `cargo nextest ... --no-fail-fast`, clippy, fmt, rust-rules, semver, the Windows check incl.) that collects ALL defects as ONE list (`tuev.maengel`, each: stage, file:line, rc); a stage that did not run goes into the list as `nicht-gelaufen` (never green). The worker fixes the WHOLE list in one go, then ONE recheck; only then the order for the review is written. Reviewers likewise deliver the complete list (no stop at the first MUST; see `review`). Output status `maengel` (not green) while the list is not empty.
+#  [TESTPROFILE-REIHUM] Scope `push` = a push on `unreviewed/*`: besides `quick` ONE other extra profile per push in rotation security -> picture -> platform -> time -> security ... (never all at once); the next one = the profile after the last one that ran green for this branch (counter `push_nr` of the branch, profile = list[(push_nr - 1) mod 4]). Before the landing all four ran at least once for the head's changes (`profile_beleg`: the four run ids), else no landing (review lists it under "not proven"). A profile the caller does not define is skipped with a line and counts as not run, not green.
+#   WIRING NEEDED IN `check.yml` / `scripts/gates.sh` (NOT done by this workflow, separate card of C4, Rust or a caller of at most ~20 lines of logic): (1) `check.yml` on `unreviewed/**` takes the extra profile from the rotation (input `profile_extra`, computed from the push counter of the branch, e.g. number of the commits since `origin/main` modulo 4) and runs it after `quick`; (2) `gates.sh --tuev` runs all stages without fail-fast and prints the defect list as one block `tuev-maengel:`; (3) the Windows check belongs to that run. Until the wiring exists this file is the specification and the rotation is done by hand by the controller (named in the report).
+#   NOT WIRED (only a plan): `picture`/`platform`/`security` on `unreviewed/*` branches "when the change fits" (there only `quick` runs; the rotation above replaces "when the change fits"); `time` (minutes) runs in no check at all except through `release` on a tag;
 #   nightly `release` on main when main changed (would be a `schedule` workflow of the CALLER, never in the reusable check.yml; docs/usage.md has an example); `security` completely before V1 (by hand); locally `cargo check -p <crate>` and
 #   `quick` for one finished module (stage `ende`). Nobody starts a full run on their own. A profile name outside [a-z][a-z0-9_-]{0,31} is refused (rc 2). nextest runs with `--color never` (the FAIL lines of the re-check list stay readable in CI).
 #   Doc tests run on the same selection without a profile. Self tests: scripts/test_nextest_profile.sh, scripts/test_gates_sammelliste.sh.  Real nextest accepts configs/nextest.toml: scripts/test_nextest_config.sh (branch-ci.yml).
@@ -238,13 +242,96 @@ do:
             when: '${ (.input.release == true) and ((.input.binary_quelle // "") != "ci-tag") }'
             then: eskalation
         - sonst:
-            then: end-weiche
+            then: scope-weiche
       metadata:
         freesynergy.net:actor: machine
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "Hard limit 1 (CLAUDE.md 4): a release is built ONLY by the CI, fresh from the tag, with its end test. When `release` is true and `binary_quelle` is not `ci-tag` (a locally built or cached binary) the flow goes to `eskalation`; nothing local is ever delivered."
+  - scope-weiche:
+      switch:
+        - tuev:
+            when: '${ .input.scope == "tuev" }'
+            then: tuev-lauf
+        - push:
+            when: '${ .input.scope == "push" }'
+            then: profil-reihum
+        - sonst:
+            then: end-weiche
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - the new scopes of [TUEV-DURCHGAENGIG] and [TESTPROFILE-REIHUM]: `tuev` goes to the one full run without fail-fast, `push` to the profile in rotation; `gezielt` and `end` go on to `end-weiche` as before."
+  - tuev-lauf:
+      call: full-run-no-failfast:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        branch: ${ .input.branch }
+        windows: true
+      export:
+        as: '${ $context + { tuev: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "SPECIFICATION (no script yet; wiring card of C4: `gates.sh --tuev`). [TUEV-DURCHGAENGIG] ONE run BEFORE the review: every gate stage and the tests run to the end (no fail-fast), the Windows check is part of it (branch CI job `windows`, read at the exact head; a local run never replaces it, see [GATE-BELEG]). Result `tuev` = {head, maengel: [{stage, ort, rc, art: rot | nicht-gelaufen}], rc}; `maengel` is the ONE list of all defects. Rule [RC] and [NICHT-GELAUFEN-NIE-GRUEN] hold: a stage without rc is a defect `nicht-gelaufen`. The run goes through build-slot.sh and `ulimit -c 0` like every run."
+  - tuev-weiche:
+      switch:
+        - mit-maengeln:
+            when: '${ ($context.tuev == null) or ((($context.tuev.maengel // [{}]) | length) > 0) or (($context.tuev.rc // 2) != 0) }'
+            then: maengel-liste
+        - ohne:
+            then: gruen
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - an empty list AND rc 0 end green (`gruen`); a non empty list, a missing result or a missing rc go to `maengel-liste`: the worker fixes the WHOLE list, commits once, then ONE new `tuev` run as the recheck (counted in `runde`; from the third round `eskalation` as everywhere)."
+  - profil-reihum:
+      call: rotation-profile:0.0.18@fs
+      with:
+        repo: ${ .input.repo }
+        branch: ${ .input.branch }
+        profile: [security, picture, platform, time]
+      export:
+        as: '${ $context + { reihum: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "SPECIFICATION (no script yet; wiring in `check.yml`, card of C4). [TESTPROFILE-REIHUM] On a push on `unreviewed/*` run `quick` (as before) and ONE extra profile of the rotation security -> picture -> platform -> time, chosen by the push counter of the branch; result `reihum` = {profil, push_nr, rc, run_id, gelaufen: [profiles that ran green for the changes of this branch so far]}. Before the landing `gelaufen` must hold all four (else the review lists the missing ones under not proven). The profile is NEVER skipped silently: a profile the caller does not define is reported as `nicht-definiert` and counts as not run."
+  - profil-weiche:
+      switch:
+        - rot:
+            when: '${ ($context.reihum == null) or (($context.reihum.rc // 2) != 0) }'
+            then: maengel-liste
+        - gruen:
+            then: gruen
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - the extra profile of this push is red, has no rc or has no result: `maengel-liste`; green: `gruen`."
+  - maengel-liste:
+      set:
+        status: maengel
+        eskaliert: false
+      export:
+        as: '${ $context + { ergebnis: . } }'
+      then: end
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Not green, not an escalation: the flow ends with `status: maengel` and hands the COMPLETE list `tuev.maengel` (or the red profile of `reihum`) to the caller. Only `green` counts as green."
   - end-weiche:
       switch:
         - end-gate:
