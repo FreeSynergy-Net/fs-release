@@ -356,7 +356,7 @@ do:
       if: '${ (.input.upstream == "blinc" and .input.absender == "bot") | not }'
   - send:
       call: send-issue:0.0.18@fs
-      if: '${ (.input.eigenes_repo == true) and $context.channel != "direct" and .input.upstream != "kanidm" and $context.ziel.ki != "abgelehnt" and (.input.absender == "bot" or $context.freigabe.ja == true) }'
+      if: '${ $context.channel != "direct" and .input.upstream != "kanidm" and $context.ziel.ki != "abgelehnt" and (.input.absender == "bot" or $context.freigabe.ja == true) and (.input.eigenes_repo == true) }'
       with:
         upstream: ${ .input.upstream }
         block: ${ $context.block }

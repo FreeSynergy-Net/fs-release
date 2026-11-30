@@ -311,7 +311,7 @@ do:
         - rot:
             when: '${ ($context.reihum == null) or (($context.reihum.rc // 2) != 0) }'
             then: maengel-liste
-        - gruen:
+        - ohne-fehler:
             then: gruen
       metadata:
         freesynergy.net:actor: machine
