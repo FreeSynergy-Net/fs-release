@@ -44,6 +44,12 @@ name = "person"
 kind = "standard"
 tags = ["0.0.1", "0.0.3"]
 
+# Art 1 (standard): the event standard of the repo fs-module-event (the module is called `event`, the RPM `fs-module-event`; JSCalendar Event, RFC 8984). The repo has NO git tag yet (git ls-remote --tags 2026-11-30: none; main 5370845b, workspace version 0.0.1, `metainfo.xml` provides `event@0.0.1`). `0.0.1` is listed anyway, as the version the module carries, because the check refuses any version that is not in the list and fs-calendars requires `event >= 0.0.1`; it is NOT a published tag, and there is no signed RPM until `v0.0.1` is tagged by the CI. Needed so that the program package fs-calendars (`Requires: fs-module-event >= 0.0.1`) is no longer refused with `module-unknown`.
+[[module]]
+name = "event"
+kind = "standard"
+tags = ["0.0.1"]
+
 # Art 3 (components): crates of fs-components (tag v0.0.29): `task_card` in fs-components-widgets, the board in fs-components-kanban.
 [[module]]
 name = "task-card"
