@@ -106,6 +106,39 @@ pub fn needs_package(kind: &str) -> bool {
     matches!(Kind::parse(kind), Some(Kind::Standard | Kind::Toolkit))
 }
 
+/// The `Requires` (and the weak `Recommends` of the recommended frontend) of the program package.
+fn program_requires(bp: &Blueprint, starter_min: Option<&str>) -> Result<Vec<Req>, String> {
+    let p = &bp.program;
+    let mut requires = vec![
+        Req {
+            name: "fs-starter".into(),
+            at_least: Some(starter_floor(p.starter_min.as_deref(), starter_min)?),
+            ..Req::default()
+        },
+        Req {
+            name: FILESYSTEM.into(),
+            at_least: None,
+            ..Req::default()
+        },
+    ];
+    for m in bp.module.iter().filter(|m| needs_package(&m.kind)) {
+        requires.push(Req {
+            name: module_package(&m.name)?,
+            at_least: Some(m.version.clone()),
+            ..Req::default()
+        });
+    }
+    if let Some(name) = crate::package_frontend::recommended_package(bp) {
+        // a weak dependency: dnf takes the frontend along, the person may leave it out (`--setopt=install_weak_deps=False`)
+        requires.push(Req {
+            name,
+            at_least: Some(p.version.clone()),
+            kind: crate::rpm_spec::ReqKind::Recommends,
+        });
+    }
+    Ok(requires)
+}
+
 /// The package `fs-<name>` of a blueprint folder (`scaffold.toml`, `forms/`, `LICENSE-MIT`, `LICENSE-APACHE`). The lowest `fs-starter` version is the highest of [`STARTER_WITH_PROGRAM`], `[program] starter_min` and `starter_min` (the option), which can only raise it.
 ///
 /// # Errors
@@ -171,33 +204,7 @@ pub fn program_spec(
     );
     let entry = crate::emit::files::desktop_entry(bp).map_err(|e| e.to_string())?;
     files.push(file(app, entry.into_bytes(), 0o644));
-    let mut requires = vec![
-        Req {
-            name: "fs-starter".into(),
-            at_least: Some(starter_floor(p.starter_min.as_deref(), starter_min)?),
-            ..Req::default()
-        },
-        Req {
-            name: FILESYSTEM.into(),
-            at_least: None,
-            ..Req::default()
-        },
-    ];
-    for m in bp.module.iter().filter(|m| needs_package(&m.kind)) {
-        requires.push(Req {
-            name: module_package(&m.name)?,
-            at_least: Some(m.version.clone()),
-            ..Req::default()
-        });
-    }
-    if let Some(name) = crate::package_frontend::recommended_package(bp) {
-        // a weak dependency: dnf takes the frontend along, the person may leave it out (`--setopt=install_weak_deps=False`)
-        requires.push(Req {
-            name,
-            at_least: Some(p.version.clone()),
-            kind: crate::rpm_spec::ReqKind::Recommends,
-        });
-    }
+    let requires = program_requires(bp, starter_min)?;
     let text = |t: &Option<String>| {
         t.as_deref()
             .unwrap_or_default()
