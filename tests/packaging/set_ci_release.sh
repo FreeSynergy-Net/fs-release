@@ -26,10 +26,36 @@ mkdir -p "$SD/none"; mk two; r=$(rc_of bash "$SC" "$A" "$SD/none" "$SD/two"); ch
 check_in "set-ci-release: ... and the other repo is still done" "$(cat "$SD/two/scaffold.toml")" "release = \"$A\""
 mk last2; printf '\n[[exception]]\nwhat = "w"\n' > /dev/null; printf '[program]\nname = "x"\n' > "$SD/last2/scaffold.toml"; r=$(rc_of bash "$SC" "$A" "$SD/last2"); check_has "set-ci-release: a manifest without any array table gets [ci] at the end" "$r" "rc=0"
 check_in "set-ci-release: ... at the end" "$(tail -n 2 "$SD/last2/scaffold.toml" | tr '\n' '|')" "[ci]|release = \"$A\"|"
-# mutants: replace not done / insert not done must turn a result
-sed 's/ci == 1 \&\& \/^release\[ \\t\]\*=\/ { print "release = \\"" sha "\\""; next }//' "$SC" > "$SD/m1.sh"; cmp -s "$SD/m1.sh" "$SC" && fail "set-ci-release: mutant 1 changed nothing"
+# line endings: CRLF with an old value is REPLACED (never "unchanged"), CRLF without [ci] gets CRLF lines (no mixed endings), LF stays LF
+CR=$(printf '\r')
+mkcrlf() { mk "$1"; sed -i 's/$/\r/' "$SD/$1/scaffold.toml"; }
+allcr() { [ "$(grep -c "$CR\$" "$SD/$1/scaffold.toml")" = "$(wc -l < "$SD/$1/scaffold.toml")" ]; }
+nocr() { ! grep -q "$CR" "$SD/$1/scaffold.toml"; }
+mkcrlf crlf1; bash "$SC" "$A" "$SD/crlf1" >/dev/null; r=$(rc_of bash "$SC" "$B" "$SD/crlf1"); check_has "set-ci-release: CRLF manifest with [ci]: rc 0" "$r" "rc=0"
+check_in "set-ci-release: ... the new value replaces the old one" "$(cat "$SD/crlf1/scaffold.toml")" "release = \"$B\""
+check_lacks "set-ci-release: ... the old value is gone" "$(cat "$SD/crlf1/scaffold.toml")" "$A"
+check_has "set-ci-release: ... exactly one [ci] table" "$(grep -c '^\[ci\]' "$SD/crlf1/scaffold.toml")" "1"
+if allcr crlf1; then pass "set-ci-release: ... every line still ends with CRLF"; else fail "set-ci-release: CRLF file got LF lines"; fi
+check_in "set-ci-release: ... a second run with the same value says unchanged" "$(bash "$SC" "$B" "$SD/crlf1")" "unchanged"
+mkcrlf crlf2; r=$(rc_of bash "$SC" "$A" "$SD/crlf2"); check_has "set-ci-release: CRLF manifest without [ci]: rc 0" "$r" "rc=0"
+if allcr crlf2; then pass "set-ci-release: ... the inserted lines are CRLF (no mixed endings)"; else fail "set-ci-release: mixed line endings after insert into CRLF"; fi
+check_has "set-ci-release: ... one [ci] table" "$(grep -c '^\[ci\]' "$SD/crlf2/scaffold.toml")" "1"
+mk lf1; bash "$SC" "$A" "$SD/lf1" >/dev/null; bash "$SC" "$B" "$SD/lf1" >/dev/null; if nocr lf1; then pass "set-ci-release: an LF file stays LF"; else fail "set-ci-release: a CR came into an LF file"; fi
+mk mixed; sed -i '1s/$/\r/' "$SD/mixed/scaffold.toml"; bash "$SC" "$A" "$SD/mixed" >/dev/null; bash "$SC" "$B" "$SD/mixed" >/dev/null
+check_in "set-ci-release: a file of mixed endings gets the value (no silent unchanged)" "$(cat "$SD/mixed/scaffold.toml")" "release = \"$B\""
+# table head with a comment, comment after the value, comment lines of the next table
+mk head; printf '\n[ci] # the pin\nrelease = "%s" # keep me\n' "$A" >> "$SD/head/scaffold.toml"; bash "$SC" "$B" "$SD/head" >/dev/null
+check_has "set-ci-release: '[ci] # comment' is the table (one [ci])" "$(grep -c '^\[ci\]' "$SD/head/scaffold.toml")" "1"
+check_in "set-ci-release: ... the value is replaced and the comment after it stays" "$(cat "$SD/head/scaffold.toml")" "release = \"$B\" # keep me"
+mk cm; sed -i 's/^\[\[module\]\]/# the modules of the program\n[[module]]/' "$SD/cm/scaffold.toml"; bash "$SC" "$A" "$SD/cm" >/dev/null
+check_in "set-ci-release: the inserted table goes above the comment of the next table" "$(tr '\n' '|' < "$SD/cm/scaffold.toml")" "release = \"$A\"||# the modules of the program|[[module]]"
+# mutants: replace not done / insert not done / CR not understood must turn a result
+sed 's/sub(\/"\[^"\]\*"\/, "\\"" sha "\\"", l); //' "$SC" > "$SD/m1.sh"; cmp -s "$SD/m1.sh" "$SC" && fail "set-ci-release: mutant 1 changed nothing"
 mk m1; bash "$SC" "$A" "$SD/m1" >/dev/null; bash "$SD/m1.sh" "$B" "$SD/m1" >/dev/null 2>&1 || true
 check_lacks "set-ci-release: mutant (replace removed) keeps the OLD value, the real script does not" "$(cat "$SD/m1/scaffold.toml")" "release = \"$B\""
-sed 's/print "\[ci\]"; print "release = \\"" sha "\\""; print ""; done = 1/done = 1/' "$SC" > "$SD/m2.sh"; cmp -s "$SD/m2.sh" "$SC" && fail "set-ci-release: mutant 2 changed nothing"
+sed 's/table(e); done = 1; flush();/done = 1; flush();/' "$SC" > "$SD/m2.sh"; cmp -s "$SD/m2.sh" "$SC" && fail "set-ci-release: mutant 2 changed nothing"
 mk m2; bash "$SD/m2.sh" "$A" "$SD/m2" >/dev/null 2>&1 || true
 check_lacks "set-ci-release: mutant (insert removed) leaves no [ci] before [[module]]" "$(tr '\n' '|' < "$SD/m2/scaffold.toml")" "[ci]|release"
+sed 's/ cr "?\$"/ "$"/g' "$SC" > "$SD/m3.sh"; cmp -s "$SD/m3.sh" "$SC" && fail "set-ci-release: mutant 3 changed nothing"
+mkcrlf m3; bash "$SC" "$A" "$SD/m3" >/dev/null; bash "$SD/m3.sh" "$B" "$SD/m3" >/dev/null 2>&1 || true
+check_lacks "set-ci-release: mutant (CR ignored at the table head) makes a SECOND [ci] table in the CRLF file (the real script keeps exactly one)" "$(grep -c '^\[ci\]' "$SD/m3/scaffold.toml")" "1"

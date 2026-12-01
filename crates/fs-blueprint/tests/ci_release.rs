@@ -78,10 +78,12 @@ fn the_release_of_the_manifest_is_the_pin_in_every_generated_line() {
 fn the_generator_has_no_silent_default_a_manifest_without_the_release_is_refused() {
     let text = without_ci(PROBE);
     assert!(!text.contains("[ci]"), "{text}");
-    assert!(errors(&text).contains(&"ci-release-missing".to_string()));
+    assert!(errors(&text)
+        .iter()
+        .any(|e| e.starts_with("ci-release-missing")));
     let bp = Blueprint::from_toml(&text).unwrap();
     let err = generate(&bp, &FakeCatalog).expect_err("no release, no files");
-    assert_eq!(err.to_string(), "ci-release-missing");
+    assert!(err.to_string().starts_with("ci-release-missing"), "{err}");
 }
 
 #[test]

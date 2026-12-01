@@ -39,7 +39,7 @@ fn the_default_release_is_an_ancestor_of_this_checkout() {
 fn the_commit_named_by_the_default_release_already_has_the_manifest_logic() {
     history_or_not_run();
     for (path, needle) in [
-        ("crates/fs-blueprint/src/check.rs", "ci-release-missing"),
+        ("crates/fs-blueprint/src/check_ci.rs", "ci-release-missing"),
         ("crates/fs-blueprint/src/model.rs", "pub struct Ci"),
         (
             "crates/fs-blueprint/templates/program/windows.yml.tmpl",

@@ -13,6 +13,7 @@ use crate::package_rpm::STARTER_WITH_PROGRAM;
 use crate::rules::{Rule, Rules};
 use crate::sink::Sink;
 
+/// Checks a parsed blueprint against the catalog and the repo. Findings come in a fixed order (the order of the tables).
 #[must_use]
 pub fn check(
     bp: &Blueprint,
