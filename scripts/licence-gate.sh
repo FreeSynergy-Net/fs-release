@@ -33,4 +33,5 @@ fi
 got="$("$bin" --version 2>&1)" || notrun "$bin --version failed"
 [ "$got" = "cargo-deny $version" ] || notrun "found '$got', the pin is cargo-deny $version"
 echo "licence gate: $got, policy $config, workspace $root"
-"$bin" --manifest-path "$root/Cargo.toml" --workspace --locked --config "$config" check licenses bans sources
+lockflag=(--locked); [ "${FS_GATES_LOCK_MODE:-}" = library ] && lockflag=() # library mode (set by gates.sh only: no committed lock): cargo-deny reads the lock cargo makes
+"$bin" --manifest-path "$root/Cargo.toml" --workspace ${lockflag[@]+"${lockflag[@]}"} --config "$config" check licenses bans sources
