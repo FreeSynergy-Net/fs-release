@@ -45,7 +45,7 @@ fn a_package_without_cargo_toml_gets_the_blueprint_check_and_no_cargo_gate_in_th
     assert!(package.contains("needs.kind.outputs.code != 'true'"));
     assert!(package.contains("fs-blueprint\" check") && package.contains("--drift"));
     // the reusable workflow of fs-release runs cargo fmt/clippy/test: not in the package job
-    assert!(!package.contains("uses: FreeSynergy/fs-release"));
+    assert!(!package.contains("uses: FreeSynergy-Net/fs-release"));
     let code = job(&text, "windows");
     assert!(code.contains("needs.kind.outputs.code == 'true'"));
 }
@@ -54,10 +54,10 @@ fn a_package_without_cargo_toml_gets_the_blueprint_check_and_no_cargo_gate_in_th
 #[test]
 fn the_check_caller_is_one_call_of_the_reusable_workflow_for_code_and_data_alike() {
     let text = workflow(".github/workflows/check.yml");
-    let tag = fs_blueprint::emit::skeleton::RELEASE_TAG;
+    let pin = fs_blueprint::emit::skeleton::RELEASE_PIN;
     assert!(
         text.contains(&format!(
-            "uses: FreeSynergy-Net/fs-release/.github/workflows/check.yml@{tag}\n"
+            "uses: FreeSynergy-Net/fs-release/.github/workflows/check.yml@{pin}\n"
         )),
         "{text}"
     );
@@ -72,22 +72,23 @@ fn the_check_caller_is_one_call_of_the_reusable_workflow_for_code_and_data_alike
 }
 
 #[test]
-fn the_windows_package_job_installs_the_command_from_the_pinned_tag() {
+fn the_windows_package_job_installs_the_command_from_the_pinned_commit() {
     let text = workflow(".github/workflows/windows.yml");
     let package = job(&text, "package");
-    let tag = fs_blueprint::emit::skeleton::RELEASE_TAG;
+    let pin = fs_blueprint::emit::skeleton::RELEASE_PIN;
     assert!(
         package.contains(&format!(
-            "cargo install --git https://github.com/FreeSynergy/fs-release --tag {tag} --locked"
+            "cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev {pin} --locked"
         )),
         "{package}"
     );
+    assert!(package.contains("repository: FreeSynergy-Net/fs-documentation"));
 }
 
-/// Every tag the package CI pins (`--tag X`, `@X` of a fs-release workflow) is the constant of the generator, none a literal of its own.
+/// Every pin of fs-release in the package CI is the 40-digit SHA of the constant of the generator, on the live org `FreeSynergy-Net`: no tag, no dead org, no literal of its own.
 #[test]
-fn no_tag_in_the_package_ci_differs_from_the_release_tag_constant() {
-    let tag = fs_blueprint::emit::skeleton::RELEASE_TAG;
+fn every_fs_release_pin_in_the_package_ci_is_the_full_sha_on_the_live_org() {
+    let pin = fs_blueprint::emit::skeleton::RELEASE_PIN;
     for path in [
         ".github/workflows/check.yml",
         ".github/workflows/windows.yml",
@@ -95,14 +96,24 @@ fn no_tag_in_the_package_ci_differs_from_the_release_tag_constant() {
         let text = workflow(path);
         let mut seen = 0;
         for line in text.lines().filter(|l| l.contains("/fs-release")) {
-            let pinned = if let Some((_, rest)) = line.split_once("--tag ") {
+            assert!(
+                !line.contains("FreeSynergy/") && !line.contains("--tag"),
+                "{path}: dead org or tag: {line}"
+            );
+            assert!(
+                line.contains("FreeSynergy-Net/fs-release"),
+                "{path}: {line}"
+            );
+            let pinned = if let Some((_, rest)) = line.split_once("--rev ") {
                 rest.split_whitespace().next()
             } else {
                 line.rsplit_once('@').map(|(_, t)| t.trim())
             };
-            assert_eq!(pinned, Some(tag), "{path}: {line}");
+            assert_eq!(pinned, Some(pin), "{path}: {line}");
+            assert_eq!(pin.len(), 40);
             seen += 1;
         }
         assert!(seen >= 1, "{path}: only {seen} pins found");
     }
+    assert!(!workflow(".github/workflows/windows.yml").contains("FreeSynergy/"));
 }
