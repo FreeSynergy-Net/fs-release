@@ -100,3 +100,31 @@ fn an_untracked_lock_file_does_not_count_as_a_lock() {
     fs::write(w.src.join("Cargo.lock"), "version = 4\n").unwrap();
     assert!(!lock_tracked(&w.src));
 }
+
+#[test]
+fn a_committed_but_outdated_lock_is_red_because_package_keeps_locked() {
+    // review M4: the half "tracked lock -> --locked" of `package`. Without `--locked` cargo would quietly repair the stale lock and the tag would be entered.
+    let mut w = World::new();
+    w.write_crates("0.0.7", 42);
+    let lock = w.src.join("Cargo.lock");
+    let stale = fs::read_to_string(&lock)
+        .unwrap()
+        .replace("version = \"0.0.7\"", "version = \"0.0.6\"");
+    fs::write(&lock, stale).unwrap();
+    w.commit("release 0.0.7 (stale lock)");
+    ok(&run(
+        &w.src,
+        "git",
+        &["tag", "-a", "-m", "release", "v0.0.7"],
+        &[],
+    ));
+    let s = w.scan_args();
+    let r = scan(&s).unwrap();
+    assert!(r.entries == 0, "{r:?}");
+    assert!(
+        r.error
+            .as_deref()
+            .is_some_and(|e| e.contains("cargo package failed")),
+        "{r:?}"
+    );
+}

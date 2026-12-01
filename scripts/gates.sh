@@ -130,6 +130,7 @@ nachpruefung_raw() {
       ;;
     rust-rules) echo "python3 -I {SCRIPTS}/check_rust_rules.py {ROOT}" ;;
     lock) echo "bash {SCRIPTS}/gates-lock.sh {ROOT}" ;;
+    sources) echo "bash {SCRIPTS}/sources-gate.sh {ROOT}" ;;
     files) echo "bash {SCRIPTS}/gates-files.sh {ROOT}" ;;
     licence) echo "bash {SCRIPTS}/licence-gate.sh {ROOT}" ;;
     identity) echo "bash {SCRIPTS}/identity-check {ROOT}" ;;
@@ -191,7 +192,7 @@ else
   step identity error bash "$here/identity-check" "$root"
   # [GATES-SAMMELLISTE] every gate runs to its end, whatever an earlier one did: `step` keeps the rc of each (never lost, never cut) and the run collects ALL findings in ONE
   # list (see the end of this file). The gate stays HARD: one red step makes the exit code 1; only the stop at the first red is gone.
-  # --locked: the gate builds exactly the committed Cargo.lock (a repo without a current lock is red; `cargo update` is a visible commit)
+  # --locked: the gate builds exactly the committed Cargo.lock (a repo WITH a lock or a binary target and no current lock is red; `cargo update` is a visible commit). Only a library without a tracked lock runs without it (library mode, scripts/lock-mode.sh)
   # FS_GATES_SKIP_TEST: set ONLY by scripts/gates-komplett for its named exception (flat clone without tags of fs-release); never in CI. Visible, never silent.
   skip=()
   if [ -n "${FS_GATES_SKIP_TEST:-}" ]; then
@@ -243,7 +244,7 @@ else
   step rust-rules rule python3 -I "$rules" "$root"
   # lock check: one source per shared library in every Cargo.lock (warning first, error later: switch `strict`); own file, so it has a test.
   step lock error bash "$here/gates-lock.sh" "$root"
-  if [ "$FS_GATES_LOCK_MODE" = library ]; then step sources error gates_check_sources "$root"; fi
+  if [ "$FS_GATES_LOCK_MODE" = library ]; then step sources error bash "$here/sources-gate.sh" "$root"; fi
   # yaml-check and the workflows/ schema check: own file, so the evaluation of their exit codes has a test.
   step files error bash "$here/gates-files.sh" "$root"
   if [ -z "$data_mode" ]; then

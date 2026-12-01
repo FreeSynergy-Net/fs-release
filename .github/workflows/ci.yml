@@ -85,4 +85,23 @@ jobs:
           toolchain: ${{ inputs.msrv }}
           working-directory: ${{ inputs.working-directory }}
           cache-key: msrv
-      - run: cargo check --all-targets --locked
+      - name: Lock rule (a library without a tracked Cargo.lock and without a binary target runs without --locked; same function as scripts/lock-mode.sh, compared by a self test)
+        id: lockrule
+        shell: bash
+        run: |
+          set -uo pipefail
+          # lock-mode-begin
+          fs_lock_mode() {
+            local root="${1:-.}" tracked meta
+            [ -f "$root/Cargo.toml" ] || { echo "locked no-manifest"; return 0; }
+            tracked="$(git -C "$root" ls-files -- Cargo.lock)" || return 2
+            [ -z "$tracked" ] || { echo "locked committed-lock"; return 0; }
+            meta="$(cd "$root" && command cargo metadata --no-deps --format-version 1 2>/dev/null)" || { echo "locked metadata-failed"; return 0; }
+            case "$meta" in *'"kind":["bin"]'*) echo "locked program-without-lock"; return 0 ;; esac
+            echo library
+          }
+          # lock-mode-end
+          mode="$(fs_lock_mode .)" || mode="locked git-failed"
+          echo "lock rule: $mode"
+          if [ "$mode" = library ]; then echo "LOCK_FLAG=" >> "$GITHUB_ENV"; else echo "LOCK_FLAG=--locked" >> "$GITHUB_ENV"; fi
+      - run: cargo check --all-targets $LOCK_FLAG

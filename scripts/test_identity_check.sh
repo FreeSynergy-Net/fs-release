@@ -83,7 +83,7 @@ chk "N1c static: in gates.sh the step identity stands before the first cargo ste
 chk "N1c static: step identity exists exactly once" test "$(grep -c '^  step identity ' "$gates_src")" -eq 1
 # dynamic: a workspace whose stub cargo does what a hostile build.rs would do (origin/main := HEAD); origin/main stands before a foreign commit
 GK="$tmp/gk"; mkdir -p "$GK/scripts" "$GK/bin"
-cp "$here/gates.sh" "$here/lib_gates_guard.sh" "$here/lib_gates_list.sh" "$tool" "$GK/scripts/"
+cp "$here/gates.sh" "$here/lib_gates_guard.sh" "$here/lib_gates_list.sh" "$here/lock-mode.sh" "$tool" "$GK/scripts/"
 echo 1.0.0 >"$GK/RUST_VERSION"; printf '#!/usr/bin/env bash\nexit 0\n' >"$GK/scripts/gates-lock.sh"; cp "$GK/scripts/gates-lock.sh" "$GK/scripts/gates-files.sh"; cp "$GK/scripts/gates-lock.sh" "$GK/scripts/licence-gate.sh"; : >"$GK/scripts/check_rust_rules.py"
 printf '#!/usr/bin/env bash\ngit -C "$FIXTURE" update-ref refs/remotes/origin/main HEAD\nexit 0\n' >"$GK/bin/cargo"
 printf '#!/usr/bin/env bash\necho rustc 0\n' >"$GK/bin/rustc"; chmod +x "$GK/bin/cargo" "$GK/bin/rustc"
