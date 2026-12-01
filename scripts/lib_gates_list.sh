@@ -190,3 +190,48 @@ gates_data_mode_check() {
   echo "gates FAILED: no Cargo.toml in the root, but Rust files exist: not a pure data repo (a Rust repo must not lose its Cargo gates by losing or hiding the manifest): ${found%%$'\n'*}" >&2
   return 1
 }
+
+# --- [TUEV-DURCHGAENGIG] `gates.sh --tuev` (Pattern: Template Method - the skeleton of gates.sh stays: every stage runs, one list; only the profiles are the varying part).
+# gates_tuev_steps <root> <data mode>: the test profiles quick security picture platform time, each its own step `test-<profile>` on the WHOLE workspace (never narrowed, whatever FS_GATES_DIFF_BASE says).
+# A profile the repo does not define, a Windows target that is not installed and a missing lint tool are NOT run: they go into `tuev_notrun` (never green, never silently skipped). Data mode has no Cargo gates.
+# shellcheck disable=SC2154 # here, tuev_notrun are set by gates.sh (sourced)
+gates_tuev_steps() {
+  local p
+  [ -z "$2" ] || return 0
+  for p in quick security picture platform time; do
+    if grep -qE "^[[:space:]]*\[profile\.${p}(\.[A-Za-z0-9_-]+)?\][[:space:]]*(#.*)?\$" .config/nextest.toml 2>/dev/null; then
+      step "test-$p" error bash "$here/test-gate.sh" --only-profile "$p" --workspace --all-features --locked
+    else
+      echo "gate test-$p: NICHT GELAUFEN (profile $p not defined in .config/nextest.toml)"
+      tuev_notrun+=("test-$p|.config/nextest.toml|-|nicht-gelaufen")
+    fi
+  done
+  if [ -z "$(gates_windows_target)" ]; then tuev_notrun+=("clippy-windows|-|-|nicht-gelaufen"); fi
+  if ! command -v shellcheck >/dev/null 2>&1; then tuev_notrun+=("shellcheck|-|-|nicht-gelaufen"); fi
+  if [ -d .github/workflows ] && ! command -v actionlint >/dev/null 2>&1; then tuev_notrun+=("actionlint|-|-|nicht-gelaufen"); fi
+}
+# gates_tuev_ort <output file>: the first place `file:line` in the output of a step (rustc/clippy `--> f:l:c`, rustfmt `Diff in f:l`, panic, shellcheck `In f line l`), else `-`.
+gates_tuev_ort() {
+  local o
+  o="$(grep -m1 -oE -- '(--> |Diff in |panicked at )[^ ]+:[0-9]+' "$1" 2>/dev/null | sed -E 's/^(--> |Diff in |panicked at )//; s/(:[0-9]+):[0-9]+$/\1/' || true)"
+  [ -n "$o" ] || o="$(sed -nE 's/^In ([^ ]+) line ([0-9]+):.*/\1:\2/p;T;q' "$1" 2>/dev/null || true)"
+  echo "${o:--}"
+}
+# gates_tuev_block: ONE block `tuev-maengel:`, per line stage, place, rc, art (rot | nicht-gelaufen); empty = `tuev-maengel: keine`; the Windows CI job is a hint line (the proof is the CI at the exact head).
+# shellcheck disable=SC2154 # findings, tuev_notrun, finding_work are set by gates.sh (sourced)
+gates_tuev_block() {
+  local f name sev rc cmd l cnt=0 body=""
+  for f in ${findings[@]+"${findings[@]}"}; do
+    IFS='|' read -r name sev rc cmd <<< "$f"
+    body+="  - stufe=$name ort=$(gates_tuev_ort "$finding_work/$name.out") rc=$rc art=rot"$'\n'; cnt=$((cnt + 1))
+  done
+  for f in ${tuev_notrun[@]+"${tuev_notrun[@]}"}; do
+    IFS='|' read -r name sev rc cmd <<< "$f"
+    body+="  - stufe=$name ort=$sev rc=$rc art=$cmd"$'\n'; cnt=$((cnt + 1))
+  done
+  while IFS= read -r l; do
+    [ -z "$l" ] || { body+="  - stufe=${l#gates-skipped: } ort=- rc=- art=nicht-gelaufen"$'\n'; cnt=$((cnt + 1)); }
+  done < <(grep -h '^gates-skipped: ' "${finding_work:-/nonexistent}"/*.out 2>/dev/null || true)
+  if [ "$cnt" -eq 0 ]; then echo "tuev-maengel: keine"; else echo "tuev-maengel:"; printf '%s' "$body"; fi
+  echo "tuev-hinweis: CI-Job windows am genauen Kopf ist der Beleg fuer Windows (CI-Sache, lokal nicht pruefbar)"
+}
