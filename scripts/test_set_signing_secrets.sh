@@ -28,6 +28,8 @@ case "$*" in
   "api orgs/"*"/memberships/"*" --jq "*) echo "${MOCK_ROLE:-admin} ${MOCK_MSTATE:-active}"; [ -z "${MOCK_ROLE_FAIL:-}" ] || exit 1 ;;
   "api users/alice --jq "*) echo "4242 User" ;;
   "api users/FreeSynergy --jq "* | "api users/freesynergy --jq "*) echo "1 User" ;;
+  "api users/botpusher --jq "*) echo "5151 User" ;;
+  "api users/BotPusher --jq "*) echo "5151 User" ;;
   "api users/someorg --jq "*) echo "77 Organization" ;;
   "api users/weird --jq "*) echo "abc User" ;;
   "api -X PUT repos/"*"/environments/release-signing --input -") touch "$MOCK_STATE/env" ;;
@@ -86,7 +88,7 @@ run() {
   touch "$tmp/state/repo.GPG_PRIVATE_KEY" "$tmp/state/repo.GPG_PASSPHRASE"
   # shellcheck disable=SC2086
   env PATH="$tmp/bin:$PATH" MOCK_ARGS="$tmp/args" MOCK_STDIN="$tmp/stdin" MOCK_STATE="$tmp/state" MOCK_GPG="$tmp/gpg" SECRETVAL="$SECRETVAL" \
-    PASSFILE="$tmp/pass" OUT_DIR="$tmp/keys" OUT_OWNER="$(id -un):$(id -gn)" NO_UPLOAD=1 FS_SIGN_TMP="$tmp" $EXTRA \
+    PASSFILE="$tmp/pass" OUT_DIR="$tmp/keys" OUT_OWNER="$(id -un):$(id -gn)" NO_UPLOAD=1 FS_SIGN_TMP="$tmp" TAG_PUSHER=botpusher $EXTRA \
     bash "$s" "$@" <<<"$in" >"$tmp/out" 2>&1
   rc=$?
 }
@@ -134,12 +136,36 @@ suite() {
   ck "delete declined: no delete, rc 1 (unprotected copy remains)" '[ "$rc" = 1 ] && ! grep -q "secret delete" "$tmp/args" && grep -q "still exists" "$tmp/out"'
   run x "" $'y\ny' --env --repos texts
   ck "delete confirmed by answer y" '[ "$rc" = 0 ] && grep -q "secret delete GPG_PASSPHRASE" "$tmp/args"'
-  EXTRA="REVIEWER=FreeSynergy"
+  # B1: self review = tag pusher == reviewer; the account that starts the script (mock: FreeSynergy, id 1) plays no role
+  EXTRA="REVIEWER=alice TAG_PUSHER=alice"
   run x "" "" --env --repos texts --yes
-  ck "reviewer = logged-in account: rc 2 without --allow-self-review" '[ "$rc" = 2 ] && grep -q "prevent_self_review" "$tmp/out"'
-  EXTRA="REVIEWER=freesynergy"
+  ck "tag pusher == reviewer: rc 2 without --allow-self-review, nothing set" '[ "$rc" = 2 ] && grep -q "prevent_self_review" "$tmp/out" && ! grep -q "environments" "$tmp/args"'
+  EXTRA="REVIEWER=freesynergy TAG_PUSHER=FreeSynergy"
   run x "" "" --env --repos texts --yes
-  ck "reviewer = logged-in account in other case (freesynergy): still rc 2 (compared by id)" '[ "$rc" = 2 ] && ! grep -q "environments" "$tmp/args"'
+  ck "tag pusher == reviewer in other case: still rc 2 (compared by id)" '[ "$rc" = 2 ] && ! grep -q "environments" "$tmp/args"'
+  EXTRA="REVIEWER=alice TAG_PUSHER=botpusher"
+  run x "" "" --env --repos texts --yes
+  ck "tag pusher != reviewer: rc 0, environment written" '[ "$rc" = 0 ] && grep -q "PUT repos/FreeSynergy-Net/fs-texts/environments" "$tmp/args"'
+  EXTRA="REVIEWER=FreeSynergy TAG_PUSHER=botpusher MOCK_PREVENT=true MOCK_RID=1"
+  run x "" "" --env --repos texts --yes
+  ck "the incident: reviewer = account that starts the script, pusher is another: rc 0, no --allow-self-review needed, prevent_self_review true" '[ "$rc" = 0 ] && grep -q "\"prevent_self_review\":true" "$tmp/stdin"'
+  EXTRA="TAG_PUSHER= REVIEWER=alice"
+  run x "" "" --env --repos texts --yes
+  ck "tag pusher missing: rc 2, clear message, no gh call, no secret touched" '[ "$rc" = 2 ] && grep -q "TAG_PUSHER" "$tmp/out" && [ ! -s "$tmp/args" ]'
+  run x "" "" --env --repos texts --dry-run
+  ck "tag pusher missing also in a dry run: rc 2" '[ "$rc" = 2 ] && grep -q "TAG_PUSHER" "$tmp/out"'
+  EXTRA="REVIEWER=alice TAG_PUSHER=bad;login"
+  run x "" "" --env --repos texts --yes
+  ck "invalid tag pusher: rc 2, nothing set" '[ "$rc" = 2 ] && ! grep -q "environments" "$tmp/args"'
+  EXTRA="REVIEWER=alice TAG_PUSHER=ignored"
+  run x "" "" --env --repos texts --yes --tag-pusher alice
+  ck "--tag-pusher flag beats the variable (alice == reviewer: rc 2)" '[ "$rc" = 2 ]'
+  EXTRA="REVIEWER=alice TAG_PUSHER=alice MOCK_PREVENT=false"
+  run x "" "" --env --repos texts --yes --allow-self-review
+  ck "tag pusher == reviewer with --allow-self-review: rc 0, body false" '[ "$rc" = 0 ] && grep -q "\"prevent_self_review\":false" "$tmp/stdin"'
+  EXTRA="REVIEWER=alice TAG_PUSHER=botpusher"
+  run x "" "" --env --repos texts --dry-run --tag-pusher botpusher
+  ck "dry run with pusher: rc 0, nothing run" '[ "$rc" = 0 ] && [ ! -s "$tmp/args" ]'
   EXTRA="REVIEWER=someorg"
   run x "" "" --env --repos texts --yes
   ck "reviewer is an organisation: rc 2 with message, nothing set" '[ "$rc" = 2 ] && grep -q "Organization" "$tmp/out" && ! grep -q "environments" "$tmp/args"'
@@ -159,7 +185,7 @@ suite() {
   run x "" "" --env --repos texts --yes
   ck "404 on secret delete is fine (already absent)" 'grep -q "already absent" "$tmp/out"'
   ck "script runs under set -euo pipefail" 'grep -q "^set -euo pipefail" "$SCRIPT_DIR/set-signing-secrets.sh"'
-  EXTRA="REVIEWER=FreeSynergy MOCK_PREVENT=false MOCK_RID=1"
+  EXTRA="REVIEWER=FreeSynergy TAG_PUSHER=FreeSynergy MOCK_PREVENT=false MOCK_RID=1"
   run x "" "" --env --repos texts --yes --allow-self-review
   ck "--allow-self-review: body false, rc 0" '[ "$rc" = 0 ] && grep -q "\"prevent_self_review\":false" "$tmp/stdin"'
   EXTRA="REVIEWER=alice"
@@ -244,7 +270,7 @@ while True:
     sys.stdout.buffer.write(d); sys.stdout.flush()
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 ' env PATH="$tmp/bin:$PATH" MOCK_ARGS="$tmp/args" MOCK_STDIN="$tmp/stdin" MOCK_STATE="$tmp/state" MOCK_GPG="$tmp/gpg" SECRETVAL="$SECRETVAL" ASKPW="$ASKPW" PW="$ASKPW" pw2=preexported \
-        OUT_DIR="$tmp/keys" OUT_OWNER="$(id -un):$(id -gn)" NO_UPLOAD=1 FS_SIGN_TMP="$tmp" REVIEWER=alice HOME="$tmp/nohome" \
+        OUT_DIR="$tmp/keys" OUT_OWNER="$(id -un):$(id -gn)" NO_UPLOAD=1 FS_SIGN_TMP="$tmp" REVIEWER=alice TAG_PUSHER=botpusher HOME="$tmp/nohome" \
         bash "$SCRIPT_DIR/set-signing-secrets.sh" "$@" >"$tmp/out" 2>&1
       rc=$?
     }
@@ -322,7 +348,7 @@ PTYM=1 mutant "passphrase never verified" set-signing-secrets.sh '    || die "th
 PTYM=1 mutant "IFS not cleared (edge spaces lost)" set-signing-secrets.sh 'IFS= read -rsp "Passphrase of the signing key' 'read -rsp "Passphrase of the signing key'
 PTYM=1 mutant "PW stays exported" set-signing-secrets.sh 'export -n PW pw2   # a PW or pw2 inherited' 'true   # a PW or pw2 inherited'
 mutant "GH_HOST kept" set-signing-secrets.sh 'unset GH_HOST   #' 'true   #'
-mutant "REVIEWER default" set-signing-secrets.sh 'REVIEWER=${REVIEWER:-} DEV=0' 'REVIEWER=${REVIEWER:-alice} DEV=0'
+mutant "REVIEWER default" set-signing-secrets.sh 'REVIEWER=${REVIEWER:-} TAG_PUSHER' 'REVIEWER=${REVIEWER:-alice} TAG_PUSHER'
 mutant "dry run executes" signing_env_lib.sh 'if [ "$DRY" = 1 ]; then
     printf' 'if false; then
     printf'
@@ -334,7 +360,11 @@ mutant "set -e removed" set-signing-secrets.sh 'set -euo pipefail' 'set -uo pipe
 mutant "any delete error = already gone" signing_env_lib.sh 'elif [ "$(http_code)" = 404 ]; then' 'elif true; then'
 mutant "tag rule error ignored" signing_env_lib.sh $'  env_policy "$r" || return 1\n  env_secrets' $'  env_policy "$r" || true\n  env_secrets'
 mutant "reviewer id not checked numeric" set-signing-secrets.sh '[[ "$rid" =~ ^[0-9]+$ ]] ||' 'true ||'
-mutant "self review compared by login, case sensitive" set-signing-secrets.sh '[ "$rid" = "$whoid" ]' '[ "$REVIEWER" = "$who" ]'
+mutant "self review compared by login, case sensitive" set-signing-secrets.sh '[ "$rid" = "$pid" ]' '[ "$REVIEWER" = "$TAG_PUSHER" ]'
+mutant "self review check removed" set-signing-secrets.sh '[ "$PREVENT" = true ] && [ "$rid" = "$pid" ]' 'false'
+mutant "reviewer compared with the account that starts the script (the old bug)" set-signing-secrets.sh '[ "$rid" = "$pid" ]' '[ "$rid" = 1 ]'
+mutant "tag pusher not required" set-signing-secrets.sh $'    [ -n "$TAG_PUSHER" ] || usage "TAG_PUSHER / --tag-pusher (login of the account that pushes the release tags) is required for --env; there is no default"\n    [[ "$TAG_PUSHER" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,38})$ ]] || usage "TAG_PUSHER \'$TAG_PUSHER\' is not a GitHub login"\n' ''
+mutant "tag pusher default" set-signing-secrets.sh 'TAG_PUSHER=${TAG_PUSHER:-} DEV=0' 'TAG_PUSHER=${TAG_PUSHER:-alice} DEV=0'
 mutant "reviewer type not checked" set-signing-secrets.sh '[ "$rtype" = User ] ||' 'true ||'
 mutant "no warning for --repo-secrets" set-signing-secrets.sh 'echo "WARNING: --repo-secrets is deprecated' ': "WARNING: --repo-secrets is deprecated'
 
