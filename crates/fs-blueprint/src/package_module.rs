@@ -70,6 +70,7 @@ pub fn filesystem_spec(version: &str, release: &str) -> RpmSpec {
         .collect(),
         requires: Vec::new(),
         provides: Vec::new(),
+        obsoletes: Vec::new(),
         source_date: None,
     }
 }
@@ -184,6 +185,7 @@ pub fn module_spec(folder: &Path, i: &ModuleInput) -> Result<RpmSpec, String> {
         files,
         requires: module_requires(folder, i.name)?,
         provides: Vec::new(),
+        obsoletes: Vec::new(),
         source_date: None,
     })
 }

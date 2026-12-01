@@ -79,6 +79,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ("nested-twice", "The type {$type} is nested by more than one field; a nested type has exactly one parent", "Der Typ {$type} wird von mehr als einem Feld verschachtelt; ein verschachtelter Typ hat genau einen Elternteil"),
     ("table-collides", "Two types or fields would make the same table {$table}", "Zwei Typen oder Felder würden dieselbe Tabelle {$table} ergeben"),
     ("layout-unreadable", "The forms description {$path} cannot be read by the forms host: {$cause}", "Die forms-Beschreibung {$path} kann der forms-Host nicht lesen: {$cause}"),
+    ("replaces-self", "The program {$name} lists itself in replaces; it can only replace another package", "Das Programm {$name} nennt sich selbst in replaces; es kann nur ein anderes Paket ersetzen"),
 ];
 
 /// The message of a code in `en` or `de`; `None` for an unknown code or language.

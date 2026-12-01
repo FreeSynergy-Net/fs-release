@@ -1,4 +1,5 @@
 //! Pattern: Value object (the blueprint, schema 2: exactly the keys of the addendum, every table `deny_unknown_fields`).
+//! `Replace` (`replaces` of `[program]`): the data the adapter `package_rpm` turns into the relation `Obsoletes` (Adapter manifest -> rpm relation).
 
 use serde::{Deserialize, Serialize};
 
@@ -77,6 +78,17 @@ pub struct Program {
     pub description: Text2,
     pub categories: Vec<String>,
     pub icon: Option<String>,
+    /// The older packages this program replaces (`replaces = [{ id = "fs-packages", below = "0.0.23" }]`): `package rpm` writes `Obsoletes: <id> < <below>`, never a `Provides`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<Replace>,
+}
+
+/// One replaced package: its name and the first version that is NOT replaced (the last released version plus one, so the old one is replaced, a later one of the same name is not).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Replace {
+    pub id: String,
+    pub below: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]

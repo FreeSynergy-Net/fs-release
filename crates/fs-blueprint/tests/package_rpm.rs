@@ -60,7 +60,7 @@ fn the_desktop_entry_starts_the_program_through_the_starter() {
         .output()
         .unwrap();
     let text = String::from_utf8(out.stdout).unwrap();
-    assert!(text.contains("Exec=fs-starter demo\n"), "{text}");
+    assert!(text.contains("Exec=fs-starter --program demo\n"), "{text}");
     assert!(text.contains("Categories=Office;\n"), "{text}");
 }
 

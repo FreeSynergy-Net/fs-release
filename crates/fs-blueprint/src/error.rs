@@ -80,6 +80,7 @@ pub const CODES: &[(&str, &[&str])] = &[
     ("reference-to-nested", &["name"]),
     ("table-collides", &["table"]),
     ("layout-unreadable", &["path", "cause"]),
+    ("replaces-self", &["name"]),
 ];
 
 /// One finding: a code of [`CODES`] and its named parameters.

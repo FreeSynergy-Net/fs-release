@@ -105,6 +105,7 @@ fn program(s: &mut Sink, p: &Program) {
     }
     s.text("program.summary", &p.summary);
     s.text("program.description", &p.description);
+    replaces(s, p);
     if p.categories.is_empty() {
         s.err(
             Coded::new("field-empty")
@@ -117,6 +118,28 @@ fn program(s: &mut Sink, p: &Program) {
         .any(|c| MAIN_CATEGORIES.contains(&c.as_str()))
     {
         s.err(Coded::new("category-main-missing"));
+    }
+}
+
+/// `replaces`: every `id` is a package name (not empty, not the program itself: `fs-<name>`), every `below` a version `x.y.z`.
+fn replaces(s: &mut Sink, p: &Program) {
+    for r in &p.replaces {
+        if r.id.trim().is_empty() {
+            s.err(
+                Coded::new("field-empty")
+                    .with("table", "program.replaces")
+                    .with("field", "id"),
+            );
+        } else if r.id == format!("fs-{}", p.name) || r.id == p.name {
+            s.err(Coded::new("replaces-self").with("name", r.id.as_str()));
+        }
+        if !is_semver(&r.below) {
+            s.err(
+                Coded::new("semver-invalid")
+                    .with("key", "program.replaces.below")
+                    .with("found", r.below.as_str()),
+            );
+        }
     }
 }
 

@@ -1,7 +1,7 @@
-//! Pattern: Builder (turns a checked blueprint folder, or the definition of `freesynergy-release`, into an `RpmSpec`; the file format is the adapter's job).
+//! Pattern: Builder (turns a checked blueprint folder, or the definition of `freesynergy-release`, into an `RpmSpec` (`replaces` of the manifest becomes `Obsoletes`, Adapter manifest to rpm relation); the file format is the adapter's job).
 //!
 //! ADR 0094 table (b): a program is a noarch package `fs-<name>` with its data below `/usr/share/freesynergy/programs/<name>/`, a `.desktop` entry
-//! (`Exec=fs-starter <name>`), and `Requires` taken from the blueprint (`fs-starter`, `freesynergy-filesystem`, and `fs-module-<x> >= version` per `[[module]]` of kind standard or toolkit; a component needs no package) and the two licence files below `/usr/share/licenses/fs-<name>/`.
+//! (`Exec=fs-starter --program <name>`), and `Requires` taken from the blueprint (`fs-starter`, `freesynergy-filesystem`, and `fs-module-<x> >= version` per `[[module]]` of kind standard or toolkit; a component needs no package) and the two licence files below `/usr/share/licenses/fs-<name>/`.
 
 use crate::emit::slot::pascal;
 use crate::kit::Kind;
@@ -180,6 +180,11 @@ pub fn program_spec(
             Some(0) => return Err("contract.form_source_level must be a whole number >= 1".into()),
             Some(l) => vec![(FORM_SOURCE.into(), l.to_string())],
         },
+        obsoletes: p
+            .replaces
+            .iter()
+            .map(|r| (r.id.clone(), r.below.clone()))
+            .collect(),
         source_date: None,
     })
 }
@@ -227,6 +232,7 @@ pub fn release_spec(
         ],
         requires: Vec::new(),
         provides: Vec::new(),
+        obsoletes: Vec::new(),
         source_date: None,
     })
 }
