@@ -37,11 +37,7 @@ jobs:
           path: .fs-documentation
           persist-credentials: false
       - run: cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev {{release_pin}} --locked --root "$RUNNER_TEMP/fsbp" fs-blueprint
-      # Same mode as the generated check.yml (`blueprint: warn`): findings (rc 1) are shown as a warning, an unreadable repo or a wrong call (rc 2) stays red.
-      - run: |
-          rc=0
-          "$RUNNER_TEMP/fsbp/bin/fs-blueprint" check --repo "$PWD" --talks "$PWD/.fs-documentation" --drift || rc=$?
-          if [ "$rc" = 1 ]; then echo "::warning::fs-blueprint check found errors (mode warn: the job stays green)"; elif [ "$rc" != 0 ]; then exit "$rc"; fi
+      - run: '"$RUNNER_TEMP/fsbp/bin/fs-blueprint" check --repo "$PWD" --talks "$PWD/.fs-documentation" --drift'
   windows:
     needs: kind
     if: needs.kind.outputs.code == 'true'
