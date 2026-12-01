@@ -162,8 +162,13 @@ fn unreadable_output_and_no_pass_file_entries_stay_red() {
 
 #[test]
 fn the_shipped_file_names_exactly_the_one_case() {
-    let p = waiver::parse(waiver::SHIPPED).unwrap();
-    assert_eq!(p.len(), 1, "one pass, not more");
+    let all = waiver::parse(waiver::SHIPPED).unwrap();
+    assert_eq!(
+        all.len(),
+        3,
+        "three passes, not more (0.0.8 and the two of 0.1.0)"
+    );
+    let p = &all[..1];
     assert_eq!(p[0].krate, "fs-types");
     assert_eq!(p[0].version.to_string(), "0.0.8");
     assert_eq!(p[0].baseline.to_string(), "0.0.7");
@@ -186,4 +191,31 @@ fn the_real_coloured_output_of_the_ci_runner_is_read() {
     assert!(matches!(o, Outcome::Waived(..)), "{}", o.line("demo-base"));
     // the same real text for another version stays red
     assert!(call(&mut w, bin, "0.0.9", &pass()).is_err());
+}
+
+/// W1: the one bundled break 0.0.8 -> 0.1.0 (struct_marked_non_exhaustive), two crates, exactly these types.
+#[test]
+fn the_shipped_file_names_the_two_passes_of_0_1_0() {
+    let all = waiver::parse(waiver::SHIPPED).unwrap();
+    let w: Vec<_> = all
+        .iter()
+        .filter(|p| p.version.to_string() == "0.1.0")
+        .collect();
+    assert_eq!(w.len(), 2);
+    for p in &w {
+        assert_eq!(p.baseline.to_string(), "0.0.8");
+        assert_eq!(p.lint, "struct_marked_non_exhaustive");
+    }
+    assert_eq!(w[0].krate, "fs-types");
+    assert_eq!(
+        w[0].types,
+        [
+            "CommandDescription",
+            "FieldDescription",
+            "RecordIssue",
+            "TypeDescription"
+        ]
+    );
+    assert_eq!(w[1].krate, "fs-conformance");
+    assert_eq!(w[1].types, ["Failure", "MutantReport", "Report", "Skip"]);
 }

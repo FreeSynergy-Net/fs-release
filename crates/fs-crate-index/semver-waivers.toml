@@ -10,3 +10,21 @@ baseline = "0.0.7"
 lint = "enum_marked_non_exhaustive"
 types = ["BasicType", "CommandKind"]
 reason = "ADR 0093 K-2: capnpc cannot emit #[non_exhaustive]; fs-types `regenerate` now adds it to the generated enums BasicType and CommandKind so later variants are additive. Adding the attribute is a one-time, deliberate, visible break in 0.0.8 (no known consumer breaks: fs-module has its own CommandKind, fs-people and the fs-capnpc output already have a catch-all arm)."
+
+# W1 (SCHNITT-versionen-statt-pins): the one bundled clean break 0.0.8 -> 0.1.0 (number scheme 0.N.x from now on).
+# Delete these two entries once 0.1.0 is no longer the newest version.
+[[waiver]]
+crate = "fs-types"
+version = "0.1.0"
+baseline = "0.0.8"
+lint = "struct_marked_non_exhaustive"
+types = ["CommandDescription", "FieldDescription", "RecordIssue", "TypeDescription"]
+reason = "W1 (SCHNITT-versionen-statt-pins, R2): the one bundled clean break 0.0.8 -> 0.1.0 (number scheme 0.N.x). #[non_exhaustive] on the growing description structs so later fields are additive; build them with new() (RecordIssue::new is new in 0.1.0)."
+
+[[waiver]]
+crate = "fs-conformance"
+version = "0.1.0"
+baseline = "0.0.8"
+lint = "struct_marked_non_exhaustive"
+types = ["Failure", "MutantReport", "Report", "Skip"]
+reason = "W1: same bundled break as fs-types 0.1.0. Run results are built only by fs-conformance itself (run/prove); no consumer builds them by literal (grep 01.12.)."
