@@ -1,9 +1,9 @@
 //! Pattern: none (test). Gate `program-code`: every mutant of the specification is red, the clean and the shrunk cases are green; the one rule is shared with `fs-blueprint`.
 
-mod support;
+mod pcode;
 
 use fs_release::program_code::{check, Level, List};
-use support::pcode::*;
+use pcode::*;
 
 #[test]
 fn a_clean_program_is_green() {
