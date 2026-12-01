@@ -94,8 +94,8 @@ fn standards_and_layout_paths_are_unique() {
 fn every_frontend_gets_its_manifest_its_seed_and_an_entry_in_the_package_layout() {
     let a = out(&two());
     for path in [
-        "packaging/frontends/fs-tasks-board.metainfo.xml",
-        "packaging/frontends/fs-tasks-list.metainfo.xml",
+        "packaging/frontends/board.metainfo.xml",
+        "packaging/frontends/list.metainfo.xml",
         "packaging/layout/fs-tasks-layout.toml",
     ] {
         assert!(a.iter().any(|x| x.path == path), "{path}");

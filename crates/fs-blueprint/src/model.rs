@@ -197,6 +197,14 @@ pub struct Frontend {
     pub standard: String,
     pub layout: String,
     pub covers: Covers,
+    /// `recommended = true`: the program package carries `Recommends:` this frontend package (at most one per program; not set = none is recommended). Not written when false, so the blueprint hash of older manifests stays.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub recommended: bool,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// One setting: its key, the basic type of its value (a word of the catalog), the default as text and the label in both languages.

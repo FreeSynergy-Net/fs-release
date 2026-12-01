@@ -37,33 +37,50 @@ fn covers(c: &Covers) -> String {
     }
 }
 
-/// The id of the frontend: the program and the standard of the frontend, `fs-tasks-simple`.
-fn frontend_id(f: &ModelFrontend, values: &Values) -> String {
-    format!("{}-{}", values.get(Slot::Kebab), f.standard)
+/// The licence of the manifest data itself (`AppStream` requires `metadata_license` of every component).
+const METADATA_LICENSE: &str = "CC0-1.0";
+
+/// The id of the frontend: the standard of the frontend (`board`), equal to the id in its forms file and to the file name `<id>.metainfo.xml` the starter looks for.
+#[must_use]
+pub fn frontend_id(f: &ModelFrontend) -> String {
+    f.standard.clone()
 }
 
-fn manifest(f: &ModelFrontend, values: &Values) -> Artifact {
-    let id = frontend_id(f, values);
+/// The text of the manifest of one frontend (an `AppStream` addon of the program; `requires` names the program component and its version, F4 of the review).
+///
+/// # Errors
+/// A code when a slot of the blueprint cannot be filled.
+pub fn manifest_text(bp: &Blueprint, f: &ModelFrontend) -> Result<String, Coded> {
+    let values = Values::of(bp)?;
+    Ok(manifest_body(f, &values))
+}
+
+fn manifest_body(f: &ModelFrontend, values: &Values) -> String {
+    let id = frontend_id(f);
     let app = values.get(Slot::AppId);
-    let body = format!(
-        "<component type=\"addon\">\n  <id>{app}.{standard}</id>\n  <extends>{app}</extends>\n  <name>{name} {standard}</name>\n  <summary>{summary}</summary>\n  \
-         <requires>\n    <id version=\"{contract}\" compare=\"ge\">{contract_id}</id>\n  </requires>\n  <custom>\n    <value key=\"fs:frontend-id\">{id}</value>\n    \
+    format!(
+        "<component type=\"addon\">\n  <id>{app}.{standard}</id>\n  <metadata_license>{METADATA_LICENSE}</metadata_license>\n  <extends>{app}</extends>\n  <name>{name} {standard}</name>\n  <summary>{summary}</summary>\n  \
+         <requires>\n    <id version=\"{version}\" compare=\"ge\">{app}</id>\n  </requires>\n  <custom>\n    <value key=\"fs:frontend-id\">{id}</value>\n    \
          <value key=\"fs:exec\">{HOST}</value>\n    <value key=\"fs:layout\">{layout}</value>\n    <value key=\"fs:covers\">{covers}</value>\n    \
-         <value key=\"fs:contract\">{contract}</value>\n  </custom>\n</component>\n",
+         <value key=\"fs:contract\">{contract}</value>\n    <value key=\"fs:contract-id\">{contract_id}</value>\n  </custom>\n</component>\n",
         app = xml(app),
         standard = xml(&f.standard),
         name = xml(values.get(Slot::Pascal)),
         summary = xml(values.get(Slot::SummaryEn)),
         contract = xml(values.get(Slot::ContractVersion)),
+        version = xml(values.get(Slot::Version)),
         contract_id = xml(values.get(Slot::ContractId)),
         id = xml(&id),
         layout = xml(&f.layout),
         covers = xml(&covers(&f.covers)),
-    );
+    )
+}
+
+fn manifest(f: &ModelFrontend, values: &Values) -> Artifact {
     Artifact::new(
-        format!("packaging/frontends/{id}.metainfo.xml"),
+        format!("packaging/frontends/{}.metainfo.xml", frontend_id(f)),
         Class::Generated,
-        body,
+        manifest_body(f, values),
     )
 }
 

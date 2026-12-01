@@ -82,6 +82,15 @@ pub fn frontend(s: &mut Sink, bp: &Blueprint) {
     for (i, f) in bp.frontend.iter().enumerate() {
         one(s, i, f);
     }
+    let recommended: Vec<&str> = bp
+        .frontend
+        .iter()
+        .filter(|f| f.recommended)
+        .map(|f| f.standard.as_str())
+        .collect();
+    if recommended.len() > 1 {
+        s.err(Coded::new("frontend-recommended-twice").with("names", recommended.join(", ")));
+    }
 }
 
 /// One `[[frontend]]` table; a finding that names a table or key carries the index (`frontend[1]`), the path findings carry the layout path.
