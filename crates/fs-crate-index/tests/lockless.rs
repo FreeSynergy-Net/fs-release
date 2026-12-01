@@ -128,3 +128,30 @@ fn a_committed_but_outdated_lock_is_red_because_package_keeps_locked() {
         "{r:?}"
     );
 }
+
+#[test]
+fn a_lockless_library_with_tests_examples_and_benches_is_packaged() {
+    // fix1 (bug of release b84ef681): tests/examples/benches are no binaries. `package` only asks "is a lock tracked?", so such a library is never blocked by a binary guess.
+    let mut w = World::new();
+    w.write_crates("0.0.7", 42);
+    for (dir, name, body) in [
+        ("tests", "a.rs", "#[test]\nfn t() {}\n"),
+        ("examples", "e.rs", "fn main() {}\n"),
+    ] {
+        let d = w.src.join("demo-base").join(dir);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join(name), body).unwrap();
+    }
+    let _ = fs::remove_file(w.src.join("Cargo.lock"));
+    w.commit("release 0.0.7 (no lock, with tests and examples)");
+    ok(&run(
+        &w.src,
+        "git",
+        &["tag", "-a", "-m", "release", "v0.0.7"],
+        &[],
+    ));
+    let mut s = w.scan_args();
+    s.sources_gate = Some(gate(&w, 0));
+    let r = scan(&s).unwrap();
+    assert!(r.error.is_none() && r.entries == 3, "{r:?}");
+}

@@ -119,6 +119,16 @@ w="$tmp/w-bin"; wsrepo "$w"; printf '\n[[bin]]\nname = "t"\npath = "t.rs"\n' >>"
 chk "[[bin]] in crates/app/Cargo.toml, no lock: stays --locked" bash -c "$(declare -f cargo_lines all_locked); STUBLOG='$STUBLOG'; all_locked && ! grep -q 'LIBRARY MODE' '$tmp/o.txt'"
 w="$tmp/w-spell"; wsrepo "$w"; printf '\n[[ bin ]]\nname = "t"\npath = "t.rs"\n' >>"$w/crates/app/Cargo.toml"; printf 'fn main() {}\n' >"$w/crates/app/t.rs"; commit "$w"; run "$w"
 chk "[[ bin ]] (other spelling) in a member, no lock: stays --locked" bash -c "$(declare -f cargo_lines all_locked); STUBLOG='$STUBLOG'; all_locked && ! grep -q 'LIBRARY MODE' '$tmp/o.txt'"
+# fix1 (bug of release b84ef681): a library with tests/*.rs, examples/ and benches/ is a LIBRARY (cargo lists crate_types ["bin"] for those targets, but their kind is test/example/bench)
+lt="$tmp/lt"; mkrepo "$lt"; libsrc "$lt"; mkdir -p "$lt/tests" "$lt/examples" "$lt/benches"
+printf '//! Pattern: none (test).\n#[test]\nfn t() {}\n' >"$lt/tests/a.rs"; printf '//! Pattern: none (test).\nfn main() {}\n' >"$lt/examples/e.rs"; printf '//! Pattern: none (test).\nfn main() {}\n' >"$lt/benches/b.rs"; commit "$lt"; run "$lt"
+chk "(a) library with tests/*.rs + examples/ + benches/, no lock: library mode, no --locked" bash -c "$(declare -f cargo_lines no_locked); STUBLOG='$STUBLOG'; grep -q 'LIBRARY MODE' '$tmp/o.txt' && no_locked"
+chk "(a) lock-mode.sh says library for it (real cargo metadata)" bash -c "[ \"\$(bash '$here/lock-mode.sh' '$lt')\" = library ]"
+# (d) a workspace of a library and a binary member (publish = false, like fs-types: crates/regenerate): has a binary target, so no lock = locked/red, a TRACKED lock = --locked
+w="$tmp/w-pub"; wsrepo "$w"; sed -i 's/^\[package\]$/[package]\npublish = false/' "$w/crates/app/Cargo.toml"; printf 'fn main() {}\n' >"$w/crates/app/src/main.rs"; commit "$w"; run "$w"
+chk "(d) workspace lib + publish=false binary member, no lock: stays --locked, no library mode" bash -c "$(declare -f cargo_lines all_locked); STUBLOG='$STUBLOG'; all_locked && ! grep -q 'LIBRARY MODE' '$tmp/o.txt'"
+printf 'version = 4\n' >"$w/Cargo.lock"; commit "$w"; run "$w"
+chk "(d) the same workspace WITH a tracked lock: --locked on every call" bash -c "$(declare -f cargo_lines all_locked); STUBLOG='$STUBLOG'; all_locked && ! grep -q 'LIBRARY MODE' '$tmp/o.txt'"
 # the lock rule is ONE source: the copies in the reusable workflows are the same lines
 body() { sed -n '/# lock-mode-begin/,/# lock-mode-end/p' "$1" | sed 's/^[[:space:]]*//'; }
 for wf in _windows-check.yml ci.yml; do
@@ -140,6 +150,7 @@ wf_ok() { # <workflow file>: 0 = the copy is the same lines, behaves right and e
   blk="$tmp/blk.sh"; { echo 'set -uo pipefail'; sed -n '/# lock-mode-begin/,/# lock-mode-end/p' "$f" | sed 's/^[[:space:]]*//'; } >"$blk"
   run_flag() { env -u RUSTUP_TOOLCHAIN bash -c 'source "$1"; fs_lock_flag "$2"' _ "$blk" "$1" 2>/dev/null; }
   [ "$(run_flag "$tmp/b")" = "LOCK_FLAG=" ] || return 2
+  [ "$(run_flag "$tmp/lt")" = "LOCK_FLAG=" ] || return 8 # a library with tests/examples/benches
   [ "$(run_flag "$tmp/d-src-main")" = "LOCK_FLAG=--locked" ] || return 3
   [ "$(run_flag "$tmp/a")" = "LOCK_FLAG=--locked" ] || return 4
   grep -qE '^[[:space:]]*fs_lock_flag \. >> "\$GITHUB_ENV"$' "$f" || return 5 # the result reaches the later steps
@@ -183,14 +194,18 @@ mutant_lib() { # <name> <sed -E expression> <case> <file: lib_gates_list.sh or l
   if cmp -s "$tf" "$here/${4:-lib_gates_list.sh}"; then bad "mutant '$1' changed nothing (NOT APPLIED)"; return; fi
   local m="$tmp/mutl"; mkrepo "$m" "" "$tmp/ml.sh" "$tmp/mlm.sh"; libsrc "$m"
   case "$3" in nolock) commit "$m" ;; untracked) commit "$m"; printf 'version = 4\n' >"$m/Cargo.lock"; echo "Cargo.lock" >>"$m/.gitignore"; git -C "$m" add .gitignore; git -C "$m" commit -qm i; git -C "$m" config --local freesynergy.identity-test-base HEAD ;;
+    libtests) mkdir -p "$m/tests"; printf '//! Pattern: none (test).\n#[test]\nfn t() {}\n' >"$m/tests/a.rs"; commit "$m" ;;
     program) printf 'fn main() {}\n' >"$m/src/main.rs"; commit "$m" ;; esac
   run "$m"
   case "$3" in untracked) grep -q 'LIBRARY MODE' "$tmp/o.txt" && bad "mutant '$1' SURVIVES" || ok "mutant '$1' is red (the untracked lock case no longer gives library mode)" ;;
     nolock) no_locked && bad "mutant '$1' SURVIVES" || ok "mutant '$1' is red (--locked stays in library mode)" ;;
+    libtests) grep -q 'LIBRARY MODE' "$tmp/o.txt" && bad "mutant '$1' SURVIVES" || ok "mutant '$1' is red (a library with tests/ is no library any more)" ;;
     program) grep -q 'LIBRARY MODE' "$tmp/o.txt" && ok "mutant '$1' is red (a program became library mode)" || bad "mutant '$1' SURVIVES" ;; esac
 }
 mutant_lib "mode from the existence of the lock file instead of git ls-files" 's|tracked="\$\(git -C "\$root" ls-files -- Cargo.lock\)"|tracked="$([ -f "$root/Cargo.lock" ] \&\& echo Cargo.lock)"|' untracked lock-mode.sh
 mutant_lib "binary targets are not looked for (both fields)" 's/"kind":\["bin"\]/"kind":["nobin"]/; s/"crate_types":\["bin"\]/"crate_types":["nobin"]/' program lock-mode.sh
+crate_expr=$'s/"kind":\\["bin"\\]\'\\*\\)/"kind":["bin"]\'*|*\'"crate_types":["bin"]\'*)/'
+mutant_lib "crate_types branch back in (the bug of b84ef681: tests/examples/benches count as binaries)" "$crate_expr" libtests lock-mode.sh
 mutant_lib "--locked not dropped" 's/\[ "\$a" = --locked \] \|\| printf/printf/' nolock
 echo "test_gates_library_mode: $fails failure(s)"
 [ "$fails" -eq 0 ]

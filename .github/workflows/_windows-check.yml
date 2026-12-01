@@ -62,7 +62,7 @@ jobs:
             tracked="$(git -C "$root" ls-files -- Cargo.lock)" || return 2
             [ -z "$tracked" ] || { echo "locked committed-lock"; return 0; }
             meta="$(cd "$root" && command cargo metadata --no-deps --format-version 1 2>/dev/null)" || { echo "locked metadata-failed"; return 0; }
-            case "$meta" in *'"kind":["bin"]'*|*'"crate_types":["bin"]'*) echo "locked program-without-lock"; return 0 ;; esac
+            case "$meta" in *'"kind":["bin"]'*) echo "locked program-without-lock"; return 0 ;; esac
             echo library
           }
           fs_lock_flag() {
