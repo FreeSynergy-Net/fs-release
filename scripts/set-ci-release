@@ -5,7 +5,7 @@
 #   --dry-run   shows the diff of every file, writes nothing.
 # Only the manifest line(s) are touched: an existing `release = ...` under `[ci]` is replaced, a missing `[ci]` table is inserted at the canonical place (after [contract],
 # before the first [[module]] / [[bundle]] / [[type]] / [[ruleset]] / [[frontend]] / [[setting]] / [[help]] / [[exception]]; at the end when there is none). Idempotent: the same value
-# again changes nothing (nothing printed as changed). No code, no workflow and no other file is read or written. rc 0 ok, 2 wrong call or a repo without scaffold.toml (the other repos are still done).
+# again changes nothing (nothing printed as changed). Line endings are kept per line (LF, CRLF, mixed); a trailing comment of the release line stays; `[ci] # comment` is recognised as the table head; the inserted table goes above the comment lines that belong to the next table. No code, no workflow and no other file is read or written. rc 0 ok, 2 wrong call or a repo without scaffold.toml (the other repos are still done).
 set -euo pipefail
 usage="usage: set-ci-release [--dry-run] <40-hex-sha> <repo-dir>..."
 dry=0
@@ -14,25 +14,40 @@ dry=0
 sha=$1; shift
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "set-ci-release: '$sha' is not a full commit SHA (40 lower case hex digits). $usage" >&2; exit 2; }
 rc=0
+cr=$(printf '\r')
 for repo in "$@"; do
   f="$repo/scaffold.toml"
   [ -f "$f" ] || { echo "set-ci-release: $f does not exist" >&2; rc=2; continue; }
   new=$(mktemp)
-  if grep -qE '^\[ci\][[:space:]]*$' "$f"; then
-    awk -v sha="$sha" '
-      /^\[ci\][ \t]*$/ { ci = 1; print; next }
-      ci == 1 && /^\[/ { ci = 0 }
-      ci == 1 && /^release[ \t]*=/ { print "release = \"" sha "\""; next }
-      { print }
-    ' "$f" > "$new"
-    grep -qE '^release[[:space:]]*=' <(sed -n '/^\[ci\]/,/^\[/p' "$new") || { echo "set-ci-release: $f has a [ci] table without a release line; add it by hand" >&2; rm -f "$new"; rc=2; continue; }
-  else
-    awk -v sha="$sha" '
-      !done && /^\[\[(module|bundle|type|ruleset|frontend|setting|help|exception)\]\]/ { print "[ci]"; print "release = \"" sha "\""; print ""; done = 1 }
-      { print }
-      END { if (!done) { print ""; print "[ci]"; print "release = \"" sha "\"" } }
-    ' "$f" > "$new"
-  fi
+  # one pass: replace the value of `release` under [ci] (the rest of the line, a comment, stays; the line keeps its own ending), or insert the table
+  # above the comment lines of the first array table (with the ending of that line), or at the end of the file
+  awk -v sha="$sha" -v cr="$cr" '
+    function eol(line) { return (substr(line, length(line), 1) == cr) ? cr : "" }
+    function flush(   i) { for (i = 1; i <= nb; i++) print buf[i]; nb = 0 }
+    function table(e) { print "[ci]" e; print "release = \"" sha "\"" e; print "" e }
+    BEGIN { has_ci = 0; ci = 0; nb = 0; done = 0 }
+    { lines[NR] = $0 }
+    END {
+      for (i = 1; i <= NR; i++) if (lines[i] ~ ("^\\[ci\\][ \t]*(#.*)?" cr "?$")) has_ci = 1
+      last = ""
+      for (i = 1; i <= NR; i++) {
+        l = lines[i]; e = eol(l)
+        if (has_ci) {
+          if (l ~ ("^\\[ci\\][ \t]*(#.*)?" cr "?$")) { ci = 1; print l; continue }
+          if (ci == 1 && l ~ /^\[/) ci = 0
+          if (ci == 1 && l ~ /^release[ \t]*=/) { sub(/"[^"]*"/, "\"" sha "\"", l); print l; continue }
+          print l; continue
+        }
+        if (!done && l ~ /^#/) { buf[++nb] = l; continue }
+        if (!done && l ~ /^\[\[(module|bundle|type|ruleset|frontend|setting|help|exception)\]\]/) { table(e); done = 1; flush(); print l; continue }
+        flush(); print l; last = l
+      }
+      flush()
+      if (!has_ci && !done) { e = eol(last); print "" e; print "[ci]" e; print "release = \"" sha "\"" e }
+    }
+  ' "$f" > "$new"
+  # never a silent "unchanged" with the wrong value: the result must carry the value
+  grep -qE "^release[[:space:]]*=[[:space:]]*\"$sha\"" "$new" || { echo "set-ci-release: $f: could not write the value (a [ci] table without a release line? add it by hand)" >&2; rm -f "$new"; rc=2; continue; }
   if cmp -s "$f" "$new"; then
     echo "unchanged $f"
   elif [ "$dry" = 1 ]; then

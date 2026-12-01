@@ -24,7 +24,7 @@ pub enum Slot {
     ContractId,
     /// `0.0.1`: the version of the program (`[program] version`)
     Version,
-    /// The commit SHA of fs-release of the skeleton version (the constant `skeleton::DEFAULT_RELEASE`)
+    /// The commit SHA of fs-release the generated CI is pinned to: the value `[ci] release` of the manifest (no default of the tool)
     ReleasePin,
     /// The summary in English, on one line
     SummaryEn,
@@ -125,7 +125,9 @@ impl Values {
         let release = bp
             .ci
             .as_ref()
-            .ok_or_else(|| Coded::new("ci-release-missing"))?
+            .ok_or_else(|| {
+                Coded::new("ci-release-missing").with("release", super::skeleton::DEFAULT_RELEASE)
+            })?
             .release
             .clone();
         let hash = super::header::blueprint_hash(bp)?;

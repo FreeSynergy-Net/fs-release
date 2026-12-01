@@ -43,7 +43,7 @@ Schema, names and versions:
 - `blueprint-unserializable`: the blueprint cannot be written in its canonical form.
 - `unknown-key`: a key the schema does not know.
 - `field-missing`: a mandatory key is missing in a table.
-- `ci-release-missing`: the manifest has no `[ci] release` (write it with `scripts/set-ci-release <40 hex> <repo-dir>` of fs-release, or let `new` write it into its copy).
+- `ci-release-missing`: the manifest has no `[ci] release` (run in the program repo `scripts/set-ci-release <sha> .` of fs-release, or let `new` write it into its copy; the message shows the start value of the tool as the suggestion).
 - `ci-release-invalid`: `[ci] release` is not a full commit SHA (exactly 40 lower case hex digits; no tag, no branch, no abbreviation).
 - `field-empty`: a key that needs at least one entry has none.
 - `duplicate`: the same name appears twice in one table.

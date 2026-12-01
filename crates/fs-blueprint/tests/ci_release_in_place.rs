@@ -59,7 +59,7 @@ fn new_in_place_needs_the_release_in_the_manifest_and_refuses_the_release_flag()
     assert_eq!(code, 1, "{out}");
     assert!(out.contains("ci-release-missing"), "{out}");
     assert!(
-        out.contains("scripts/set-ci-release <40 hex> <repo-dir>"),
+        out.contains("scripts/set-ci-release ") && out.contains(" ."),
         "{out}"
     );
     assert_eq!(
