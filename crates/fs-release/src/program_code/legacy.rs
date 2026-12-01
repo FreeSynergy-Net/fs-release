@@ -17,7 +17,7 @@ pub struct Legacy {
     pub max_lines: u64,
     pub end: toml::value::Datetime,
     #[serde(default)]
-    pub successor: String,
+    pub replaced_by: String,
     #[serde(default)]
     pub card: String,
 }

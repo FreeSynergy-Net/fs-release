@@ -7,6 +7,7 @@
 # fs-decisions and fs-server have no main (inventory C2), so nothing was read or counted and they have no entry: NOT COVERED by this list, no repository_id fetched.
 # fs-tasks has no code on main (data-only), so it has no entry; a branch with code there is not covered by this list.
 # VORLAEUFIG: every `end` below is a placeholder (2027-01-31); 8e / the user set the real dates. The worker did not choose them.
+# The old stock is REPLACED (field `replaced_by`, empty until the replacement is named), not ended by date: a passed `end` only prints a note, it never turns the gate red.
 
 # Naming scheme of 30.11.: only programs are bare `fs-<x>`; these prefixes and names are not programs (data of the name signal).
 prefixes = ["lib-", "module-", "modules-", "tool-", "kernel-", "theme-", "icons-", "font-", "models-", "frontend-", "workflow-"]
@@ -35,7 +36,7 @@ repository_id = 1448467076
 max_files = 451
 max_lines = 61702
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -44,7 +45,7 @@ repository_id = 1448075722
 max_files = 489
 max_lines = 57162
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = "fs-documents"
 card = ""
 
 [[legacy]]
@@ -53,7 +54,7 @@ repository_id = 1449844384
 max_files = 293
 max_lines = 41003
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = "fs-installer"
 card = ""
 
 [[legacy]]
@@ -62,7 +63,7 @@ repository_id = 1448370268
 max_files = 238
 max_lines = 34801
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -71,7 +72,7 @@ repository_id = 1448075859
 max_files = 271
 max_lines = 34138
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = "fs-contacts"
 card = ""
 
 [[legacy]]
@@ -80,7 +81,7 @@ repository_id = 1448372434
 max_files = 251
 max_lines = 32673
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -89,7 +90,7 @@ repository_id = 1468218977
 max_files = 236
 max_lines = 23627
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -98,7 +99,7 @@ repository_id = 1448639936
 max_files = 157
 max_lines = 19603
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -107,7 +108,7 @@ repository_id = 1448572347
 max_files = 146
 max_lines = 18842
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -116,7 +117,7 @@ repository_id = 1448076098
 max_files = 131
 max_lines = 18632
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 # fs-registry is infrastructure and is taken down anyway; it is listed (not exempted) until then.
@@ -126,7 +127,7 @@ repository_id = 1448076232
 max_files = 146
 max_lines = 14707
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -135,7 +136,7 @@ repository_id = 1448495475
 max_files = 109
 max_lines = 14875
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -144,7 +145,7 @@ repository_id = 1448485011
 max_files = 93
 max_lines = 12709
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -153,7 +154,7 @@ repository_id = 1468218513
 max_files = 24
 max_lines = 4206
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -162,7 +163,7 @@ repository_id = 1448382458
 max_files = 28
 max_lines = 5394
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
 
 [[legacy]]
@@ -171,5 +172,5 @@ repository_id = 1462640485
 max_files = 5
 max_lines = 41
 end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-successor = ""
+replaced_by = ""
 card = ""
