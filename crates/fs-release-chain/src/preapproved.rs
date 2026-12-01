@@ -28,7 +28,7 @@ pub struct Preapproved {
 
 impl Preapproved {
     /// Reads the list from `origin/main` ([`LIST_BRANCH`]) of the fs-release checkout (`--release-dir`): the checkout's origin
-    /// must be fs-release of one of the two known owners ([`OWNERS`]), the ref is fetched first (when that fails, an existing ref is used below
+    /// must be fs-release of the one known owner ([`OWNERS`]), the ref is fetched first (when that fails, an existing ref is used below
     /// public reach, public reach is red), and the working tree, `HEAD`, any local branch and the run's `--base` count for
     /// nothing. A release of fs-release itself, or any other branch pushed to its origin, cannot bring its own list.
     ///
