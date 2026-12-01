@@ -78,8 +78,8 @@ mv "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh"
 # library mode (no tracked Cargo.lock, no binary target): the profile steps run WITHOUT --locked (test-gate.sh drops it, FS_GATES_LOCK_MODE), the locked mode keeps it
 tuev_run "$G" >/dev/null
 if grep 'cargo nextest run .*--profile' "$TU/cargo.log" | grep -q -- '--locked' && ! grep -q 'LIBRARY MODE' "$TU/out"; then pass "tuev: locked mode: the profile steps keep --locked"; else fail "tuev: locked mode must keep --locked on the profile steps"; fi
-# a REAL library crate with an integration test (tests/*.rs is a target with crate_types bin; the bug of b84ef681 called such a repo a program): `cargo metadata` goes to the real cargo, the rest stays the stub
-sed -i "2i [ \"\$1\" = metadata ] \&\& exec $REAL_CARGO \"\$@\"" "$TU/bin/cargo"
+# (RUSTUP_TOOLCHAIN of the fixture names a toolchain that does not exist: the real cargo must not see it) a REAL library crate with an integration test (tests/*.rs is a target with crate_types bin; the bug of b84ef681 called such a repo a program): `cargo metadata` goes to the real cargo, the rest stays the stub
+sed -i "2i [ \"\$1\" = metadata ] \&\& exec env -u RUSTUP_TOOLCHAIN $REAL_CARGO \"\$@\"" "$TU/bin/cargo"
 mkdir -p "$TU/root/tests"; printf '#[test]\nfn t() {}\n' > "$TU/root/tests/t.rs"
 printf '[package]\nname = "demo"\nversion = "0.1.0"\nedition = "2021"\n' > "$TU/root/Cargo.toml"; git -C "$TU/root" add -A; git -C "$TU/root" -c user.name=t -c user.email=t@t commit -qm lib
 tuev_run "$G" >/dev/null
