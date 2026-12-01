@@ -31,6 +31,14 @@ pub struct Req {
     pub kind: ReqKind,
 }
 
+/// One replaced older package: its name, the first version NOT replaced and the kind of its MSI (`app`, `module`, `data`; `None` = the kind of the new package; the rpm ignores it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Obsolete {
+    pub name: String,
+    pub below: String,
+    pub kind: Option<String>,
+}
+
 /// Everything a package needs (data: `noarch`; a module with a binary: its CPU).
 pub struct RpmSpec {
     pub name: String,
@@ -46,8 +54,8 @@ pub struct RpmSpec {
     pub requires: Vec<Req>,
     /// Extra `Provides: <name> = <version>` besides the package itself (e.g. `freesynergy-form-source = 2` of a host).
     pub provides: Vec<(String, String)>,
-    /// `Obsoletes: <name> < <version>` (the older package this one replaces; never a `Provides` of the old name).
-    pub obsoletes: Vec<(String, String)>,
+    /// `Obsoletes: <name> < <version>` (the older package this one replaces; never a `Provides` of the old name); the MSI turns the same list into rows of its Upgrade table.
+    pub obsoletes: Vec<Obsolete>,
     /// Seconds since 1970 for a reproducible package (`SOURCE_DATE_EPOCH`); `None` = now.
     pub source_date: Option<u32>,
 }
@@ -126,8 +134,8 @@ impl RpmSpec {
         for (name, version) in &self.provides {
             b.provides(Dependency::eq(name, version));
         }
-        for (name, below) in &self.obsoletes {
-            b.obsoletes(Dependency::less(name, below));
+        for o in &self.obsoletes {
+            b.obsoletes(Dependency::less(&o.name, &o.below));
         }
         let pkg = b.build().map_err(e)?;
         std::fs::create_dir_all(out_dir).map_err(|x| format!("{}: {x}", out_dir.display()))?;
