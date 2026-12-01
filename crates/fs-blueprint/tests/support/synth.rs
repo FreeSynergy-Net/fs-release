@@ -60,3 +60,13 @@ impl Store for MemStore {
         Ok(())
     }
 }
+
+/// `src` with the one place `from` replaced by `to`; panics when `from` is not there exactly once (a test must really change something).
+pub fn edit(src: &str, from: &str, to: &str) -> String {
+    assert_eq!(
+        src.matches(from).count(),
+        1,
+        "the text to change must appear exactly once: {from:?}"
+    );
+    src.replacen(from, to, 1)
+}

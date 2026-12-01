@@ -10,6 +10,8 @@ use fs_blueprint::{
 use std::collections::BTreeSet;
 
 pub mod synth;
+#[allow(unused_imports)]
+pub use synth::edit;
 
 pub const TASKS: &str = include_str!("../data/tasks.toml");
 pub const SHIFT: &str = include_str!("../data/shift.toml");
@@ -173,16 +175,6 @@ pub fn run(src: &str, talk: bool) -> Report {
 #[allow(clippy::needless_pass_by_value)]
 pub fn run_with(src: &str, view: FakeView, rules: &Rules) -> Report {
     check_source(src, &FakeCatalog, &view, rules)
-}
-
-/// `src` with the one place `from` replaced by `to`; panics when `from` is not there exactly once (a test must really change something).
-pub fn edit(src: &str, from: &str, to: &str) -> String {
-    assert_eq!(
-        src.matches(from).count(),
-        1,
-        "the text to change must appear exactly once: {from:?}"
-    );
-    src.replacen(from, to, 1)
 }
 
 /// The codes of the errors of a text (talk record present, so the talk code does not hide anything).
