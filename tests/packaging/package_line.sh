@@ -24,6 +24,19 @@ if ! command -v jq >/dev/null; then pass "package-line: jq missing, skipped"; el
   fixture single "$OK" "$OK"; printf '[workspace]\nmembers = ["b"]\nresolver = "2"\n' > "$PD/single/Cargo.toml"; r="$(line single)"; check_has "package-line: one package, no registry dependency: green" "$r" "single: rc=0"
   fixture nopub "publish = false" "publish = false"; sed -i '/^pl-b/d' "$PD/nopub/a/Cargo.toml"; r="$(line nopub)"; check_has "package-line: only publish = false packages: skipped, green" "$r" "nopub: rc=0"
   check_in "package-line: ... with a gates-skipped line" "$(cat "$PD/nopub.out")" "gates-skipped: package-line"
+  # metadata that cannot be read is RED, never `gates-skipped` (stub cargo: metadata answers `{}` / no JSON; a jq failure must not end as "no publishable package")
+  mkdir -p "$PD/stub"; fixture bad "$OK" "$OK"
+  for body in '{}' 'not json'; do
+    printf '#!/usr/bin/env bash\nif [ "$1" = metadata ]; then printf "%%s" %q; exit 0; fi\nexit 0\n' "$body" > "$PD/stub/cargo"; chmod +x "$PD/stub/cargo"
+    rc=0; out="$(env PATH="$PD/stub:$PATH" bash "$PL" "$PD/bad" 2>&1)" || rc=$?
+    if [[ $rc -ne 0 ]]; then pass "package-line: metadata '$body' is red (rc $rc)"; else fail "package-line: metadata '$body' must be red"; fi
+    check_lacks "package-line: metadata '$body' is not a skip" "$out" "gates-skipped"
+  done
+  # mutant: the jq error swallowed again (the old `mapfile < <(... | jq ...)` form) must turn the `{}` case green
+  printf '#!/usr/bin/env bash\nif [ "$1" = metadata ]; then printf "%%s" "{}"; exit 0; fi\nexit 0\n' > "$PD/stub/cargo"
+  sed 's/^names="\$(\(.*\))" || {.*$/mapfile -t pkgs < <(printf "%s" "$meta" | jq -r ".packages[] | .name") || true; names="${pkgs[*]:-}"/' "$PL" > "$PD/m3.sh"; cmp -s "$PD/m3.sh" "$PL" && fail "package-line: mutant 3 changed nothing"
+  rc=0; env PATH="$PD/stub:$PATH" bash "$PD/m3.sh" "$PD/bad" >/dev/null 2>&1 || rc=$?
+  if [[ $rc -eq 0 ]]; then pass "package-line: mutant (jq error swallowed) turns the bad-metadata case green = the test sees it"; else fail "package-line: mutant 3 stays red (the test would not see a swallowed error)"; fi
   # mutants: the call removed (the red case turns green), `null` not listed (no package left: skipped, green)
   sed '$d' "$PL" > "$PD/m1.sh"; echo 'true' >> "$PD/m1.sh"; cmp -s "$PD/m1.sh" "$PL" && fail "package-line: mutant 1 changed nothing"
   r="$(line both "" "$PD/m1.sh")"; check_has "package-line: mutant (cargo package not called) turns the red case green = the test sees it" "$r" "both: rc=0"

@@ -54,8 +54,14 @@ pub fn findings_of(json: &str, root: &Path) -> Vec<Finding> {
 }
 
 fn one(pkg: &Value, root: &Path) -> Option<Finding> {
-    let name = pkg.get("name")?.as_str()?;
-    let manifest = pkg.get("manifest_path").and_then(Value::as_str)?;
+    let (Some(name), Some(manifest)) = (
+        pkg.get("name").and_then(Value::as_str),
+        pkg.get("manifest_path").and_then(Value::as_str),
+    ) else {
+        return Some(unreadable(
+            "a package of the metadata has no name or manifest_path",
+        ));
+    };
     let rel = Path::new(manifest)
         .strip_prefix(root)
         .map_or_else(|_| manifest.to_string(), |r| r.display().to_string());
@@ -67,12 +73,12 @@ fn one(pkg: &Value, root: &Path) -> Option<Finding> {
         Some(Value::Array(a)) => Some(Finding::new(
             Gate::Publish,
             &rel,
-            format!("package `{name}` has `publish = {}`: put `{want}` under [package] in {rel}", Value::Array(a.clone())),
+            format!("package `{name}` has `publish = {}`: put `{want}` under [package] in {rel} (with `publish.workspace = true`: under [workspace.package] in the root Cargo.toml)", Value::Array(a.clone())),
         )),
         _ => Some(Finding::new(
             Gate::Publish,
             &rel,
-            format!("package `{name}` has no `publish` field (any registry): put `{want}` under [package] in {rel}; without it `cargo package -p ...` builds no local overlay (\"no matching package named `{name}` found\")"),
+            format!("package `{name}` has no `publish` field (any registry): put `{want}` under [package] in {rel} (with `publish.workspace = true`: under [workspace.package] in the root Cargo.toml); without it `cargo package -p ...` builds no local overlay (\"no matching package named `{name}` found\")"),
         )),
     }
 }

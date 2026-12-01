@@ -67,6 +67,18 @@ fn metadata_that_cannot_be_read_is_red_never_green() {
     assert_eq!(publish_findings("{}", Path::new("/w")).len(), 1);
 }
 
+#[test]
+fn a_package_without_name_or_manifest_path_is_red_and_the_inherited_case_is_named() {
+    let f = publish_findings("{\"packages\":[{\"publish\":null}]}", Path::new("/w"));
+    assert_eq!(f.len(), 1, "never silently skipped");
+    let g = publish_findings(&meta(&[("a", "null")]), Path::new("/w"));
+    assert!(
+        g[0].message.contains("[workspace.package]"),
+        "{}",
+        g[0].message
+    );
+}
+
 fn manifest(name: &str, publish: &str) -> String {
     format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{publish}\n")
 }
