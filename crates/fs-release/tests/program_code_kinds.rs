@@ -107,3 +107,43 @@ fn the_kinds_of_data_live_in_one_extendable_file() {
         more.is_known("x.dat") && more.is_known("media/a.OGG") && !more.is_known("media/a.mp3")
     );
 }
+
+#[test]
+fn mutant_a_shebang_file_without_the_execute_bit_or_a_code_extension_is_red_everywhere() {
+    for p in [
+        "tools/gen",
+        "docs/run",
+        "sample-data/x",
+        "packaging/build",
+        "icons/a",
+        "gen",
+    ] {
+        for body in ["#!/usr/bin/env python3\nprint()\n", "#!/bin/sh\necho\n"] {
+            let r = red_of(&with(&[(p, body)]));
+            assert!(
+                r.iter().any(|m| m.starts_with(&format!("{p}:"))),
+                "{p}: {r:?}"
+            );
+        }
+    }
+    // an inner attribute at the top of a data-kind file is Rust (red by content), not a shebang case
+    let r = red_of(&with(&[("sample-data/x.dat", "#![allow(dead_code)]\n")]));
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert!(r[0].contains("Rust"), "{r:?}");
+    // a markdown title or a toml comment is no shebang
+    assert_eq!(
+        red_of(&with(&[
+            ("docs/a.md", "# Title\n"),
+            ("forms/b.toml", "# c\na = 1\n")
+        ])),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_text_that_starts_with_mz_is_not_a_binary() {
+    assert_eq!(
+        red_of(&with(&[("docs/names.md", "MZ is a name\n")])),
+        Vec::<String>::new()
+    );
+}

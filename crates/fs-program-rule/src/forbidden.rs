@@ -90,9 +90,21 @@ pub fn forbidden_by_path(path: &str) -> Option<Forbidden> {
 #[must_use]
 pub fn forbidden(path: &str, head: Option<&str>) -> Option<Forbidden> {
     forbidden_by_path(path).or_else(|| {
-        head.filter(|h| looks_like_rust(h))
-            .map(|_| Forbidden::RustContent)
+        let h = head?;
+        if looks_like_rust(h) {
+            Some(Forbidden::RustContent)
+        } else if has_shebang(h) {
+            Some(Forbidden::CodeFile)
+        } else {
+            None
+        }
     })
+}
+
+/// A first line `#!` that is not the inner attribute `#![`: a script of some interpreter, whatever the file is called and wherever it lies.
+fn has_shebang(text: &str) -> bool {
+    let t = text.trim_start_matches('\u{feff}');
+    t.starts_with("#!") && !t.starts_with("#![")
 }
 
 /// Extensions of programming languages and scripts (besides `rs`, which is `RustSource`): code under a name that says so.
@@ -113,8 +125,10 @@ pub fn forbidden_by_bytes(head: &[u8]) -> Option<Forbidden> {
         &[0xce, 0xfa, 0xed, 0xfe],
         &[0xcf, 0xfa, 0xed, 0xfe],
     ];
+    // the two letters `MZ` open a PE file, but also a text: only with a NUL byte in the first 64 bytes is it binary
+    let binary = head.iter().take(64).any(|b| *b == 0);
     MAGIC
         .iter()
-        .any(|m| head.starts_with(m))
+        .any(|m| head.starts_with(m) && (*m != b"MZ" || binary))
         .then_some(Forbidden::Binary)
 }
