@@ -64,6 +64,12 @@ pub fn check(
         .iter()
         .map(|f| Finding::warn(f, "file-unknown: neither data of a program nor code"))
         .collect();
+    out.extend(
+        counts
+            .unreadable
+            .iter()
+            .map(|f| Finding::error(f, "cannot be read (never green)")),
+    );
     let Some(e) = list.legacy_of(repo_id) else {
         for (f, why) in &counts.forbidden {
             out.push(Finding::red(f, why.reason()));
@@ -177,10 +183,17 @@ fn go(a: &ProgramCodeArgs) -> Result<i32, String> {
         );
     }
     for f in &findings {
-        let tag = if f.level == Level::Red { "red" } else { "warn" };
+        let tag = match f.level {
+            Level::Red => "red",
+            Level::Warn => "warn",
+            Level::Error => "error",
+        };
         println!("{tag}: [program-code] {}: {}", f.file, f.message);
     }
     println!("{line}");
+    if findings.iter().any(|f| f.level == Level::Error) {
+        return Ok(2);
+    }
     Ok(i32::from(findings.iter().any(|f| f.level == Level::Red)))
 }
 
@@ -216,14 +229,34 @@ fn git_show(dir: &Path) -> Result<Option<String>, String> {
     if !have_main {
         return Err("origin/main not found (fetch it, never skip)".into());
     }
+    // "is the file on origin/main?" is asked with ls-tree (locale independent); only "not there" is a first list, every other failure is rc 2, never green
+    let ls = Command::new("git")
+        .args(["ls-tree", "--name-only", "origin/main", "--", LIST_PATH])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    if !ls.status.success() {
+        return Err(format!(
+            "git ls-tree origin/main failed: {}",
+            String::from_utf8_lossy(&ls.stderr).trim()
+        ));
+    }
+    if ls.stdout.iter().all(u8::is_ascii_whitespace) {
+        return Ok(None);
+    }
     let o = Command::new("git")
         .args(["show", &format!("origin/main:{LIST_PATH}")])
         .current_dir(dir)
         .output()
         .map_err(|e| format!("git: {e}"))?;
-    Ok(o.status
-        .success()
-        .then(|| String::from_utf8_lossy(&o.stdout).into_owned()))
+    if o.status.success() {
+        Ok(Some(String::from_utf8_lossy(&o.stdout).into_owned()))
+    } else {
+        Err(format!(
+            "git show origin/main:{LIST_PATH} failed: {}",
+            String::from_utf8_lossy(&o.stderr).trim()
+        ))
+    }
 }
 
 /// Today in UTC as `YYYY-MM-DD` (civil date from days since 1970, no date crate).

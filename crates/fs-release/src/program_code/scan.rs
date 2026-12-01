@@ -10,13 +10,15 @@ use super::model::Counts;
 /// Bytes of a file head that are read for the content check.
 const HEAD: usize = 4096;
 
-/// All files below `dir` (never `.git`, `target`), links are not followed but their name counts.
+/// All files below `dir` (never the root `.git`; a `target` folder is NOT skipped: a CI checkout has none, and a committed one hides nothing), links are not followed but their name counts.
+/// What cannot be read is named in `unreadable`, never skipped silently.
 #[must_use]
 pub fn scan(dir: &Path) -> Counts {
     let mut c = Counts::default();
     walk(dir, "", &mut c);
     c.forbidden.sort_by(|a, b| a.0.cmp(&b.0));
     c.unknown.sort();
+    c.unreadable.sort();
     c
 }
 
@@ -26,7 +28,14 @@ fn walk(root: &Path, rel: &str, c: &mut Counts) {
     } else {
         root.join(rel)
     };
-    let Ok(rd) = fs::read_dir(&at) else { return };
+    let rd = match fs::read_dir(&at) {
+        Ok(rd) => rd,
+        Err(e) => {
+            c.unreadable
+                .push(format!("{} ({e})", if rel.is_empty() { "." } else { rel }));
+            return;
+        }
+    };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         let path = if rel.is_empty() {
@@ -35,18 +44,23 @@ fn walk(root: &Path, rel: &str, c: &mut Counts) {
             format!("{rel}/{name}")
         };
         let Ok(meta) = fs::symlink_metadata(e.path()) else {
+            c.unreadable.push(path);
             continue;
         };
         if meta.is_dir() {
-            if name != ".git" && name != "target" {
+            if !(rel.is_empty() && name == ".git") {
                 walk(root, &path, c);
             }
             continue;
         }
         let text = if meta.is_file() {
-            fs::read(e.path())
-                .ok()
-                .and_then(|b| String::from_utf8(b).ok())
+            match fs::read(e.path()) {
+                Ok(b) => Some(String::from_utf8_lossy(&b).into_owned()),
+                Err(err) => {
+                    c.unreadable.push(format!("{path} ({err})"));
+                    None
+                }
+            }
         } else {
             None
         };

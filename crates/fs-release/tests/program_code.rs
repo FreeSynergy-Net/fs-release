@@ -349,3 +349,196 @@ fn the_shipped_list_names_the_known_replacements_and_has_no_successor_field() {
     assert_eq!(rep("/fs-people"), "fs-contacts");
     assert_eq!(rep("/fs-texts"), "fs-documents");
 }
+
+// ---- review of 01.12.: M2 target, M3 content, M4 submodules, S1 git show, S2 library id, S6 unreadable ----
+
+#[test]
+fn mutant_rs_below_a_target_folder_is_not_hidden() {
+    for p in [
+        "target/x.rs",
+        "crates/a/target/lib.rs",
+        "target/debug/Cargo.toml",
+    ] {
+        let r = red_of(&with(&[(p, "x\n")]));
+        assert!(
+            r.iter().any(|m| m.starts_with(&format!("{p}:"))),
+            "{p}: {r:?}"
+        );
+    }
+}
+
+#[test]
+fn mutant_renamed_crate_roots_are_found_by_their_content() {
+    for (i, t) in [
+        "#![deny(missing_docs)]\n//! doc\nuse a;\n",
+        "#[derive(Debug)]\nstruct A;\n",
+        "pub(crate) fn f() {}\n",
+        "\u{feff}use std::fs;\n",
+        "macro_rules! m { () => {} }\n",
+        "//! crate doc\n#![forbid(unsafe_code)]\n",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let name = format!("renamed{i}.dat");
+        let d = tree(&[("scaffold.toml", SCAFFOLD), (name.as_str(), t)]);
+        let (r, _) = run(d.path(), ID, "FreeSynergy-Net/fs-clean", &list(), TODAY);
+        assert_eq!(r.len(), 1, "{t:?}: {r:?}");
+    }
+}
+
+#[test]
+fn mutant_gitmodules_is_red_not_a_warning() {
+    let r = red_of(&with(&[(".gitmodules", "[submodule \"a\"]\n\tpath = a\n")]));
+    assert!(r.iter().any(|m| m.starts_with(".gitmodules:")), "{r:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_unreadable_folder_or_file_is_never_green_rc_2() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tree(&with(&[("sealed/a.txt", "x\n"), ("locked.txt", "x\n")]));
+    fs::set_permissions(d.path().join("sealed"), fs::Permissions::from_mode(0o000)).unwrap();
+    fs::set_permissions(
+        d.path().join("locked.txt"),
+        fs::Permissions::from_mode(0o000),
+    )
+    .unwrap();
+    let readable = fs::read_dir(d.path().join("sealed")).is_ok();
+    let (f, _, _) = check(d.path(), ID, "FreeSynergy-Net/fs-clean", &list(), TODAY);
+    let (code, out) = cli(&[
+        &d.path().to_string_lossy(),
+        "--repo-id",
+        "1",
+        "--repo",
+        "fs-clean",
+    ]);
+    fs::set_permissions(d.path().join("sealed"), fs::Permissions::from_mode(0o755)).unwrap();
+    if readable {
+        return; // running as root: the permission does not stop the read, nothing to prove
+    }
+    assert!(f.iter().any(|f| f.level == Level::Error), "{f:?}");
+    assert_eq!(code, 2, "{out}");
+}
+
+#[test]
+fn mutant_ratchet_is_red_when_a_library_repository_id_changes() {
+    let base = changed(|t| {
+        t.replace(
+            "repo = \"FreeSynergy-Net/fs-oldlib\"",
+            "repo = \"FreeSynergy-Net/fs-oldlib\"\nrepository_id = 5",
+        )
+    });
+    let new = changed(|t| {
+        t.replace(
+            "repo = \"FreeSynergy-Net/fs-oldlib\"",
+            "repo = \"FreeSynergy-Net/fs-oldlib\"\nrepository_id = 6",
+        )
+    });
+    assert_eq!(ratchet(&base, &new).len(), 1);
+    let to_zero = list();
+    assert_eq!(ratchet(&base, &to_zero).len(), 1, "id dropped to 0");
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let o = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@example.org")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@example.org")
+        .output()
+        .unwrap();
+    assert!(
+        o.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+/// A repo whose `origin/main` holds `LIST` at `data/program-code-legacy.toml` (or nothing when `with_list` is false); returns the dir.
+fn repo_with_origin_main(with_list: bool) -> TempDir {
+    let d = tempfile::tempdir().unwrap();
+    git(d.path(), &["init", "-q", "-b", "work"]);
+    fs::write(d.path().join("README.md"), "x\n").unwrap();
+    if with_list {
+        fs::create_dir_all(d.path().join("data")).unwrap();
+        fs::write(d.path().join("data/program-code-legacy.toml"), LIST).unwrap();
+    }
+    git(d.path(), &["add", "-A"]);
+    git(d.path(), &["commit", "-q", "-m", "x"]);
+    git(
+        d.path(),
+        &["update-ref", "refs/remotes/origin/main", "HEAD"],
+    );
+    d
+}
+
+#[test]
+fn the_ratchet_reads_origin_main_with_git_show_and_a_git_error_is_never_green() {
+    let grown = tree(&[("g.toml", &LIST.replace("max_files = 3", "max_files = 9"))]);
+    let g = grown.path().join("g.toml").to_string_lossy().into_owned();
+    let same = tree(&[("l.toml", LIST)]);
+    let l = same.path().join("l.toml").to_string_lossy().into_owned();
+    // origin/main has the list: same = green, grown = red
+    let r = repo_with_origin_main(true);
+    let p = r.path().to_string_lossy().into_owned();
+    assert_eq!(cli(&[&p, "--list-ratchet", "--list", &l]).0, 0);
+    let (rc, out) = cli(&[&p, "--list-ratchet", "--list", &g]);
+    assert_eq!(rc, 1, "{out}");
+    // origin/main exists but has no list yet: a first list, green
+    let r0 = repo_with_origin_main(false);
+    let (rc, out) = cli(&[&r0.path().to_string_lossy(), "--list-ratchet", "--list", &g]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("first list"), "{out}");
+    // no origin/main at all: rc 2
+    let none = tempfile::tempdir().unwrap();
+    git(none.path(), &["init", "-q"]);
+    assert_eq!(
+        cli(&[
+            &none.path().to_string_lossy(),
+            "--list-ratchet",
+            "--list",
+            &l
+        ])
+        .0,
+        2
+    );
+    // not a git repo at all: rc 2, never green
+    let plain = tempfile::tempdir().unwrap();
+    assert_eq!(
+        cli(&[
+            &plain.path().to_string_lossy(),
+            "--list-ratchet",
+            "--list",
+            &l
+        ])
+        .0,
+        2
+    );
+    // a broken list on origin/main: rc 2
+    let bad = repo_with_origin_main(true);
+    fs::write(
+        bad.path().join("data/program-code-legacy.toml"),
+        "not = [toml\n",
+    )
+    .unwrap();
+    git(bad.path(), &["commit", "-q", "-am", "bad"]);
+    git(
+        bad.path(),
+        &["update-ref", "refs/remotes/origin/main", "HEAD"],
+    );
+    assert_eq!(
+        cli(&[
+            &bad.path().to_string_lossy(),
+            "--list-ratchet",
+            "--list",
+            &l
+        ])
+        .0,
+        2
+    );
+}
