@@ -35,12 +35,15 @@ impl RepoPlan {
     }
 }
 
-/// Folds the lines into one plan per repo (repos sorted by name).
+/// Folds the lines into one plan per repo (repos in the order of their FIRST line in the file: the packages of an earlier repo may be dependencies of a later one, and the scan stops at the first red tag).
 #[must_use]
 pub fn fold(sources: &[Source]) -> Vec<RepoPlan> {
-    let mut repos: Vec<&str> = sources.iter().map(|s| s.repo.as_str()).collect();
-    repos.sort_unstable();
-    repos.dedup();
+    let mut repos: Vec<&str> = Vec::new();
+    for s in sources {
+        if !repos.contains(&s.repo.as_str()) {
+            repos.push(&s.repo);
+        }
+    }
     repos
         .into_iter()
         .map(|repo| {

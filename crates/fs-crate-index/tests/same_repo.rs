@@ -89,3 +89,11 @@ fn a_line_without_a_tag_is_reported_as_not_checked() {
     );
     assert_eq!(rep.entries, 3);
 }
+
+#[test]
+fn the_file_order_of_the_repos_is_kept_not_sorted() {
+    let a =
+        parse_allow("o/zeta 0.1.0 z\no/alpha 0.1.0 a\no/zeta 0.2.0 z2\no/mid 0.1.0 m\n").unwrap();
+    let names: Vec<String> = fold(&a).into_iter().map(|p| p.repo).collect();
+    assert_eq!(names, ["o/zeta", "o/alpha", "o/mid"]);
+}
