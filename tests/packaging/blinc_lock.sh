@@ -39,7 +39,7 @@ printf '//! Entry.\n//! Pattern: none\nfn main() {}\n' > "$TB/repo/src/main.rs"
 # the checked repo is a copy of the scripts themselves (own checkout: reads its own approved file, no network); the main source has its own cases below
 mkdir -p "$TB/repo/scripts"; cp "$ROOT/scripts/check_rust_rules.py" "$ROOT/scripts/check_blinc_lock.py" "$ROOT/scripts/blinc-approved.txt" "$TB/repo/scripts/"
 RRL() { python3 -I "$TB/repo/scripts/check_rust_rules.py" "$TB/repo" >/dev/null 2>&1; }
-APPROVED_REAL=$(grep -v '^#' "$ROOT/scripts/blinc-approved.txt" | head -1)
+APPROVED_REAL=$(grep -v '^#' "$ROOT/scripts/blinc-approved.txt" | head -1 | awk '{print $1" "$2}')
 tag=${APPROVED_REAL% *}; sha=${APPROVED_REAL#* }
 lock "blinc_app=$B?tag=$tag#$sha" > "$TB/repo/Cargo.lock"; RRL && pass "rules: lock with the approved Blinc passes the gate" || fail "rules: approved lock must pass"
 lock "blinc_app=git+https://github.com/FreeSynergy/blinc-app-fix#$SX" > "$TB/repo/Cargo.lock"; RRL && fail "rules: blinc-app-fix in Cargo.lock must fail the gate" || pass "rules: blinc-app-fix in Cargo.lock fails the gate"
@@ -82,6 +82,27 @@ check_in "blinc-lock: the expired error names tag and date" "$(cat "$TB/out")" "
 lock "blinc_app=$B?tag=fs-blinc-3.1#$S31" | LK && fail "blinc-lock: a lock is red while ANY approval is expired" || pass "blinc-lock: any expired entry makes the gate red (forces the cleanup)"
 lock | LK && fail "blinc-lock: a lock without Blinc is also red once an entry expired" || pass "blinc-lock: expiry is red for every repo, also without Blinc"
 unset BLINC_TODAY
+# class UPSTREAM: project-blinc/Blinc by full rev, with an `upstream <sha>` approval line
+SU=d47854e69a55a0ebba7663dae29012a3511d28be; U="git+https://github.com/project-blinc/Blinc"
+printf 'upstream %s\nfs-blinc-3.3 %s  # expires 2026-12-31\n' "$SU" "$S31" > "$TB/approved.txt"
+export BLINC_TODAY=2026-12-01
+lk_ok  "upstream: rev with full sha and an approval line is green" "blinc_app=$U?rev=$SU#$SU" "blinc_layout=$U?rev=$SU#$SU"
+lk_bad "upstream: short sha is red" "blinc_app=$U?rev=${SU:0:12}#$SU"
+lk_bad "upstream: branch is red" "blinc_app=$U?branch=main#$SU"
+lk_bad "upstream: tag is red" "blinc_app=$U?tag=fs-blinc-3.3#$SU"
+lk_bad "upstream: rev and locked sha differ is red" "blinc_app=$U?rev=$SU#$SX"
+lk_bad "upstream: a sha without approval line is red" "blinc_app=$U?rev=$SX#$SX"
+lk_bad "upstream: mixing with a FreeSynergy tag is red" "blinc_app=$U?rev=$SU#$SU" "blinc_layout=$B?tag=fs-blinc-3.3#$S31"
+lk_ok  "upstream: FreeSynergy tag with expires not reached is green (transition)" "blinc_app=$B?tag=fs-blinc-3.3#$S31"
+export BLINC_TODAY=2027-01-01
+lock "blinc_app=$U?rev=$SU#$SU" | LK && fail "blinc-lock: an expired FreeSynergy tag line must turn the gate red" || pass "blinc-lock: an expired FreeSynergy tag line is red"
+unset BLINC_TODAY
+printf 'fs-blinc-3 %s\n' "$S3" > "$TB/approved.txt"
+lk_bad "upstream: without an upstream approval line is red" "blinc_app=$U?rev=$SU#$SU"
+printf 'upstream %s\nupstream %s\n' "$SU" "$SU" > "$TB/approved2.txt"
+if python3 -I "$ROOT/scripts/check_blinc_lock.py" --approved "$TB/approved2.txt" - </dev/null >/dev/null 2>&1; then fail "blinc-lock: upstream listed twice must fail"; else pass "blinc-lock: upstream listed twice fails"; fi
+printf 'upstream abc123\n' > "$TB/approved2.txt"
+if python3 -I "$ROOT/scripts/check_blinc_lock.py" --approved "$TB/approved2.txt" - </dev/null >/dev/null 2>&1; then fail "blinc-lock: a short upstream sha in the approval must fail"; else pass "blinc-lock: a short upstream sha in the approval fails"; fi
 printf 'fs-blinc-3 %s\nfs-blinc-3 %s\n' "$S3" "$S31" > "$TB/approved2.txt"
 if python3 -I "$ROOT/scripts/check_blinc_lock.py" --approved "$TB/approved2.txt" - </dev/null >/dev/null 2>&1; then fail "blinc-lock: a tag listed twice must fail"; else pass "blinc-lock: a tag listed twice fails"; fi
 printf 'fs-blinc-3 %s # expires 2026-13-45\n' "$S3" > "$TB/approved2.txt"

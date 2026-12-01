@@ -11,6 +11,9 @@ blinc-app-fix / blinc-layout-fix). Each one must have exactly
 `source = "git+https://github.com/FreeSynergy/Blinc?tag=<tag>#<sha>"` with `<tag> <sha>` a line of scripts/blinc-approved.txt
 (full sha, so a moved tag is caught). crates.io, path, rev/branch sources and forks are errors, and so is a lock that
 mixes two Blinc sources, even when both are approved (during a transition two tags are approved, a lock still holds ONE).
+Class UPSTREAM: a package may come from `git+https://github.com/project-blinc/Blinc?rev=<40-hex sha>#<same sha>` when the approved file has a
+line `upstream <40-hex sha> [# expires YYYY-MM-DD]`. Short sha, branch and tag sources of project-blinc/Blinc are errors. The FreeSynergy/Blinc
+tag lines (CORE) are transition only: they carry `# expires YYYY-MM-DD` and are red afterwards.
 Class EXTRA: exactly the four names in EXTRA_NAMES (fixed in this file, a fifth needs a code change with review) may instead
 come from `git+https://github.com/FreeSynergy-Net/<name>?tag=fs-<name>-<version>-<n>#<sha>` (no `.git`, `<version>` = the version
 in the lock, one source per name). Approved by a line `extra <name> <tag> <40-hex sha> # base <40-hex upstream sha> [expires YYYY-MM-DD]`.
@@ -35,6 +38,7 @@ from pathlib import Path
 
 APPROVED = Path(__file__).resolve().parent / "blinc-approved.txt"
 URL = "https://github.com/FreeSynergy/Blinc"
+UPSTREAM_URL = "https://github.com/project-blinc/Blinc"      # class UPSTREAM: only `?rev=<40-hex sha>#<same sha>`, sha approved by an `upstream <sha>` line
 RELEASE_GIT = "https://github.com/FreeSynergy-Net/fs-release.git"
 RAW_BASE = "https://raw.githubusercontent.com/FreeSynergy-Net/fs-release"
 APPROVED_REL = "scripts/blinc-approved.txt"
@@ -59,13 +63,20 @@ def load_approved(f: Path):
     return parse_approved(f.read_text(encoding="utf-8"), str(f))
 
 def parse_approved(text: str, f):
-    """(core, extra) from the approved file. core = {tag: (sha, expires or None)}; extra = {(name, tag): (sha, base, expires or None)}.
+    """(core, extra, upstream) from the approved file. core = {tag: (sha, expires or None)}; extra = {(name, tag): (sha, base, expires or None)};
+    upstream = {sha: expires or None} from lines `upstream <40-hex sha>` (class UPSTREAM).
     ValueError on a malformed line, a name outside EXTRA_NAMES or a duplicate."""
-    core, extra = {}, {}
+    core, extra, upstream = {}, {}, {}
     for n, line in enumerate(text.splitlines(), 1):
         entry, _, comment = line.partition("#")
         entry = entry.strip()
         if not entry: continue
+        if entry.split()[0] == "upstream":
+            m = re.fullmatch(r"upstream\s+([0-9a-f]{40})", entry)
+            if not m: raise ValueError(f"{f}:{n}: expected `upstream <40-hex sha> [# expires YYYY-MM-DD]`, got {entry!r}")
+            if m.group(1) in upstream: raise ValueError(f"{f}:{n}: upstream {m.group(1)} listed twice")
+            upstream[m.group(1)] = _expiry(f, n, comment)
+            continue
         if entry.split()[0] == "extra":
             m = re.fullmatch(rf"extra\s+(\w+)\s+({EXTRA_TAG_RE})\s+([0-9a-f]{{40}})", entry)
             b = re.search(r"\bbase\s+([0-9a-f]{40})\b", comment)
@@ -80,7 +91,7 @@ def parse_approved(text: str, f):
         exp = _expiry(f, n, comment)
         if m.group(1) in core: raise ValueError(f"{f}:{n}: tag {m.group(1)} listed twice")
         core[m.group(1)] = (m.group(2), exp)
-    return core, extra
+    return core, extra, upstream
 
 class ApprovedError(Exception):
     """The approval could not be read from main (always red)."""
@@ -136,7 +147,7 @@ def load_main_approved(repo: str | None = None, raw_base: str | None = None):
         approved = parse_approved(text, f"fs-release@{head[:12]}/{APPROVED_REL}")
     except ApprovedError as e: raise ApprovedError(f"{e} (fs-release main head {head})") from None
     except ValueError as e: raise ApprovedError(f"{e} (fs-release main head {head})") from None
-    if not approved[0] and not approved[1]: raise ApprovedError(f"{APPROVED_REL} at fs-release main head {head} has no entry (empty file)")
+    if not any(approved): raise ApprovedError(f"{APPROVED_REL} at fs-release main head {head} has no entry (empty file)")
     print(f"blinc-approved: read from {repo or RAW_BASE} @ {head}", file=sys.stderr)
     return approved, head
 
@@ -156,15 +167,20 @@ def extra_ok(pkg: dict, extra: dict):
     t = re.fullmatch(EXTRA_TAG_RE, m.group(1))
     return bool(t and t.group(1) == name and t.group(2) == pkg.get("version") and extra.get((name, m.group(1)), ("",))[0] == m.group(2))
 
+def upstream_ok(pkg: dict, upstream: dict):
+    """Class UPSTREAM: git+project-blinc/Blinc?rev=<sha>#<sha>, full 40-hex sha, approved. Branch, tag and short sha never match."""
+    m = re.fullmatch(re.escape("git+" + UPSTREAM_URL) + r"\?rev=([0-9a-f]{40})#([0-9a-f]{40})", pkg.get("source") or "")
+    return bool(m and m.group(1) == m.group(2) and m.group(1) in upstream)
+
 def core_ok(pkg: dict, core: dict):
-    """Class CORE: the FreeSynergy/Blinc tag URL with an approved `<tag> <sha>`."""
+    """Class CORE (transition, with expires): the FreeSynergy/Blinc tag URL with an approved `<tag> <sha>`."""
     m = re.fullmatch(re.escape("git+" + URL) + r"\?tag=([^#&]+)#([0-9a-f]{40})", pkg.get("source") or "")
     return bool(m and core.get(m.group(1)) == m.group(2))
 
 def lock_errors(text: str, approved, label: str = "Cargo.lock"):
     try: doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e: return [f"{label}: not valid TOML ({e})"]
-    core, extra = approved
+    core, extra, upstream = approved
     errors, used, used_extra, bad = [], set(), {}, 0
     now = today()
     for t, (_, exp) in sorted(core.items()):
@@ -173,6 +189,10 @@ def lock_errors(text: str, approved, label: str = "Cargo.lock"):
     for (nm, t), (_, _, exp) in sorted(extra.items()):
         if exp is not None and exp < now:
             errors.append(f"{label}: approval of extra {nm} {t} expired on {exp}: finish the transition and run scripts/approve-blinc.sh remove-extra {nm} {t} (or renew with add-extra --expires)")
+    for sha, exp in sorted(upstream.items()):
+        if exp is not None and exp < now:
+            errors.append(f"{label}: approval of upstream {sha} expired on {exp}")
+    upstream = {s for s, exp in upstream.items() if exp is None or exp >= now}
     core = {t: s for t, (s, exp) in core.items() if exp is None or exp >= now}              # expired entries approve nothing
     extra = {k: (s, b) for k, (s, b, exp) in extra.items() if exp is None or exp >= now}
     want = ", ".join(f"{t} ({s[:12]})" for t, s in sorted(core.items())) or "none"
@@ -186,7 +206,7 @@ def lock_errors(text: str, approved, label: str = "Cargo.lock"):
                           f"approved: {want_x}; source is {src or 'none (a path dependency)'}")
             bad += 1
             continue
-        if core_ok(pkg, core): used.add(src); continue
+        if core_ok(pkg, core) or upstream_ok(pkg, upstream): used.add(src); continue
         m = re.fullmatch(re.escape("git+" + URL) + r"\?tag=([^#&]+)#([0-9a-f]{40})", src or "")
         why = ("no source (a path dependency)" if src is None else
                f"tag {m.group(1)} is at {m.group(2)[:12]}, approved is {core.get(m.group(1), 'not approved')}" if m else
@@ -195,6 +215,7 @@ def lock_errors(text: str, approved, label: str = "Cargo.lock"):
         bad += 1
     if bad:
         errors.append(f"{label}: {bad} Blinc package(s) not from the approved source; allowed only as git+{URL}?tag=<approved>#<sha>, "
+                      f"or git+{UPSTREAM_URL}?rev=<sha>#<sha> with an approved `upstream <sha>` line ({', '.join(s[:12] for s in sorted(upstream)) or 'none'}); "
                       f"approved: {want} (class EXTRA, only {', '.join(EXTRA_NAMES)}: approved: {want_x}). Fix: {FIX}")
     if len(used) > 1:
         errors.append(f"{label}: two Blinc sources in one lock: {', '.join(sorted(used))}")
