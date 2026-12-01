@@ -7,7 +7,7 @@ cp "$ROOT/scripts/gates.sh" "$ROOT/scripts/lib_gates_guard.sh" "$ROOT/scripts/li
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TU/scripts/gates-lock.sh"; cp "$TU/scripts/gates-lock.sh" "$TU/scripts/gates-files.sh"; cp "$TU/scripts/gates-lock.sh" "$TU/scripts/licence-gate.sh"
 mkdir -p "$TU/root/src"; printf "#[cfg(windows)]\nfn w() {}\n" > "$TU/root/src/lib.rs"
 : > "$TU/scripts/check_rust_rules.py"; echo 1.0.0 > "$TU/RUST_VERSION"; cp "$ROOT/configs/nextest.toml" "$TU/configs/"
-printf '#!/usr/bin/env bash\n[ "$1" = nextest ] && [ "$2" = --version ] && { echo "cargo-nextest 0.9.151 (stub)"; exit 0; }\necho "cargo $*" >> "%s/cargo.log"\n[ -n "${RED_FMT:-}" ] && [ "$1" = fmt ] && { echo "Diff in src/lib.rs:1:"; exit 1; }\n[ -n "${RED_CLIPPY:-}" ] && [ "$1" = clippy ] && { echo "error: a lint"; echo " --> crates/fs-demo/src/lib.rs:3:1"; exit 101; }\nexit 0\n' "$TU" > "$TU/bin/cargo"
+printf '#!/usr/bin/env bash\n[ "$1" = nextest ] && [ "$2" = --version ] && { echo "cargo-nextest 0.9.151 (stub)"; exit 0; }\necho "cargo $*" >> "%s/cargo.log"\n[ -n "${RED_PROFILE:-}" ] && [[ "$*" == *"--profile ${RED_PROFILE} "* ]] && { echo " --> crates/fs-demo/tests/t.rs:7:1"; exit 100; }\n[ -n "${RED_FMT:-}" ] && [ "$1" = fmt ] && { echo "Diff in src/lib.rs:1:"; exit 1; }\n[ -n "${RED_CLIPPY:-}" ] && [ "$1" = clippy ] && { echo "error: a lint"; echo " --> crates/fs-demo/src/lib.rs:3:1"; exit 101; }\nexit 0\n' "$TU" > "$TU/bin/cargo"
 printf '#!/usr/bin/env bash\n[ "$1" = --print ] && { echo "%s"; exit 0; }\necho rustc-stub\n' "${TU_SYSROOT:-$TU/sysroot}" > "$TU/bin/rustc"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TU/bin/shellcheck"; chmod +x "$TU/bin/"*
 printf '[profile.quick]\n[profile.security]\n[profile.picture]\n[profile.platform]\n[profile.time]\n' > "$TU/root/.config/nextest.toml"
@@ -29,6 +29,24 @@ if [ "$rc" = 1 ] && grep -q '^tuev-maengel:$' "$TU/out" && grep -q '^  - stufe=f
 if grep -q '^gate test-time: rc=0' "$TU/out" && grep -q '^gate rust-rules: rc=0' "$TU/out" && grep -q '^gate clippy-windows: rc=0' "$TU/out"; then pass "tuev: the steps after the red one still ran"; else fail "tuev: steps after the red one did not run"; fi
 rc=$(tuev_run "$G" RED_CLIPPY=1)
 if [ "$rc" = 1 ] && grep -q '^  - stufe=clippy ort=crates/fs-demo/src/lib.rs:3 rc=101 art=rot$' "$TU/out"; then pass "tuev: clippy place file:line is read from the output"; else fail "tuev: clippy place (rc $rc)"; fi
+# 2b. a RED profile step (MUSS-1): own rc, place, art=rot in the block, the other profiles go on, exit code 1
+red_profile_ok() { # <gates.sh>
+  local rc; rc=$(tuev_run "$1" RED_PROFILE=security)
+  [ "$rc" = 1 ] && grep -q '^gate test-security: rc=100$' "$TU/out" && grep -q '^  - stufe=test-security ort=crates/fs-demo/tests/t.rs:7 rc=100 art=rot$' "$TU/out" && grep -q '^gate test-platform: rc=0' "$TU/out"
+}
+if red_profile_ok "$G"; then pass "tuev: a red test-security step has its own rc, place and art=rot in the block, the next profiles still ran, exit code 1"; else fail "tuev: red profile step"; fi
+# 2c. a run that was SKIPPED (also-profile the repo does not define) = nicht-gelaufen in the block with stufe + grund (MUSS-2)
+skipped_ok() { # <gates.sh>
+  local rc; rc=$(tuev_run "$1" FS_GATES_ALSO_PROFILE=xyz)
+  [ "$rc" = 1 ] && grep -q '^  - stufe=test ort=- rc=- art=nicht-gelaufen grund=second run with profile xyz (not defined in .config/nextest.toml)$' "$TU/out"
+}
+if skipped_ok "$G"; then pass "tuev: a gates-skipped line (also-profile not defined) is nicht-gelaufen with stufe= and grund=, exit code 1"; else fail "tuev: gates-skipped to nicht-gelaufen"; fi
+# 2d. structure: the profile steps are never narrowed; ONE pattern for "profile defined" (test-gate.sh), check.yml has the one copy: the same text
+if grep -q -- '--only-profile "\$p" --workspace --all-features --locked' "$TU/scripts/lib_gates_list.sh" && ! grep -q 'testsel' <(sed -n '/^gates_tuev_steps/,/^}/p' "$TU/scripts/lib_gates_list.sh"); then pass "tuev: the profile steps run --workspace, never the narrowed selection"; else fail "tuev: profile steps must be --workspace"; fi
+frag='(\.[A-Za-z0-9_-]+)?\][[:space:]]*(#.*)?\$'
+if grep -qF -- "$frag" "$ROOT/scripts/test-gate.sh" && grep -qF -- "$frag" "$ROOT/.github/workflows/check.yml" && [ "$(grep -cF -- "$frag" "$ROOT/scripts/test-gate.sh" "$ROOT/scripts/lib_gates_list.sh" | grep -c ':[1-9]')" = 1 ]; then pass "tuev: the profile-defined pattern is in test-gate.sh once (and the check.yml copy has the same text), not in lib_gates_list.sh"; else fail "tuev: profile-defined pattern drifted"; fi
+# 2e. --only-profile with an undefined profile says gates-skipped (never a silent green)
+if (cd "$TU/root" && PATH="$TU/bin:$PATH" bash "$TU/scripts/test-gate.sh" --only-profile nope --workspace 2>&1 | grep -q '^gates-skipped: test-nope '); then pass "tuev: test-gate.sh --only-profile <undefined> writes a gates-skipped line"; else fail "tuev: --only-profile skip must say gates-skipped"; fi
 # 3. a profile the repo does not define: nicht-gelaufen, never a step, never green
 sed -i '/^\[profile.time\]$/d' "$TU/root/.config/nextest.toml"; git -C "$TU/root" -c user.name=t -c user.email=t@t commit -qam nop
 rc=$(tuev_run "$G")
@@ -46,4 +64,14 @@ sed "s|$TU/sysroot-none|$TU/sysroot|" "$TU/bin/rustc" > "$TU/bin/rustc.new"; mv 
 cp "$TU/scripts/lib_gates_list.sh" "$TU/scripts/lib.orig"; sed -i '/tuev_notrun+=("test-\$p|/d' "$TU/scripts/lib_gates_list.sh"
 rc=$(tuev_run "$G")
 if [ "$rc" = 0 ] && ! grep -q 'stufe=test-time' "$TU/out"; then pass "tuev: mutant (undefined profile not listed) is green, so the undefined-profile case would turn red"; else fail "tuev: mutant 2 had no effect (rc $rc)"; fi
+mv "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh"
+# mutants of the new cases: the rc of a profile step swallowed (M1), the gates-skipped lines left out of the block (M6)
+cp "$TU/scripts/lib_gates_list.sh" "$TU/scripts/lib.orig"
+sed -i 's|step "test-\$p" error bash "\$here/test-gate.sh"|step "test-$p" error bash -c '"'"'"$@"; true'"'"' _ bash "$here/test-gate.sh"|' "$TU/scripts/lib_gates_list.sh"
+cmp -s "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh" && fail "tuev: mutant M1 not applied"
+if red_profile_ok "$G"; then fail "tuev: MUTANT (rc of a profile step swallowed) SURVIVED"; else pass "tuev: mutant (rc of a profile step swallowed) turns the red-profile case red"; fi
+cp "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh"
+sed -i "/^gates_tuev_block/,/^}/s|'\\^gates-skipped: '|'^gates-skippedX: '|" "$TU/scripts/lib_gates_list.sh"
+cmp -s "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh" && fail "tuev: mutant M6 not applied"
+if skipped_ok "$G"; then fail "tuev: MUTANT (gates-skipped not in the block) SURVIVED"; else pass "tuev: mutant (gates-skipped not in the block) turns the skipped case red"; fi
 mv "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh"
