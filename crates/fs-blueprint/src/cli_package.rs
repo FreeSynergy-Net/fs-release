@@ -182,6 +182,11 @@ fn frontend(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> 
         Err(code) => return Ok(code),
     };
     let dir = o.out_dir.clone().unwrap_or_else(|| PathBuf::from("."));
+    drop(writeln!(
+        out,
+        "fs-blueprint: {} frontend packages",
+        bp.frontend.len()
+    ));
     for f in &bp.frontend {
         let mut spec = crate::package_frontend::frontend_spec(&bp, f, &folder, &x.release)?;
         spec.source_date = x.source_date;

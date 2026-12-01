@@ -1,7 +1,7 @@
 #![cfg(target_os = "linux")]
 //! Pattern: none (test). Work package N1: every `[[frontend]]` is a package of its own `fs-frontend-<program>-<id>` (read back with the system `rpm -qp`): `Provides:
-//! fs-frontend(<program>) = <version>`, `Requires: fs-<program> >= <version>`, manifest and layout below `/usr/share/freesynergy/frontends/<program>/`; the program package
-//! carries no frontend layout and `Recommends:` the frontend with `recommended = true` (at most one per program).
+//! fs-frontend(<program>) = <version>`, `Requires: fs-<program> >= <version>`, manifest and layout below `/usr/share/freesynergy/frontends/<program>/`; until N3 the program package still
+//! carries the layout too (both packages) and `Recommends:` the frontend with `recommended = true` (at most one per program).
 mod common;
 use common::{cli, data, have_rpm, rpm, scratch};
 use std::path::{Path, PathBuf};
@@ -77,7 +77,7 @@ fn the_frontend_is_a_package_of_its_own_that_provides_and_requires_the_program()
 }
 
 #[test]
-fn the_program_package_carries_no_frontend_layout_but_keeps_the_other_forms() {
+fn the_layout_is_in_both_packages_until_n3_and_the_other_forms_stay_in_the_program() {
     if !have_rpm() {
         return;
     }
@@ -86,8 +86,12 @@ fn the_program_package_carries_no_frontend_layout_but_keeps_the_other_forms() {
     let (code, text) = make(&dir, "rpm");
     assert_eq!(code, 0, "{text}");
     let ls = files(&dir, PROGRAM);
-    assert!(!ls.contains("forms/demo.toml"), "{ls}");
+    // until N3 (the starter looks into the frontend package) the layout is in BOTH packages; the paths differ, so no file conflict
+    assert!(ls.contains("programs/demo/forms/demo.toml"), "{ls}");
     assert!(ls.contains("programs/demo/forms/other.toml"), "{ls}");
+    assert_eq!(make(&dir, "frontend").0, 0);
+    let fe = files(&dir, FRONTEND);
+    assert!(fe.contains("frontends/demo/forms/demo.toml"), "{fe}");
     assert_eq!(
         rpm(&["-qp", "--recommends"], &dir.join("out").join(PROGRAM)).trim(),
         ""

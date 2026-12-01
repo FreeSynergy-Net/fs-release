@@ -181,13 +181,7 @@ pub fn program_spec(
             config: false,
         });
         tree(&folder.join("forms"), &format!("{base}/forms"), &mut files)?;
-        // the frontends are packages of their own (`package_frontend`): their layout files are not in the program package
-        let own: Vec<String> = bp
-            .frontend
-            .iter()
-            .map(|f| format!("{base}/{}", f.layout))
-            .collect();
-        files.retain(|f| !own.contains(&f.dest));
+        // N3 (card in FEATURES-OFFEN): once the starter looks into the frontend package, `[[frontend]]` layouts leave this package (files.retain). Until then the layout is in BOTH packages (paths differ: programs/<p>/forms/.. and frontends/<p>/forms/.., no conflict).
     }
     let lic = format!("/usr/share/licenses/fs-{}", p.name);
     files.push(dir(&lic));

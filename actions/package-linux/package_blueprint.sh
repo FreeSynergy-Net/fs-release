@@ -15,11 +15,13 @@ elf_machine_ok() {
   [[ "$m" == "$want" ]]
 }
 
-# frontend_packages DIST -> one RPM fs-frontend-<program>-<id> per [[frontend]] of scaffold.toml (nothing when it has none; a repo without scaffold.toml has no frontend)
+# frontend_packages DIST -> one RPM fs-frontend-<program>-<id> per [[frontend]] of the blueprint: `fs-blueprint package frontend` reads the blueprint itself (no TOML parsed here; no frontend = 0 packages). kind data names the blueprint in the plan; kind module has one only when the repo carries a scaffold.toml.
 frontend_packages() {
-  [[ -f scaffold.toml ]] && grep -q '^\[\[frontend\]\]' scaffold.toml || return 0
+  local bp; bp=$(plan_get blueprint)
+  [[ -n "$bp" ]] || bp=scaffold.toml
+  [[ -f "$bp" ]] || return 0
   group "package frontend"
-  fs-blueprint package frontend scaffold.toml --out "$1"
+  fs-blueprint package frontend "$bp" --out "$1"
   endgroup
 }
 
