@@ -22,7 +22,7 @@ real="${FS_RELEASE_REAL:-$here/../target/debug/fs-release}"
 realcargo="$(command -v cargo)"
 mkdir -p "$tmp/bin"
 { printf '#!/usr/bin/env bash\nif [ "$1" = metadata ]; then exec env -u RUSTUP_TOOLCHAIN %s "$@"; fi\n' "$realcargo"
-  printf 'echo "cargo $*" >>"$STUBLOG"\n[ "$1" = nextest ] && [ "$2" = --version ] && echo "cargo-nextest 0.9.151 (stub)"\n[ "$1" = clippy ] && [ ! -e Cargo.lock ] && echo "version = 4" >Cargo.lock\n[ "$1" = generate-lockfile ] && [ ! -e Cargo.lock ] && echo "version = 4" >Cargo.lock\nexit 0\n'; } >"$tmp/bin/cargo"
+  printf 'echo "cargo $*" >>"$STUBLOG"\n[ "$1" = nextest ] && [ "$2" = --version ] && echo "cargo-nextest 0.9.151 (stub)"\n[ "$1" = package ] && exit "${STUB_PACKAGE_RC:-0}"\n[ "$1" = clippy ] && [ ! -e Cargo.lock ] && echo "version = 4" >Cargo.lock\n[ "$1" = generate-lockfile ] && [ ! -e Cargo.lock ] && echo "version = 4" >Cargo.lock\nexit 0\n'; } >"$tmp/bin/cargo"
 printf '#!/usr/bin/env bash\necho rustc-stub\n' >"$tmp/bin/rustc"
 printf '#!/usr/bin/env bash\necho "fs-release $*" >>"$STUBLOG"\nexit "${STUB_SOURCES_RC:-0}"\n' >"$tmp/bin/fs-release-stub"
 chmod +x "$tmp/bin/cargo" "$tmp/bin/rustc" "$tmp/bin/fs-release-stub"
@@ -36,7 +36,7 @@ mkrepo() { # <dir> <gates.sh to copy or empty> <lib_gates_list.sh to copy or emp
   git init -q -b main "$1"; echo "__pycache__/" >"$1/.gitignore"
 }
 commit() { git -C "$1" add -A; git -C "$1" commit -qm one; git -C "$1" config --local freesynergy.identity-test-base HEAD; }
-libsrc() { mkdir -p "$1/src"; printf '[workspace]\n[package]\nname = "x"\nversion = "0.1.0"\nedition = "2021"\n' >"$1/Cargo.toml"; printf '//! Pattern: none (test).\n' >"$1/src/lib.rs"; }
+libsrc() { mkdir -p "$1/src"; printf '[workspace]\n[package]\nname = "x"\nversion = "0.1.0"\nedition = "2021"\npublish = ["freesynergy"]\n' >"$1/Cargo.toml"; printf '//! Pattern: none (test).\n' >"$1/src/lib.rs"; }
 run() { : >"$STUBLOG"; env LC_ALL=C.UTF-8 PATH="$tmp/bin:$PATH" CI=true FS_RELEASE_BIN="${BIN-$tmp/bin/fs-release-stub}" FS_GATES_FEHLERLISTE_DIR="$tmp/lists" bash "$1/scripts/gates.sh" "$1" "${@:2}" >"$tmp/o.txt" 2>&1; }
 cargo_lines() { grep -E '^cargo (clippy|nextest run|test|metadata|check)' "$STUBLOG"; }
 no_locked() { ! cargo_lines | grep -q -- '--locked'; }
@@ -46,7 +46,7 @@ all_locked() { cargo_lines | grep -E "^cargo (clippy|nextest run|test)" | grep -
 a="$tmp/a"; mkrepo "$a"; libsrc "$a"; printf 'version = 4\n' >"$a/Cargo.lock"; commit "$a"; run "$a"; rc=$?
 chk "(a) lock committed: gates rc 0" [ "$rc" -eq 0 ]
 chk "(a) lock committed: clippy, nextest, doc tests ran WITH --locked, none without" all_locked
-chk "(a) lock committed: no library mode line, no step sources" bash -c "! grep -qE 'LIBRARY MODE|^gate sources:' '$tmp/o.txt'"
+chk "(a) lock committed: no library mode line, no step sources" bash -c "! grep -qE 'LIBRARY MODE|^gate sources:|^gate package-line:' '$tmp/o.txt'"
 chk "(a) lock committed: fs-release check-sources was not called" bash -c "! grep -q '^fs-release' '$STUBLOG'"
 
 # (b) library WITHOUT a lock: no --locked on any cargo call, lock gate skipped, step sources ran with --kind library --mode block
@@ -56,6 +56,7 @@ chk "(b) no lock: the output says LIBRARY MODE" grep -q 'LIBRARY MODE' "$tmp/o.t
 chk "(b) no lock: cargo clippy, nextest run, test --doc were called and none carries --locked" bash -c "$(declare -f cargo_lines no_locked); STUBLOG='$STUBLOG'; grep -q '^cargo clippy' '$STUBLOG' && grep -q '^cargo nextest run' '$STUBLOG' && grep -q '^cargo test --doc' '$STUBLOG' && no_locked"
 chk "(b) no lock: the lock gate checked no file" grep -q 'lock check skipped (library mode' "$tmp/o.txt"
 chk "(b) no lock: step sources ran green and called check-sources --kind library --mode block" bash -c "grep -q '^gate sources: rc=0' '$tmp/o.txt' && grep -q '^fs-release check-sources .* --kind library --mode block' '$STUBLOG'"
+chk "(b) no lock: step package-line ran green and called cargo package --no-verify -p x --allow-dirty (one call, the publish.rs form)" bash -c "grep -q '^gate package-line: rc=0' '$tmp/o.txt' && grep -qE '^cargo package --no-verify -p x --allow-dirty --target-dir ' '$STUBLOG' && [ \$(grep -c '^cargo package' '$STUBLOG') -eq 1 ]"
 chk "(b) no lock: the tree is unchanged (no Cargo.lock left behind)" bash -c "[ -z \"\$(git -C '$b' status --porcelain --untracked-files=all)\" ]"
 STUB_SOURCES_RC=1 run "$b"; rc=$?
 chk "(b) check-sources red: gates red, step sources rc=1 (a missing or red step is red)" bash -c "[ $rc -eq 1 ] && grep -q '^gate sources: rc=1' '$tmp/o.txt'"
@@ -70,6 +71,14 @@ chk "(c) git source on an own repo: step sources is red and names the finding" b
 c2="$tmp/c2"; mkrepo "$c2"; libsrc "$c2"; commit "$c2"; BIN="$real" run "$c2"; rc=$?
 chk "(c) the same library without that dependency: step sources green with the real binary" bash -c "[ $rc -eq 0 ] && grep -q '^gate sources: rc=0' '$tmp/o.txt'"
 
+# (c2) package-line: no publishable package = skipped with a line (never "ran"); publish = false is left out; a package without the field is still LISTED (the call must show the overlay error before the tag)
+c3="$tmp/c3"; mkrepo "$c3"; libsrc "$c3"; sed -i 's/publish = \["freesynergy"\]/publish = false/' "$c3/Cargo.toml"; commit "$c3"; run "$c3"; rc=$?
+chk "(c2) publish = false only: package-line skipped with a gates-skipped line, no cargo package, gates rc 0" bash -c "[ $rc -eq 0 ] && grep -q '^gates-skipped: package-line' '$tmp/o.txt' && ! grep -q '^cargo package' '$STUBLOG'"
+c4="$tmp/c4"; mkrepo "$c4"; libsrc "$c4"; sed -i '/^publish = /d' "$c4/Cargo.toml"; commit "$c4"; run "$c4"
+chk "(c2) no publish field: package x is still in the cargo package call" grep -q '^cargo package --no-verify -p x ' "$STUBLOG"
+STUB_PACKAGE_RC=1 run "$b"; rc=$?
+chk "(c2) cargo package fails (no matching package): step package-line red, gates red" bash -c "[ $rc -eq 1 ] && grep -q '^gate package-line: rc=1' '$tmp/o.txt'"
+
 # (d) a PROGRAM without its lock: stays locked and red (the risk of the mode: a program that forgot its lock must not become loose)
 for kind in src-main src-bin bin-table; do
   d="$tmp/d-$kind"; mkrepo "$d"; libsrc "$d"
@@ -79,7 +88,7 @@ for kind in src-main src-bin bin-table; do
     bin-table) printf '\n[[bin]]\nname = "t"\npath = "t.rs"\n' >>"$d/Cargo.toml" ;;
   esac
   commit "$d"; run "$d"; rc=$?
-  chk "(d $kind) program without a lock: cargo keeps --locked, no library mode, no step sources" bash -c "$(declare -f cargo_lines all_locked); STUBLOG='$STUBLOG'; all_locked && ! grep -qE 'LIBRARY MODE|^gate sources:' '$tmp/o.txt'"
+  chk "(d $kind) program without a lock: cargo keeps --locked, no library mode, no step sources" bash -c "$(declare -f cargo_lines all_locked); STUBLOG='$STUBLOG'; all_locked && ! grep -qE 'LIBRARY MODE|^gate sources:|^gate package-line:' '$tmp/o.txt'"
 done
 # the real lock gate of a program without a lock stays red in CI because cargo --locked refuses: shown by the mode line the helper prints
 chk "(d) gates_lock_mode says program-without-lock" bash -c "source '$here/lib_gates_list.sh'; [ \"\$(gates_lock_mode '$tmp/d-src-main')\" = 'locked program-without-lock' ]"
@@ -187,6 +196,11 @@ mutant_gates() { # <name> <sed -E expression> <case dir> <expected bad: 'rc0' (g
 }
 mutant_gates "mode always library" 's/^if \[ "\$lock_mode_out" = library \]; then$/if true; then/' lock
 mutant_gates "step sources not run" 's/step sources error bash "\$here\/sources-gate.sh" "\$root"/true/' nolock
+sed -E 's/ step package-line error bash "\$here\/package-line.sh" "\$root";//' "$here/gates.sh" >"$tmp/mp.sh"
+if cmp -s "$tmp/mp.sh" "$here/gates.sh"; then bad "mutant 'step package-line not run' changed nothing (NOT APPLIED)"; else
+  mkrepo "$tmp/mutp" "$tmp/mp.sh"; libsrc "$tmp/mutp"; commit "$tmp/mutp"; STUB_PACKAGE_RC=1 run "$tmp/mutp"; rc=$?
+  { [ "$rc" -eq 0 ] && ! grep -q '^cargo package' "$STUBLOG"; } && ok "mutant 'step package-line not run' is red (a failing cargo package would stay green: the cases above see the call)" || bad "mutant 'step package-line not run' SURVIVES"
+fi
 mutant_lib() { # <name> <sed -E expression> <case> <file: lib_gates_list.sh or lock-mode.sh>
   cp "$here/lib_gates_list.sh" "$tmp/ml.sh"; cp "$here/lock-mode.sh" "$tmp/mlm.sh"
   local tf="$tmp/ml.sh"; [ "${4:-lib_gates_list.sh}" = lock-mode.sh ] && tf="$tmp/mlm.sh"

@@ -1,4 +1,4 @@
-//! Pattern: Facade (`fs-release check-sources [dir] [--kind library|program] [--mode off|warn|block]`: the three source gates over a checkout, one output line per finding; rc 0 clean or `warn`/`off`, rc 1 a finding with `block`, rc 2 bad input).
+//! Pattern: Facade (`fs-release check-sources [dir] [--kind library|program] [--mode off|warn|block]`: the four source gates over a checkout, one output line per finding; rc 0 clean or `warn`/`off`, rc 1 a finding with `block`, rc 2 bad input).
 //!
 //! Default mode is `warn`: the gates are not sharp yet (only a repo that took its own crates from the registry can pass), so no program turns red because of them. `scripts/check_lock_sources.py` stays as it is.
 
@@ -11,6 +11,7 @@ use super::lock::check_lock;
 use super::manifest::{check_config, check_manifest};
 use super::model::{Finding, Kind, Mode};
 use super::own::Own;
+use super::publish::check_publish;
 
 /// The source gates of a checkout: one version and one source per own crate (registry `freesynergy`), no git dependency on an own repo in a library, no committed patch onto a neighbour.
 #[derive(Args, Clone)]
@@ -99,7 +100,10 @@ pub fn run(a: &SourcesArgs) -> i32 {
             return 2;
         }
     };
-    let findings = check(&a.dir, kind, &own);
+    let mut findings = check(&a.dir, kind, &own);
+    if kind == Kind::Library {
+        findings.extend(check_publish(&a.dir));
+    }
     let tag = if mode == Mode::Block { "red" } else { "warn" };
     for f in &findings {
         println!("{tag}: [{}] {}: {}", f.gate.name(), f.file, f.message);

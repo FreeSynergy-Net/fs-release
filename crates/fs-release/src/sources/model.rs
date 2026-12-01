@@ -12,6 +12,8 @@ pub enum Gate {
     GitDep,
     /// No committed `[patch]`, `[replace]`, `paths` or `path =` onto a neighbour repo.
     Patch,
+    /// Every publishable package has `publish = ["freesynergy"]` (library only).
+    Publish,
 }
 
 impl Gate {
@@ -22,6 +24,7 @@ impl Gate {
             Gate::Lock => "lock-sources",
             Gate::GitDep => "no-git-dep",
             Gate::Patch => "no-patch",
+            Gate::Publish => "publish-field",
         }
     }
 }
