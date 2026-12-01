@@ -1,12 +1,14 @@
-//! Pattern: Factory (builds the chain's run target from a worktree: slug from `origin`, fixed approval folder and audit log).
+//! Pattern: Factory (builds the chain's run target from a worktree: slug from `origin`, fixed runner folder and audit log).
 
 use std::path::{Path, PathBuf};
 
-use fs_release_chain::approval::{APPROVAL_DAYS, APPROVAL_DIR};
 use fs_release_chain::audit::AUDIT_LOG;
 use fs_release_chain::ctx::Target;
-use fs_release_chain::origin::{configured_slug, now_secs, today_days};
+use fs_release_chain::origin::{configured_slug, now_secs};
 use fs_release_chain::sys::{Cmd, Runner};
+
+/// The folder of the runner whose proof the approval needs (the same default as `fs-release-chain --runner-dir`).
+const RUNNER_DIR: &str = "/srv/FreeSynergy/.scratch/api-runner";
 
 /// The target of a flow run. The approval folder and the audit log are the fixed ones of the chain: there is no way to
 /// point a run at other approvals.
@@ -60,9 +62,11 @@ pub fn build_target(
         release_dir: release_dir.to_path_buf(),
         catalog_dir: None,
         catalog_slug: "FreeSynergy-Net/Catalog".into(),
-        approval_dir: PathBuf::from(APPROVAL_DIR),
-        approval_days: APPROVAL_DAYS,
-        today_days: today_days(),
+        verdict: None,
+        run_id: None,
+        runner_dir: PathBuf::from(RUNNER_DIR),
+        head: None,
+        first_chain_ok: false,
         now_secs: now_secs(),
         audit_log: PathBuf::from(AUDIT_LOG),
         fake: false,

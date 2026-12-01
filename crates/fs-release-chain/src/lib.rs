@@ -4,15 +4,18 @@
 //! Output of a run is one line: `DONE`, `HALT` (somebody else has to act) or `RED` (a check failed); exit 0, 10, 1.
 
 pub mod approval;
+pub mod args;
 pub mod audit;
 pub mod chain;
 pub mod cli;
 pub mod ctx;
+pub mod evidence;
 pub mod gh;
 pub mod git;
 pub mod green;
 pub mod ledger;
 pub mod meta;
+pub mod order;
 pub mod origin;
 pub mod outcome;
 pub mod owner;

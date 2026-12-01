@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn uses_skip_comments_and_foreign_owners() {
-        let t = "# uses: FreeSynergy-Net/fs-release/a@b\n- uses: Evil/fs-release/a@b\n- uses: FreeSynergy/fs-release/.github/workflows/c.yml@v1 # t";
+        let t = "# uses: FreeSynergy-Net/fs-release/a@b\n- uses: Evil/fs-release/a@b\n- uses: FreeSynergy/fs-release/a@b\n- uses: FreeSynergy-Net/fs-release/.github/workflows/c.yml@v1 # t";
         let u = uses_of(t);
         assert_eq!(u.len(), 1);
         assert_eq!(
