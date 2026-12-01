@@ -13,7 +13,7 @@ fn the_start_value_is_a_full_commit_sha_and_no_tag() {
 
 #[test]
 fn a_manifest_without_the_release_is_refused_with_the_command_that_writes_it() {
-    let without = PROBE.replacen(&format!("[ci]\nrelease = \"{}\"\n", DEFAULT_RELEASE), "", 1);
+    let without = PROBE.replacen(&format!("[ci]\nrelease = \"{DEFAULT_RELEASE}\"\n"), "", 1);
     assert!(!without.contains("[ci]"));
     let r = check_source(
         &without,
