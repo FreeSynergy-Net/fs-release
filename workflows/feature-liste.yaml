@@ -38,7 +38,7 @@ do:
         freesynergy.net:bot-seat: feature-liste.bestand
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Haiku (research, read only, GET only, never code; no new script, the `@fs` call is a hand run of git/gh read commands) - the STATE of the program is read from the repo heads, never from plans (a sample found 3 of 5 sheets wrong when the state was taken from plans; rewritten from the repo head still 2 of 5 needed small corrections). (1) Org repo list once: `gh api orgs/FreeSynergy-Net/repos --paginate -q '.[].name'` (only this org); look for predecessor and new names (`fs-module-x`, `fs-modules-x`, `fs-x`). (2) Per repo: default branch, main SHA with date, tags, licence (LICENSE file, Cargo.toml and the GitHub field, listed SEPARATELY), workspace crates, `schema/*.capnp`, number of `unreviewed/*` branches without a request (CLAUDE.md section 11). (3) fs-forms: `forms/<programm>/`; fs-interfaces: `forms.txt` (`planned` or landed). (4) Components: only against the CURRENT main SHA of fs-components, searched by module path `src/<name>`, not by crate name (e.g. not `fs-components-widgets`). (5) Plans only as `Plan, nicht gebaut` with the plan source, never as state. Result `bestand`: one line per fact with the place found (repo, SHA, path); `nicht belegt` is allowed, a number without a place is not. Gate (grep): sections 4, 6 and 8 of the sheet must not contradict section 2 (state); a contradiction or a number without a place is red and goes back to this step; no result is never green. Runs BEFORE `dossier-lage`; `liste` reads the result."
+        freesynergy.net:summary: "Haiku (research, read only, GET only, never code; no new script, the `@fs` call is a hand run of git/gh read commands) - the STATE of the program is read from the repo heads, never from plans (a sample found 3 of 5 sheets wrong when the state was taken from plans; rewritten from the repo head still 2 of 5 needed small corrections). (1) Org repo list once: `gh api orgs/FreeSynergy-Net/repos --paginate -q '.[].name'` (only this org); look for predecessor and new names (`fs-module-x`, `fs-modules-x`, `fs-x`). (2) Per repo: default branch, main SHA with date, tags, licence (LICENSE file, Cargo.toml and the GitHub field, listed SEPARATELY), workspace crates, `schema/*.capnp`, number of `unreviewed/*` branches without a request (CLAUDE.md section 11). (3) fs-forms: `forms/<programm>/`; fs-interfaces: `forms.txt` (`planned` or landed). (4) Components: only against the CURRENT main SHA of fs-components, searched by module path `src/<name>`, not by crate name (e.g. not `fs-components-widgets`). (5) Plans only as `Plan, nicht gebaut` with the plan source, never as state. Result `bestand`: one line per fact with the place found (repo, SHA, path); `nicht belegt` is allowed, a number without a place is not. The check against the finished sheet is the step `bestand-pruefen` behind `bruecke`. Runs BEFORE `dossier-lage`; `liste` reads the result."
   - dossier-lage:
       call: dossier-present:0.0.18@fs
       with:
@@ -93,7 +93,7 @@ do:
         freesynergy.net:bot-seat: feature-liste.liste
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Sonnet (text only, no slot) - writes `todo/features/<x>.md` in the format of `todo/features/people.md` lines 7-8: header with date, order, models and legend; per area a list `- [x]` built or `- [ ]` planned/missing, each line `Feature - models - state with us - priority - benefit`, PLUS the NEW field `Stufe: heute | als Nächstes | später`. Sorted per area `heute`, then `als Nächstes`, then `später`. ALL functions of the models, none left out because they are small or niche. The state with us is read from the program repo (`repo`, read only: core, trait fixpoint under `sperren/`, README \"What it can do today\"), never guessed; a function that is only in the trait or in the plan is `[ ]` marked `geplant (Trait)` or `geplant (Plan §)`, not `[x]` (the assessment `bewertung.md` found 14 wrong assignments of exactly this kind). German only. The file is not published and not checked by check-docs.sh. Local commit ([COMMIT]), report per [BERICHT]. REQUIREMENT \"Menübaum je Vorbild\": the list has a section `## Menübaum je Vorbild` (per model: main menus, entries, context menus, toolbar, shortcuts, taken from the dossier sections `Menübaum (vollständig)`, `Kontextmenüs`, `Werkzeugleiste`, `Tastenkürzel`; each entry is a feature with a stage too); a dossier without these sections is sent back (`dossier-menue-fehlt`), nothing is invented."
+        freesynergy.net:summary: "Sonnet (text only, no slot) - writes `todo/features/<x>.md` in the format of `todo/features/people.md` lines 7-8: header with date, order, models and legend; per area a list `- [x]` built or `- [ ]` planned/missing, each line `Feature - models - state with us - priority - benefit`, PLUS the NEW field `Stufe: heute | als Nächstes | später`. Sorted per area `heute`, then `als Nächstes`, then `später`. ALL functions of the models, none left out because they are small or niche. The state with us is read from `bestand` (the repo heads, with place found); `repo` (read only: core, trait fixpoint under `sperren/`, README \"What it can do today\") only for details, never guessed; a function that is only in the trait or in the plan is `[ ]` marked `geplant (Trait)` or `geplant (Plan §)`, not `[x]` (the assessment `bewertung.md` found 14 wrong assignments of exactly this kind). German only. The file is not published and not checked by check-docs.sh. Local commit ([COMMIT]), report per [BERICHT]. REQUIREMENT \"Menübaum je Vorbild\": the list has a section `## Menübaum je Vorbild` (per model: main menus, entries, context menus, toolbar, shortcuts, taken from the dossier sections `Menübaum (vollständig)`, `Kontextmenüs`, `Werkzeugleiste`, `Tastenkürzel`; each entry is a feature with a stage too); a dossier without these sections is sent back (`dossier-menue-fehlt`), nothing is invented."
   - bruecke:
       call: bridge-table-ai:0.0.18@fs
       with:
@@ -108,6 +108,33 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "Sonnet (text only) - rule [BRUECKE-BEIDE-SEITEN]: a section in the same file, per program a table `Standard | Vertrag | Was fehlt` (which standard applies, e.g. AS2, JSCalendar, JSContact; which contract exists: Rust trait with fixpoint `sperren/*.sha256`, capnp in fs-interfaces `schema/`, server and client crates; what is missing in the feature list or in the head). Missing capabilities (known at the time of the plan: data, workflows, paint, decisions in fs-interfaces) are named, not hidden. Nothing invented: an entry without a source in the repo or the dossier is marked [nicht belegt]."
+  - bestand-pruefen:
+      call: bestand-check:0.0.18@fs
+      with:
+        programm: ${ .input.programm }
+        docs: ${ .input.docs }
+        bestand: ${ $context.bestand }
+      export:
+        as: '${ $context + { bestand_pruefung: . } }'
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Script (grep over `todo/features/<x>.md` and `bestand`) - rule: every `[x]` line and every `Vertrag` row of the bridge table needs a place found (repo@SHA:path) from `bestand`. A `[x]` line or `Vertrag` row without a place, or one that contradicts `bestand`, gives `red` true with the list of lines; no result is never green."
+  - bestand-pruefen-again:
+      switch:
+        - red:
+            when: '${ $context.bestand_pruefung.red }'
+            then: liste
+        - green:
+            then: continue
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Control flow - a red check goes back to `liste` (the agent adds the place found or corrects the line), green goes on."
   - index:
       call: index-ai:0.0.18@fs
       with:
