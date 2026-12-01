@@ -107,9 +107,9 @@ fn the_tool_set_ci_release_writes_where_fmt_wants_the_table() {
     let canonical = std::fs::read_to_string(&m).unwrap();
     std::fs::write(&m, without_ci(&canonical)).unwrap();
     let st = std::process::Command::new("bash")
-        .arg(&script)
+        .arg(unix(&script))
         .arg(OTHER)
-        .arg(&base)
+        .arg(unix(&base))
         .status()
         .unwrap();
     assert!(st.success());
@@ -131,4 +131,9 @@ fn the_tool_set_ci_release_writes_where_fmt_wants_the_table() {
         .unwrap()
         .release;
     assert_eq!(written, canonical.replacen(&own, OTHER, 1));
+}
+
+/// bash (Git for Windows) takes forward slashes only.
+fn unix(p: &Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
 }
