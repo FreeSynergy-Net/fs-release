@@ -23,16 +23,13 @@ fn body<'a>(a: &'a [Artifact], path: &str) -> &'a str {
 #[test]
 fn the_manifest_is_an_appstream_addon_run_by_the_forms_host_and_names_layout_cover_and_contract() {
     let a = out(TASKS);
-    let want = "<component type=\"addon\">\n  <id>net.freesynergy.Tasks.board</id>\n  <extends>net.freesynergy.Tasks</extends>\n  <name>Tasks board</name>\n  \
-                <summary>Tasks, dependencies and boards</summary>\n  <requires>\n    <id version=\"0.1\" compare=\"ge\">0xc04d258971543476</id>\n  </requires>\n  \
-                <custom>\n    <value key=\"fs:frontend-id\">fs-tasks-board</value>\n    <value key=\"fs:exec\">fs-forms-run</value>\n    \
+    let want = "<component type=\"addon\">\n  <id>net.freesynergy.Tasks.board</id>\n  <metadata_license>CC0-1.0</metadata_license>\n  <extends>net.freesynergy.Tasks</extends>\n  <name>Tasks board</name>\n  \
+                <summary>Tasks, dependencies and boards</summary>\n  <requires>\n    <id version=\"0.0.1\" compare=\"ge\">net.freesynergy.Tasks</id>\n  </requires>\n  \
+                <custom>\n    <value key=\"fs:frontend-id\">board</value>\n    <value key=\"fs:exec\">fs-forms-run</value>\n    \
                 <value key=\"fs:layout\">forms/board.toml</value>\n    \
                 <value key=\"fs:covers\">Items.list,Items.query,Items.create,Items.editIf,Items.readiness</value>\n    \
-                <value key=\"fs:contract\">0.1</value>\n  </custom>\n</component>\n";
-    assert_eq!(
-        body(&a, "packaging/frontends/fs-tasks-board.metainfo.xml"),
-        want
-    );
+                <value key=\"fs:contract\">0.1</value>\n    <value key=\"fs:contract-id\">0xc04d258971543476</value>\n  </custom>\n</component>\n";
+    assert_eq!(body(&a, "packaging/frontends/board.metainfo.xml"), want);
 }
 
 #[test]
@@ -59,7 +56,7 @@ fn covers_all_is_written_as_the_word_and_a_text_with_xml_characters_is_escaped()
         "en = \"A & B <c>\"",
     );
     let a = out(&src);
-    let m = body(&a, "packaging/frontends/fs-tasks-board.metainfo.xml");
+    let m = body(&a, "packaging/frontends/board.metainfo.xml");
     assert!(m.contains("<value key=\"fs:covers\">all</value>"), "{m}");
     assert!(m.contains("<summary>A &amp; B &lt;c&gt;</summary>"), "{m}");
     assert!(body(&a, "packaging/layout/fs-tasks-layout.toml").contains("covers = \"all\"\n"));
@@ -95,7 +92,7 @@ fn every_blueprint_gets_its_own_two_frontend_files_and_no_frontend_crate() {
         let name = &bp.program.name;
         let id = format!("fs-{name}-{}", bp.frontend[0].standard);
         for path in [
-            format!("packaging/frontends/{id}.metainfo.xml"),
+            format!("packaging/frontends/{}.metainfo.xml", bp.frontend[0].standard),
             format!("packaging/layout/fs-{name}-layout.toml"),
         ] {
             assert!(list.iter().any(|a| a.path == path), "{path}");

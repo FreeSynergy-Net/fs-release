@@ -27,7 +27,7 @@ fn the_files_of_the_empty_program_are_these_with_these_classes() {
         (".github/workflows/windows.yml", g),
         // the forms description is made once and then the author's
         ("forms/simple.toml", Class::Seed),
-        ("packaging/frontends/fs-probe-simple.metainfo.xml", g),
+        ("packaging/frontends/simple.metainfo.xml", g),
         ("packaging/layout/fs-probe-layout.toml", g),
         ("packaging/net.freesynergy.Probe.desktop", g),
     ];

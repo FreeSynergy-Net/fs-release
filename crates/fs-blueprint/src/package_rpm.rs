@@ -148,6 +148,13 @@ pub fn program_spec(
             config: false,
         });
         tree(&folder.join("forms"), &format!("{base}/forms"), &mut files)?;
+        // the frontends are packages of their own (`package_frontend`): their layout files are not in the program package
+        let own: Vec<String> = bp
+            .frontend
+            .iter()
+            .map(|f| format!("{base}/{}", f.layout))
+            .collect();
+        files.retain(|f| !own.contains(&f.dest));
     }
     let lic = format!("/usr/share/licenses/fs-{}", p.name);
     files.push(dir(&lic));
@@ -181,6 +188,14 @@ pub fn program_spec(
             name: module_package(&m.name)?,
             at_least: Some(m.version.clone()),
             ..Req::default()
+        });
+    }
+    if let Some(name) = crate::package_frontend::recommended_package(bp) {
+        // a weak dependency: dnf takes the frontend along, the person may leave it out (`--setopt=install_weak_deps=False`)
+        requires.push(Req {
+            name,
+            at_least: Some(p.version.clone()),
+            kind: crate::rpm_spec::ReqKind::Recommends,
         });
     }
     let text = |t: &Option<String>| {

@@ -1,16 +1,11 @@
 //! Pattern: Facade (the command `fs-blueprint package`: `rpm BAUPLAN` makes the noarch RPM of a program, `release --key FILE` the package of the dnf source).
 
-use crate::cli::{print, read_catalog, Options};
-use crate::emit::generate::planned_paths;
-use crate::kit::KitCatalog;
-use crate::model::Blueprint;
+use crate::cli::Options;
 use crate::package_msi::{self, Art};
 use crate::package_rpm::{
     filesystem_spec, module_spec, program_spec, release_spec, ModuleInput, PAGES_URL,
 };
-use crate::repo_fs::FsRepo;
 use crate::rpm_spec::RpmSpec;
-use crate::verified::verify;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -165,48 +160,39 @@ fn msi_app(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
 }
 
 fn rpm(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
-    let [file] = o.positional.as_slice() else {
-        return Err(
-            "package rpm needs the blueprint: fs-blueprint package rpm BAUPLAN [--out DIR]".into(),
-        );
+    let (bp, folder) = match crate::cli_frontend::load(o, "rpm", out)? {
+        Ok(loaded) => loaded,
+        Err(code) => return Ok(code),
     };
-    let catalog = read_catalog(o.catalog.as_ref())?;
-    let file = Path::new(file);
-    let text = std::fs::read_to_string(file)
-        .map_err(|e| format!("cannot read {}: {e}", file.display()))?;
-    let folder = file
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let bp = match Blueprint::from_toml(&text) {
-        Ok(bp) => bp,
-        Err(code) => {
-            print(
-                &crate::error::Report {
-                    errors: vec![code],
-                    warnings: Vec::new(),
-                },
-                o.lang,
-                out,
-            );
-            return Ok(1);
-        }
-    };
-    let repo = FsRepo::new(
-        folder,
-        planned_paths(&bp, &catalog as &dyn KitCatalog),
-        o.talks.clone(),
-    );
-    if let Err(report) = verify(&bp, &catalog, &repo, &o.rules) {
-        print(&report, o.lang, out);
-        return Ok(1);
-    }
     finish(
-        program_spec(&bp, folder, x.starter_min.as_deref(), &x.release)?,
+        program_spec(&bp, &folder, x.starter_min.as_deref(), &x.release)?,
         x,
         o,
         out,
     )
+}
+
+/// `frontend BAUPLAN`: one rpm `fs-frontend-<program>-<id>` per `[[frontend]]` (RPM only; the MSI of a frontend is a later work package).
+fn frontend(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
+    if x.msi.is_some() {
+        return Err("package frontend makes rpm only (no MSI yet)".into());
+    }
+    let (bp, folder) = match crate::cli_frontend::load(o, "frontend", out)? {
+        Ok(loaded) => loaded,
+        Err(code) => return Ok(code),
+    };
+    let dir = o.out_dir.clone().unwrap_or_else(|| PathBuf::from("."));
+    for f in &bp.frontend {
+        let mut spec = crate::package_frontend::frontend_spec(&bp, f, &folder, &x.release)?;
+        spec.source_date = x.source_date;
+        let path = spec.write_into(&dir)?;
+        drop(writeln!(
+            out,
+            "fs-blueprint: made {} (not signed: signing is the CI)",
+            path.display()
+        ));
+    }
+    Ok(0)
 }
 
 fn release(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
@@ -265,7 +251,9 @@ fn module(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
 /// The words are wrong, a file cannot be read or the package cannot be made.
 pub fn run_package(words: &[String], out: &mut dyn Write) -> Result<i32, String> {
     let Some((kind, rest)) = words.split_first() else {
-        return Err("package needs a kind: rpm | release | filesystem | module | msi".into());
+        return Err(
+            "package needs a kind: rpm | frontend | release | filesystem | module | msi".into(),
+        );
     };
     let (mut kind, mut rest) = (kind, rest);
     let mut msi = None;
@@ -287,11 +275,12 @@ pub fn run_package(words: &[String], out: &mut dyn Write) -> Result<i32, String>
         "data" if x.msi.is_some() => rpm(&x, &o, out),
         "rpm" if x.msi.is_some() => Err("use package msi data BAUPLAN".into()),
         "rpm" => rpm(&x, &o, out),
+        "frontend" => frontend(&x, &o, out),
         "release" => release(&x, &o, out),
         "filesystem" => filesystem(&x, &o, out),
         "module" => module(&x, &o, out),
         other => Err(format!(
-            "unknown package kind {other} (rpm | release | filesystem | module | msi)"
+            "unknown package kind {other} (rpm | frontend | release | filesystem | module | msi)"
         )),
     }
 }

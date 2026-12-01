@@ -86,6 +86,7 @@ pub const CODES: &[(&str, &[&str])] = &[
     ("starter-min-too-low", &["found", "floor"]),
     ("ci-release-invalid", &["found"]),
     ("ci-release-missing", &["release"]),
+    ("frontend-recommended-twice", &["names"]),
     ("replaces-kind-invalid", &["found"]),
 ];
 
