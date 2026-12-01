@@ -86,6 +86,7 @@ pub const CODES: &[(&str, &[&str])] = &[
     ("starter-min-too-low", &["found", "floor"]),
     ("ci-release-invalid", &["found"]),
     ("ci-release-missing", &["release"]),
+    ("replaces-kind-invalid", &["found"]),
 ];
 
 /// One finding: a code of [`CODES`] and its named parameters.

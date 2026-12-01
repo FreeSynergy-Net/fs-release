@@ -85,6 +85,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ("replaces-duplicate", "The package {$name} is listed twice in replaces", "Das Paket {$name} steht zweimal in replaces"),
     ("ci-release-invalid", "The value {$found} of [ci] release is no commit SHA of fs-release (exactly 40 lower case hex digits; no tag, no branch)", "Der Wert {$found} von [ci] release ist kein Commit-SHA von fs-release (genau 40 kleine Hex-Ziffern; kein Tag, kein Branch)"),
     ("ci-release-missing", "The manifest has no [ci] release; run in the program repo, with the tool of fs-release: scripts/set-ci-release {$release} .   ({$release} is only the start value of this tool; use the full commit SHA of the fs-release your templates are built from; `fs-blueprint new` writes it into the copy it makes)", "Dem Manifest fehlt [ci] release; im Programm-Repo mit dem Werkzeug von fs-release ausführen: scripts/set-ci-release {$release} .   ({$release} ist nur der Startwert dieses Werkzeugs; nimm den vollen Commit-SHA des fs-release, aus dem deine Vorlagen gebaut sind; `fs-blueprint new` schreibt ihn in die Kopie, die es macht)"),
+    ("replaces-kind-invalid", "The kind {$found} in replaces is none of app, module, data", "Die Art {$found} in replaces ist weder app, module noch data"),
 ];
 
 /// The message of a code in `en` or `de`; `None` for an unknown code or language.
