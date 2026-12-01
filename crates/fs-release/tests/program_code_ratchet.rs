@@ -57,7 +57,7 @@ fn mutant_ratchet_is_red_for_higher_later_new_and_loosened() {
 fn the_shipped_list_parses_has_no_end_field_and_ratchets_against_itself() {
     let text = include_str!("../../../data/program-code-legacy.toml");
     let l = List::parse(text).unwrap();
-    assert_eq!(l.legacy.len(), 29);
+    assert_eq!(l.legacy.len(), 20);
     assert_eq!(ratchet(&l, &l), Vec::<String>::new());
     assert!(
         !text.contains("end =") && !text.contains("VORLÄUFIG"),
@@ -70,10 +70,31 @@ fn the_shipped_list_parses_has_no_end_field_and_ratchets_against_itself() {
         .map(|e| e.repo.as_str())
         .collect();
     assert_eq!(
-        open.len(),
-        8,
-        "ids still open (no such repository on GitHub): {open:?}"
+        open,
+        Vec::<&str>::new(),
+        "every entry has the id of a real repository"
     );
+    // fs-tasks is not listed (origin/main is data-only); old local names are not entries of their own
+    for n in [
+        "fs-tasks",
+        "fs-history",
+        "fs-hub",
+        "fs-messenger",
+        "fs-store",
+        "fs-streaming",
+        "fs-surveys",
+        "fs-whiteboard",
+        "fs-wiki",
+    ] {
+        assert!(
+            l.legacy.iter().all(|e| !e.repo.ends_with(&format!("/{n}"))),
+            "{n}"
+        );
+    }
+    let mut ids: Vec<u64> = l.legacy.iter().map(|e| e.repository_id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), l.legacy.len(), "one entry per repository id");
     // id 0 never matches a CI run
     assert!(l.legacy_of(0).is_none());
     for e in l.legacy.iter().filter(|e| e.repository_id != 0) {
