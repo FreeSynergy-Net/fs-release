@@ -17,6 +17,7 @@ pub mod flowcheck;
 pub mod gh;
 pub mod kaskade;
 pub mod kaskade_rules;
+pub mod pcode;
 pub mod rel_tags;
 pub mod sources;
 pub mod workflows;
