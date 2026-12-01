@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, ensure, Context, Result};
 use semver::Version;
 
-use crate::allow::{list_tags, parse_allow, url_of, Source, TagInfo};
+use crate::allow::{list_tags, parse_allow, url_of, TagInfo};
+use crate::plan::{fold, RepoPlan};
 use crate::publish::{git_out, lock_tracked, package};
 use crate::semver::{gate, work_for, Outcome, SemverArgs};
 
@@ -81,7 +82,7 @@ pub fn scan(a: &ScanArgs) -> Result<ScanReport> {
         error: None,
     };
     let mut plan = String::new();
-    'all: for s in &sources {
+    'all: for s in &fold(&sources) {
         let tags = match list_tags(&url_of(&a.source_base, &s.repo)) {
             Ok(t) => t,
             Err(e) => {
@@ -89,7 +90,17 @@ pub fn scan(a: &ScanArgs) -> Result<ScanReport> {
                 break;
             }
         };
-        for t in tags.iter().filter(|t| t.version >= s.from) {
+        // a line without any tag from its start version on was not checked: said, not "0 planned" in green
+        for from in &s.froms {
+            if !tags.iter().any(|t| &t.version >= from) {
+                report.notes.push(format!(
+                    "NOT CHECKED: {} {from}: kein Tag",
+                    s.repo
+                ));
+            }
+        }
+        let first = s.first();
+        for t in tags.iter().filter(|t| first.is_some_and(|f| &t.version >= f)) {
             match scan_tag(a, s, t, &mut plan, &mut report) {
                 Ok(()) => {}
                 Err(e) => {
@@ -127,7 +138,7 @@ fn source_gate(a: &ScanArgs, dir: &Path) -> Result<()> {
 
 fn scan_tag(
     a: &ScanArgs,
-    s: &Source,
+    s: &RepoPlan,
     t: &TagInfo,
     plan: &mut String,
     rep: &mut ScanReport,
@@ -141,8 +152,9 @@ fn scan_tag(
             "the tag was MOVED: entered at commit {old}, now at {commit}; nothing is entered again"
         );
     }
+    let wanted = s.packages_at(&t.version);
     let mut pending = Vec::new();
-    for p in &s.packages {
+    for p in &wanted {
         if !in_index(&a.registry_dir, p, &t.version)? {
             pending.push(p.clone());
         }
@@ -177,14 +189,14 @@ fn scan_tag(
     }
     let files = package(
         &dir,
-        &s.packages,
+        &wanted,
         &t.version.to_string(),
         &a.work_dir.join(format!(
             "target-{}",
             dir.file_name().unwrap().to_string_lossy()
         )),
     )?;
-    for (p, f) in s.packages.iter().zip(&files) {
+    for (p, f) in wanted.iter().zip(&files) {
         if !pending.contains(p) {
             continue;
         }

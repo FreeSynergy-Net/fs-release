@@ -1,0 +1,64 @@
+//! Pattern: Builder (plan builder, pure): folds the lines of the allow list into ONE plan per repo; the plan answers "which packages does tag X carry" (a Specification per package: `from <= tag`).
+//!
+//! Several lines may name the same repo (`owner/repo 0.4.0 a b` and `owner/repo 0.4.1 c`). The scan clones a repo+tag ONCE; the packages of that clone are
+//! the union over all lines of the repo, each package with its OWN lower bound (the lowest `from` of the lines that name it). The result does not depend on the order of the lines.
+
+use semver::Version;
+
+use crate::allow::Source;
+
+/// All lines of one repo, folded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepoPlan {
+    pub repo: String,
+    /// Package and its lower bound, in dependency order (by lower bound, then the order inside the line).
+    pub packages: Vec<(String, Version)>,
+    /// The `from` of every line (to report a line without a tag).
+    pub froms: Vec<Version>,
+}
+
+impl RepoPlan {
+    /// The packages a tag of this version carries (those whose lower bound is not above it).
+    #[must_use]
+    pub fn packages_at(&self, tag: &Version) -> Vec<String> {
+        self.packages
+            .iter()
+            .filter(|(_, from)| from <= tag)
+            .map(|(p, _)| p.clone())
+            .collect()
+    }
+
+    /// The lowest lower bound: tags below it are not looked at.
+    #[must_use]
+    pub fn first(&self) -> Option<&Version> {
+        self.froms.iter().min()
+    }
+}
+
+/// Folds the lines into one plan per repo (repos sorted by name).
+#[must_use]
+pub fn fold(sources: &[Source]) -> Vec<RepoPlan> {
+    let mut repos: Vec<&str> = sources.iter().map(|s| s.repo.as_str()).collect();
+    repos.sort_unstable();
+    repos.dedup();
+    repos
+        .into_iter()
+        .map(|repo| {
+            let mut lines: Vec<&Source> = sources.iter().filter(|s| s.repo == repo).collect();
+            lines.sort_by(|a, b| (&a.from, &a.packages).cmp(&(&b.from, &b.packages)));
+            let mut packages: Vec<(String, Version)> = Vec::new();
+            for l in &lines {
+                for p in &l.packages {
+                    if !packages.iter().any(|(n, _)| n == p) {
+                        packages.push((p.clone(), l.from.clone()));
+                    }
+                }
+            }
+            RepoPlan {
+                repo: repo.to_string(),
+                packages,
+                froms: lines.iter().map(|l| l.from.clone()).collect(),
+            }
+        })
+        .collect()
+}

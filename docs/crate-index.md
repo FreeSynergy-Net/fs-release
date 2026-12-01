@@ -8,6 +8,7 @@ Why: cargo knows version ranges only through a registry. With a registry, a new 
 - the index: one file per crate in the layout of the cargo registry index (`fs/-t/fs-types`, one JSON line per version: name, vers, deps, features, `cksum` = SHA-256 of the `.crate`, yanked).
 - `crates/<crate>/<crate>-<version>.crate`: the packaged crates.
 - `allowed-sources.txt`: the allow list `owner/repo <first version> <package>...` (packages in dependency order). It is part of the trust set (see below).
+  Several lines may name the same repo: `scan` folds them by repo+tag (one clone per repo+tag; a package is planned from the tag of its own first version on, whatever the line order); a line without a tag is printed as `NOT CHECKED`, not as green "0 planned".
 - `.github/workflows/index.yml`: the workflow that fills the registry (template: `templates/fs-crates/` in fs-release, with README on how it gets there).
 
 ## How a crate gets in: PULL, not push (decision of the strategy, review K-2/K-3)
