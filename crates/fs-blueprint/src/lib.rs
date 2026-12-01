@@ -25,6 +25,7 @@ pub mod load;
 pub mod messages;
 pub mod mf2;
 pub mod model;
+pub mod msi_upgrade;
 pub mod package_module;
 pub mod package_msi;
 pub mod package_rpm;
