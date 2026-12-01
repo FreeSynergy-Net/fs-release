@@ -17,6 +17,7 @@ on:
       neutral: { type: string, default: "warn", description: "Neutral check (G2): off = not run; warn = `fs-neutral-check` runs (toolkit names, types, units in schema, forms and block files; Blinc in the Cargo graph when the repo has `[neutral] blinc-crates` in .fs-rules.toml) and shows its findings (the job stays green); block = a finding fails the job. Built from `blueprint-rev`" }
       full: { type: boolean, default: false, description: "On branches unreviewed/* the test gate runs only the crates changed against main and their dependants; true forces the whole workspace (main and tags always test everything)" }
       profile: { type: string, default: "", description: "nextest profile of the TEST gate, a name from .config/nextest.toml of the caller. Empty = by ref: tag -> release, every other ref (unreviewed/*, main, workflow_dispatch) -> quick. A profile the caller does not define is said in the log and the default profile (everything) runs, so repos without profiles stay green" }
+      profile_extra: { type: string, default: "", description: "Extra nextest profile run after the first (also-profile). Empty = rotation: main = security; unreviewed/** = security -> picture -> platform -> time by the number n of the commits origin/main..HEAD, profile = list[(n - 1) mod 4], n = 0 = security; tags nothing. A name forces that profile, off = none. A profile the caller does not define is skipped with a log line and counts as NOT run (the job summary says so)" }
       test-env: { type: string, default: "", description: "Environment for the test step, one KEY=VALUE per line (for tests that need a tool the runner lacks and say so)" }
 
 permissions:
@@ -201,6 +202,27 @@ jobs:
       - name: Fetch main for the changed-crates diff (unreviewed/* branches only)
         if: ${{ !inputs.full && startsWith(github.ref, 'refs/heads/unreviewed/') }}
         run: git fetch --no-tags --unshallow origin '+refs/heads/main:refs/remotes/origin/main' || git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' || echo "::warning::main could not be fetched, the gates test the whole workspace"
+      # [TESTPROFILE-REIHUM] extra nextest profile of a push (main = security as before; unreviewed/** = rotation security -> picture -> platform -> time by the number n of the commits origin/main..HEAD)
+      # (the branch, not the push number: a push without new commits runs the same profile), profile = list[(n - 1) mod 4], n = 0 -> security; the input `profile_extra` forces a name or `off`. Tags: nothing new.
+      # Self test: crates/fs-release/tests/check_yml_rotation.rs (it runs this block).
+      - name: Profile rotation (extra profile of this push)
+        id: rotation
+        env:
+          FORCED: ${{ inputs.profile_extra }}
+          REF: ${{ github.ref }}
+        run: |
+          extra=""; n=-
+          if [ "$REF" = refs/heads/main ]; then extra=security
+          elif [[ "$REF" == refs/heads/unreviewed/* ]]; then
+            if [ -z "$FORCED" ]; then
+              n="$(git rev-list --count origin/main..HEAD 2>/dev/null)" || { echo "::warning::origin/main unknown, n=0"; n=0; }
+              list=(security picture platform time); extra="${list[$(( n > 0 ? (n - 1) % 4 : 0 ))]}"
+            elif [ "$FORCED" != off ]; then extra="$FORCED"; fi
+          fi
+          [[ -z "$extra" || "$extra" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || { echo "::error::profile_extra: bad profile name"; exit 1; }
+          echo "extra=$extra" >> "$GITHUB_OUTPUT"
+          echo "line=profile-reihum: ${extra:-none} n=$n" >> "$GITHUB_OUTPUT"
+          echo "profile-reihum: ${extra:-none} n=$n" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
       - name: Gates (fmt, clippy pedantic, test, FreeSynergy coding rules - ADR 0043)
         id: gates-fmt-clippy
         continue-on-error: true
@@ -209,7 +231,7 @@ jobs:
           working-directory: ${{ inputs.working-directory }}
           diff-base: ${{ (!inputs.full && startsWith(github.ref, 'refs/heads/unreviewed/')) && 'origin/main' || '' }}
           profile: ${{ inputs.profile != '' && inputs.profile || (startsWith(github.ref, 'refs/tags/') && 'release' || 'quick') }}
-          also-profile: ${{ github.ref == 'refs/heads/main' && 'security' || '' }}
+          also-profile: ${{ steps.rotation.outputs.extra }}
           # landing head = push on main: picture and platform once more for what changed since the previous main (github.event.before; `full: true` or no push event = the whole workspace); `time` only on a tag / nightly
           land-profiles: ${{ github.ref == 'refs/heads/main' && 'picture platform' || '' }}
           land-base: ${{ (!inputs.full && github.event_name == 'push' && github.ref == 'refs/heads/main') && github.event.before || '' }}
@@ -352,6 +374,9 @@ jobs:
       - name: Collect the results (every step above ran; the job is red when one was)
         if: always()
         env:
+          ROTATION: ${{ steps.rotation.outputs.line }}
+          ROT_EXTRA: ${{ steps.rotation.outputs.extra }}
+          GATES_OUTCOME: ${{ steps.gates-fmt-clippy.outcome }}
           RESULTS: |
             gates-fmt-clippy ${{ steps.gates-fmt-clippy.outcome }}
             blueprint-check-fs ${{ steps.blueprint-check-fs.outcome }}
@@ -368,6 +393,10 @@ jobs:
               echo "- $label: $outcome"
               case "$outcome" in failure|cancelled) red=1 ;; esac
             done <<< "$RESULTS"
+            echo "- ${ROTATION:-profile-reihum: none}"
+            if [ -n "$ROT_EXTRA" ]; then # a profile the caller does not define is skipped by the gates with a log line: it did NOT run
+              if grep -qE "^[[:space:]]*\[profile\.${ROT_EXTRA}(\.[A-Za-z0-9_-]+)?\][[:space:]]*(#.*)?\$" .config/nextest.toml 2>/dev/null; then echo "- profile-reihum-ergebnis: $ROT_EXTRA defined, gates $GATES_OUTCOME"; else echo "- profile-reihum-ergebnis: $ROT_EXTRA nicht-definiert (NOT run, does not count)"; fi
+            fi
           } > "$list"
           cat "$list"
           cat "$list" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
