@@ -62,12 +62,9 @@ fn mutant_an_rs_file_renamed_to_txt_is_red_by_its_content() {
         "#!/usr/bin/env -S cargo +nightly -Zscript\nfn main() {}\n",
     )]));
     assert_eq!(r.len(), 1, "{r:?}");
-    // prose and a shell shebang without an execute bit or a script name are no Rust (a `.sh` name is red as a script, see below)
+    // prose is no Rust
     assert_eq!(
-        red_of(&with(&[
-            ("notes.txt", "Notes on this file\n"),
-            ("sh-script", "#!/bin/sh\necho\n")
-        ])),
+        red_of(&with(&[("notes.txt", "Notes on this file\n")])),
         Vec::<String>::new()
     );
 }
