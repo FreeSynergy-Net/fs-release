@@ -87,7 +87,7 @@ fn a_full_release_is_not_the_pre_release_and_starts_nothing() {
 #[test]
 fn without_the_approval_of_this_head_nothing_is_started() {
     let (w, head) = approved();
-    std::fs::remove_file(w.root().join(format!("freigaben/demo/{head}.ok"))).unwrap();
+    w.revoke(&head);
     let (r, started) = bump(&w, Reach::Public, Some(false));
     assert_eq!(halt(&r), "review");
     assert_eq!(started, Vec::<String>::new());

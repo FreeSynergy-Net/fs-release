@@ -65,7 +65,7 @@ fn review_request_names_head_report_and_approval_file() {
     assert!(
         text.contains(&head)
             && text.contains("lift-report.json")
-            && text.contains(&format!("{head}.ok")),
+            && text.contains(&format!("JA am {head}")),
         "{text}"
     );
     assert!(
@@ -125,7 +125,12 @@ fn an_approval_for_another_commit_is_stale_and_a_wrong_tag_is_red() {
     let head = lifted(&w);
     let old = git(&w.work(), &["rev-parse", "HEAD~1"]);
     w.approve(&old, "JA");
-    assert_eq!(halt_reason(one(&w, Reach::Local, 1)), "approval-stale");
+    // Semantics changed by the runner-proof approval: a JA for another tree is RED now (it was a HALT), still no step runs.
+    let stale = one(&w, Reach::Local, 1);
+    assert!(
+        matches!(&stale, Err(fs_release_chain::outcome::Stop::Red { line }) if line.contains("approval-stale")),
+        "{stale:?}"
+    );
     git(&w.work(), &["tag", "-a", "v0.0.9", &old, "-m", "x"]);
     w.approve(&head, "JA");
     let r = one(&w, Reach::Local, 1);
@@ -163,7 +168,7 @@ fn push_without_the_approval_does_nothing() {
     let head = lifted(&w);
     w.approve(&head, "JA");
     one(&w, Reach::Local, 1).unwrap();
-    std::fs::remove_file(w.root().join(format!("freigaben/demo/{head}.ok"))).unwrap();
+    w.revoke(&head);
     assert_eq!(halt_reason(one(&w, Reach::Public, 2)), "review");
     assert!(!w.remote_has("refs/heads/feat") && !w.remote_has("refs/tags/v0.0.9"));
 }

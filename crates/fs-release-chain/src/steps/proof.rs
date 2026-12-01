@@ -45,6 +45,7 @@ impl Step for LsRemoteProof {
     }
 
     fn run(&self, f: &Frame) -> StepResult {
+        super::require_current_org(f)?;
         let t = &f.ctx.target;
         let (branch, tag) = (
             format!("refs/heads/{}", t.base),

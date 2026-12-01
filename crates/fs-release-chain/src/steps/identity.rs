@@ -42,6 +42,7 @@ impl Step for Identity {
     }
 
     fn run(&self, f: &Frame) -> StepResult {
+        super::require_current_org(f)?;
         let t = &f.ctx.target;
         let cmd = script_cmd(&t.release_dir, &t.repo_dir, &t.base);
         let o = f.ctx.runner.run(&cmd).map_err(|e| {
