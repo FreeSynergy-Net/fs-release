@@ -192,31 +192,7 @@ gates_data_mode_check() {
 }
 
 # --- [BIBLIOTHEKS-MODUS] Pattern: Template Method (the skeleton of gates.sh stays; the lock rule is the one variable part) ---
-# gates_lock_mode <root>: prints `library` or `locked <reason>`; rc 2 = the file list could not be read (never guessed). `library` ONLY when ALL hold: a Cargo.toml in the root, NO tracked Cargo.lock
-# (`git ls-files`, NOT "a file exists": an untracked or generated lock does not count) and no binary target anywhere (src/main.rs, src/bin/, `[[bin]]`): a PROGRAM that forgot its lock stays red.
-# Libraries deliberately ship no lock (workflow bibliothek-fassung); every other state keeps `--locked`, a committed lock is never loosened.
-gates_lock_mode() {
-  local root="$1" tracked bins files
-  [ -f "$root/Cargo.toml" ] || { echo "locked no-manifest"; return 0; }
-  tracked="$(git -C "$root" ls-files -z -- Cargo.lock | tr '\0' '\n')" || return 2
-  if [ -n "$tracked" ]; then echo "locked committed-lock"; return 0; fi
-  files="$(git -C "$root" ls-files -z -co --exclude-standard | tr "\0" "\n")" || return 2
-  bins="$(printf "%s\n" "$files" | grep -E "(^|/)src/main\.rs$|(^|/)src/bin/" | head -n 1)" || true
-  if [ -z "$bins" ]; then
-    bins="$(git -C "$root" grep -lE '^[[:space:]]*\[\[bin\]\]' -- 'Cargo.toml' '*/Cargo.toml' 2>/dev/null | head -n 1)" || true
-  fi
-  if [ -n "$bins" ]; then echo "locked program-without-lock ($bins)"; return 0; fi
-  echo "library"
-}
+# gates_lock_mode <root>: prints `library` or `locked <reason>`, rc 2 = git failed (never guessed). The rule (tracked lock, binary targets by cargo metadata) is ONLY in scripts/lock-mode.sh.
+gates_lock_mode() { bash "$(dirname "${BASH_SOURCE[0]}")/lock-mode.sh" "$1"; } # the rule lives in scripts/lock-mode.sh (ONE place, also copied into the reusable workflows)
 # gates_unlock_args <args...>: the arguments without `--locked` (library mode only; every caller checks FS_GATES_LOCK_MODE first). One element per line.
 gates_unlock_args() { local a; for a in "$@"; do [ "$a" = --locked ] || printf '%s\n' "$a"; done; }
-# gates_check_sources <root>: the supply-chain rule of library mode (a lock would otherwise carry it): `fs-release check-sources --kind library --mode block` (gates 1-3). FS_RELEASE_BIN = a built binary
-# (tests, local); otherwise it is built from THIS checkout of fs-release (own lock, own config). FS_GATES_ALLOW_SOURCES = path of allowed-sources.txt of fs-crates (optional: without it an own crate is
-# known only by its registry or git source). A missing binary or a failed build is red, never skipped.
-gates_check_sources() {
-  local root="$1" allow=() bin="${FS_RELEASE_BIN:-}"
-  [ -z "${FS_GATES_ALLOW_SOURCES:-}" ] || allow=(--allow "$FS_GATES_ALLOW_SOURCES")
-  echo "gates: library mode, supply-chain rule: fs-release check-sources --kind library --mode block (no Cargo.lock carries it)"
-  if [ -n "$bin" ]; then "$bin" check-sources "$root" --kind library --mode block "${allow[@]}"; return; fi
-  (cd "$(dirname "${BASH_SOURCE[0]}")/.." && cargo run --locked --quiet -p fs-release -- check-sources "$root" --kind library --mode block "${allow[@]}")
-}
