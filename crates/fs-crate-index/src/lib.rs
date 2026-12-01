@@ -23,6 +23,7 @@ pub mod scan;
 pub mod semver;
 pub mod wait;
 pub mod waiver;
+pub mod yank;
 
 pub use allow::{list_tags, parse_allow, Source};
 pub use apply::{apply, ApplyArgs};
@@ -32,3 +33,4 @@ pub use publish::{check_dl, lock_tracked, package, publish, PublishArgs};
 pub use scan::{scan, ScanArgs};
 pub use semver::{gate, gate_with, Outcome, SemverArgs};
 pub use wait::{wait, WaitArgs};
+pub use yank::{check_line, check_lines, yank, CheckLinesArgs, YankArgs};

@@ -34,6 +34,21 @@ One-time passes (K-2, `crates/fs-crate-index/semver-waivers.toml`, `src/waiver.r
 
 The pull job in `fs-crates` uses the action (without `package`: install and build) and the tool's `scan`, which calls the same function. The early signal in the publisher repo (`fs-types`, `semver.yml`) calls the action with `package`, `registry` and `source-dir`; that connection is built in the fs-types repo by another order (nothing is copied: replace its own `--baseline-rev` call by the action).
 
+### Withdrawing a faulty version: `fs-crate-index yank`
+
+An index line is never replaced, so a version that cargo cannot resolve (case found: `fs-rpc` 0.2.0 and `fs-settings-rpc` 0.2.0, each with a dependency on an own crate that names `registry = crates.io`) is WITHDRAWN, not repaired; a fixed higher version (`0.2.1`) is entered by the normal flow.
+
+`fs-crate-index yank --registry-dir <checkout of fs-crates> <crate> <version> --reason <text>` (pattern: Command; module `src/yank.rs`, on top of `reg_index::yank`):
+- sets ONLY `"yanked": true` in the line of that version. The line stays, the `.crate` stays, nothing is deleted, and there is no un-yank. Cargo does not pick a yanked version for a NEW resolution; every existing `Cargo.lock` that names it stays valid and still downloads the `.crate`.
+- the index format has no field for the reason: it goes into the commit message (`git log` of the registry is the record) and into the output. ONE commit, no push (the workflow pushes).
+- RED (exit code 1, nothing changed): `--reason` empty, crate or version not in the index, version ALREADY yanked (a second call is not silent, it says so).
+- the semver baseline (`semver`, `scan`) skips a yanked newest version and takes the next older one that is not yanked, or says `no baseline` (test `tests/yank.rs`).
+- called in `fs-crates` by `Run workflow` on main with the inputs `crate`, `version`, `reason` (proposal: `workflow_dispatch` inputs and a job `yank` in `index.yml`; the normal run and the yank run never run together). The pin of fs-crates must point to an fs-release commit that has the command.
+
+### Gate on the finished line: `fs-crate-index check-index-lines`
+
+No live (not yanked) index line may have a dependency on an own crate (a name starting with `fs-`, or a crate with its own file in this index) that names another registry. The same check (`check_line`) runs in `publish` before the line is committed, so the pull job stays red and nothing is entered. `check-index-lines --registry-dir <dir> [--crate <name>]` reads the whole index (one call) and lists every bad line; an already yanked bad line is named, not counted. Cause on the source side: workspace-internal path dependencies must carry `registry = "freesynergy"` and the crate `publish = ["freesynergy"]` (otherwise cargo files the local overlay under crates.io when several crates are packaged in one call); the manifest check itself is SPEC in `workflows/bibliothek-fassung.yaml` (step `bau`).
+
 ### What the release flow waits for
 
 `ff-und-tag` / `release-beobachten` waits for the index line (a read, no right needed): `fs-crate-index wait --registry-url <fs-crates> --package fs-types --version <v> --minutes 20`. After the time it prints the blocker: "BLOCKED: ... The index workflow in fs-crates is switched off or late (GitHub switches scheduled workflows off after 60 days without activity in the repo; cron can be late). One click: open <workflow page>, press `Enable workflow` if it is off, then `Run workflow`." The tool exists and is tested. NOT YET DONE: the call in `workflows/ff-und-tag.yaml` step `release-beobachten` (summary line 223 ff.) and its Rust helper `release-watch`; that is a separate order (workflow-pflege) because it changes a workflow other flows depend on.

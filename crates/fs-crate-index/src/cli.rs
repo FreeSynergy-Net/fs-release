@@ -7,6 +7,7 @@ use crate::publish::{publish, PublishArgs};
 use crate::scan::{scan, ScanArgs};
 use crate::semver::{gate, SemverArgs};
 use crate::wait::{wait, WaitArgs};
+use crate::yank::{check_lines, yank, CheckLinesArgs, YankArgs};
 
 #[derive(Parser)]
 #[command(
@@ -31,6 +32,10 @@ enum Sub {
     Semver(SemverArgs),
     /// Wait for a version to show up in the index; after the time a clear blocker text.
     Wait(WaitArgs),
+    /// Withdraw ONE version (`yanked: true` in its line; line and `.crate` stay; reason in the commit message; one commit, no push; already yanked = RED, nothing changed).
+    Yank(YankArgs),
+    /// Gate on the index: no live line may depend on an own crate through another registry (e.g. crates.io).
+    CheckIndexLines(CheckLinesArgs),
 }
 
 fn report<T>(what: &str, r: anyhow::Result<T>, ok: impl FnOnce(T) -> String) -> i32 {
@@ -70,6 +75,8 @@ pub fn main_with(args: Vec<String>) -> i32 {
             },
             |o| o.line(&a.package),
         ),
+        Sub::Yank(a) => report("crate-index yank", yank(&a), |l| l),
+        Sub::CheckIndexLines(a) => report("crate-index check-index-lines", check_lines(&a), |l| l),
         Sub::Wait(a) => report("crate-index wait", wait(&a), |()| "in the index".into()),
         Sub::Scan(a) => match scan(&a) {
             Ok(r) => {
