@@ -1,6 +1,6 @@
 //! Pattern: Facade (`fs-release check-program-code [dir] --repo-id N --repo NAME [--list FILE] [--list-ratchet]`: the gate "a program repo holds no code" over a checkout, one line per finding; rc 0 clean or within the list, rc 1 a finding, rc 2 bad input).
 //!
-//! The mode is not an input: a repo that is not in the list is blocked at once, a listed one is held to its numbers and its end date. The rule itself is `fs-program-rule`
+//! The mode is not an input: a repo that is not in the list is blocked at once, a listed one is held to its numbers (a passed end date is only a note, the old stock is replaced). The rule itself is `fs-program-rule`
 //! (the same predicate as `fs-blueprint check`, rule `code-in-program`); no `[[exception]]` is read here, because none counts (CLAUDE.md section 12).
 
 use std::fs;
@@ -96,10 +96,14 @@ pub fn check(
         ));
     }
     let end = date_of(e).unwrap_or_default();
-    if end.is_empty() || today > end.as_str() {
-        out.push(Finding::red(
+    // the old stock is replaced, not ended by date: a passed end is only a note (user decision 01.12.)
+    if !end.is_empty() && today > end.as_str() {
+        out.push(Finding::warn(
             "(repo)",
-            format!("the end date {end} of the old stock has passed (today {today})"),
+            format!(
+                "the end date {end} has passed (today {today}); replaced_by = \"{}\"; the code is still held to its numbers",
+                e.replaced_by
+            ),
         ));
     }
     let line = if files == 0 {
