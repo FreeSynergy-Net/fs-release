@@ -1,0 +1,8 @@
+[package]
+name = "fs-program-rule"
+version = "0.0.18"
+description = "fs-program-rule: the one rule 'a program repo holds no code' (which files are forbidden, which are allowed), shared by fs-release and fs-blueprint"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false

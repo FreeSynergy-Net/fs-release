@@ -1,0 +1,175 @@
+# Old stock of program repos that still hold code (gate `program-code`: fs-release check-program-code).
+# Closed list: an entry may only shrink or vanish, never grow, end later or be added (fs-release check-program-code --list-ratchet).
+# One entry per repo, key = GitHub repository_id (stays when the repo is renamed). Counts = what this gate counts on `main` (forbidden files and their lines,
+# see crates/fs-program-rule), measured 2026-12-01 on the heads of main read by C2 in .scratch/bauplan/PROGRAMME-MIT-CODE.md.
+#
+# UNVOLLSTAENDIG: only the 16 repos with code on main named by that file. Not read: fs-decisions and fs-server (no main), programs without an fs- name, repos created later.
+# fs-decisions and fs-server have no main (inventory C2), so nothing was read or counted and they have no entry: NOT COVERED by this list, no repository_id fetched.
+# fs-tasks has no code on main (data-only), so it has no entry; a branch with code there is not covered by this list.
+# VORLAEUFIG: every `end` below is a placeholder (2027-01-31); 8e / the user set the real dates. The worker did not choose them.
+
+# Naming scheme of 30.11.: only programs are bare `fs-<x>`; these prefixes and names are not programs (data of the name signal).
+prefixes = ["lib-", "module-", "modules-", "tool-", "kernel-", "theme-", "icons-", "font-", "models-", "frontend-", "workflow-"]
+names = ["forms", "components", "kernel", "tool", "starter", "release", "documentation", "crates", "types", "objects", "interfaces", "rpc", "settings"]
+
+# Old names of libraries (no scaffold.toml, no prefix yet): exempt from the NAME signal only, not from the rule for programs.
+# Only the two named in the schnitt (fs-calendar, fs-capnpc); more Altnamen are not known yet (UNVOLLSTAENDIG).
+[[library]]
+repo = "FreeSynergy-Net/fs-calendar"
+
+[[library]]
+repo = "FreeSynergy-Net/fs-capnpc"
+
+# Libraries with a bare old name (inventory C2): rule applies to programs only.
+[[library]]
+repo = "FreeSynergy-Net/fs-tally"
+repository_id = 1460891236
+
+[[library]]
+repo = "FreeSynergy-Net/fs-ballot"
+repository_id = 1460891308
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-messages"
+repository_id = 1448467076
+max_files = 451
+max_lines = 61702
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-texts"
+repository_id = 1448075722
+max_files = 489
+max_lines = 57162
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-packages"
+repository_id = 1449844384
+max_files = 293
+max_lines = 41003
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-groups"
+repository_id = 1448370268
+max_files = 238
+max_lines = 34801
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-people"
+repository_id = 1448075859
+max_files = 271
+max_lines = 34138
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-files"
+repository_id = 1448372434
+max_files = 251
+max_lines = 32673
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-document"
+repository_id = 1468218977
+max_files = 236
+max_lines = 23627
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-broadcast"
+repository_id = 1448639936
+max_files = 157
+max_lines = 19603
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-draw"
+repository_id = 1448572347
+max_files = 146
+max_lines = 18842
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-maps"
+repository_id = 1448076098
+max_files = 131
+max_lines = 18632
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+# fs-registry is infrastructure and is taken down anyway; it is listed (not exempted) until then.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-registry"
+repository_id = 1448076232
+max_files = 146
+max_lines = 14707
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-resources"
+repository_id = 1448495475
+max_files = 109
+max_lines = 14875
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-activities"
+repository_id = 1448485011
+max_files = 93
+max_lines = 12709
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-capture"
+repository_id = 1468218513
+max_files = 24
+max_lines = 4206
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-identity"
+repository_id = 1448382458
+max_files = 28
+max_lines = 5394
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
+
+[[legacy]]
+repo = "FreeSynergy-Net/fs-access"
+repository_id = 1462640485
+max_files = 5
+max_lines = 41
+end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
+successor = ""
+card = ""
