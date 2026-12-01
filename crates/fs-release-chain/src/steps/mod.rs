@@ -12,6 +12,7 @@ mod first_tag;
 mod head_ff;
 mod identity;
 mod local;
+mod owner_guard;
 mod proof;
 mod publish;
 mod version;
@@ -23,6 +24,7 @@ pub use first_tag::FirstTag;
 pub use head_ff::HeadFf;
 pub use identity::Identity;
 pub use local::{Approval, Gates, Report};
+pub use owner_guard::require_current_org;
 pub use proof::LsRemoteProof;
 pub use publish::{MergeFf, Push, Tag};
 pub use version::Version;
@@ -45,20 +47,4 @@ pub trait Step {
     /// # Errors
     /// A [`Stop`](crate::outcome::Stop): halt (somebody else has to act) or red (a check failed).
     fn run(&self, f: &Frame) -> StepResult;
-}
-
-/// The landing commands accept only repos of the current organisation (the dead one is refused like a stranger).
-///
-/// # Errors
-/// [`Stop::Red`](crate::outcome::Stop::Red) when the slug of the run is not `FreeSynergy-Net/<name>`.
-pub fn require_current_org(f: &Frame) -> Result<(), crate::outcome::Stop> {
-    let slug = &f.ctx.target.slug;
-    if crate::owner::is_current_org(slug) {
-        Ok(())
-    } else {
-        Err(crate::outcome::Stop::red(format!(
-            "{slug} is not a repo of {} (owner check)",
-            crate::owner::CURRENT_ORG
-        )))
-    }
 }
