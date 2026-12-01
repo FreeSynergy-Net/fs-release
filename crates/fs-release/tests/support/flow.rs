@@ -3,8 +3,8 @@
 use std::fs;
 use std::path::Path;
 
-use fs_release_chain::approval::parse_date;
 use fs_release_chain::ctx::Target;
+use fs_release_chain::origin::parse_date;
 use fs_release_chain::sys::SystemRunner;
 
 use super::{git, World};
@@ -85,9 +85,11 @@ impl World {
             release_dir: self.rel(),
             catalog_dir: None,
             catalog_slug: "FreeSynergy-Net/Catalog".into(),
-            approval_dir: self.root().join("freigaben"),
-            approval_days: 7,
-            today_days: today,
+            verdict: None,
+            run_id: None,
+            runner_dir: self.root().join("runner"),
+            head: None,
+            first_chain_ok: false,
             now_secs: today * 86_400 + 3_600,
             audit_log: self.root().join("audit/AUDIT.log"),
             fake: false,

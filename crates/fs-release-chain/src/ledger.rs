@@ -38,6 +38,14 @@ impl Ledger {
         }
     }
 
+    /// The log at a known file.
+    #[must_use]
+    pub fn from_path(path: &Path) -> Ledger {
+        Ledger {
+            path: path.to_path_buf(),
+        }
+    }
+
     /// Where the log is.
     #[must_use]
     pub fn path(&self) -> &Path {

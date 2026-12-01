@@ -6,7 +6,9 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::meta::{Reach, Risk};
+use crate::order;
 use crate::registry;
+use crate::runner::Call;
 
 /// The chain file in the "FS profile" precursor: a fixed list of known commands, no loops, no expressions.
 /// Mapping to Serverless Workflow: see DESIGN.md ("FS profile precursor").
@@ -52,11 +54,48 @@ impl Chain {
         self.steps.iter().map(|s| s.id.clone()).collect()
     }
 
-    /// The file must list exactly the commands the program has, in the same order, with the same risk and reach.
+    /// The plan: every line with the id it is logged under and the command it runs.
+    #[must_use]
+    pub fn calls(&self) -> Vec<Call> {
+        self.steps
+            .iter()
+            .map(|s| Call {
+                id: s.id.clone(),
+                command: s.call.trim_start_matches("fs.").to_string(),
+            })
+            .collect()
+    }
+
+    /// The release chain lists exactly the program's commands (see [`Chain::verify_release`]); every other chain lists known
+    /// commands whose facts equal the program's, with unique ids, in an order the rules of [`order`] allow.
     ///
     /// # Errors
     /// A sentence naming the first difference.
     pub fn verify(&self) -> Result<(), String> {
+        if self.chain == "release" {
+            return self.verify_release();
+        }
+        let mut seen = Vec::new();
+        for decl in &self.steps {
+            if seen.contains(&&decl.id) {
+                return Err(format!("id {} is listed twice", decl.id));
+            }
+            seen.push(&decl.id);
+            let name = decl.call.trim_start_matches("fs.");
+            let step = registry::find(name)
+                .filter(|_| decl.call.starts_with("fs."))
+                .ok_or_else(|| format!("{}: unknown command {}", decl.id, decl.call))?;
+            facts_equal(decl, &step.meta())?;
+        }
+        let commands: Vec<String> = self.calls().into_iter().map(|c| c.command).collect();
+        order::check(&commands.iter().map(String::as_str).collect::<Vec<_>>())
+    }
+
+    /// The file must list exactly the commands the program has, in the same order, with the same risk and reach.
+    ///
+    /// # Errors
+    /// A sentence naming the first difference.
+    pub fn verify_release(&self) -> Result<(), String> {
         let code = registry::all();
         if self.steps.len() != code.len() {
             return Err(format!(
@@ -73,17 +112,23 @@ impl Chain {
                     decl.id, decl.call, m.name
                 ));
             }
-            if decl.risk != m.risk || decl.reach != m.reach {
-                return Err(format!(
-                    "{}: chain says risk {} reach {}, the program says risk {} reach {}",
-                    m.name,
-                    decl.risk.word(),
-                    decl.reach.word(),
-                    m.risk.word(),
-                    m.reach.word()
-                ));
-            }
+            facts_equal(decl, &m)?;
         }
         Ok(())
     }
+}
+
+/// The chain file says the same risk and reach as the command in the program.
+fn facts_equal(decl: &StepDecl, m: &crate::meta::Meta) -> Result<(), String> {
+    if decl.risk == m.risk && decl.reach == m.reach {
+        return Ok(());
+    }
+    Err(format!(
+        "{}: chain says risk {} reach {}, the program says risk {} reach {}",
+        m.name,
+        decl.risk.word(),
+        decl.reach.word(),
+        m.risk.word(),
+        m.reach.word()
+    ))
 }
