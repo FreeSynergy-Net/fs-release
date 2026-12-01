@@ -1,0 +1,42 @@
+//! The shipped catalog lists EXACTLY the capability keys of fs-interfaces tag v0.4.0 plus `forms` (the reference copy `data/capabilities-v0.4.0.txt` carries the source commit): a missing key, an extra key and a wrong order are red.
+use fs_blueprint::{FileCatalog, KitCatalog};
+
+const REFERENCE: &str = include_str!("data/capabilities-v0.4.0.txt");
+const CATALOG: &str = include_str!("../catalog/fs.toml");
+
+fn reference() -> Vec<&'static str> {
+    REFERENCE
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .collect()
+}
+
+fn listed() -> Vec<String> {
+    let t: toml::Table = CATALOG.parse().unwrap();
+    t["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn the_reference_has_the_85_keys_of_v0_4_0() {
+    assert_eq!(reference().len(), 85);
+}
+
+#[test]
+fn every_key_of_fs_interfaces_is_known_to_the_check() {
+    let c = FileCatalog::builtin();
+    for k in reference() {
+        assert!(c.capability_known(k), "{k}");
+    }
+}
+
+#[test]
+fn the_catalog_lists_exactly_forms_and_the_keys_of_fs_interfaces_in_that_order() {
+    let mut want = vec!["forms".to_string()];
+    want.extend(reference().into_iter().map(str::to_string));
+    assert_eq!(listed(), want);
+}

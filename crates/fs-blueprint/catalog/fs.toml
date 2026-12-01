@@ -2,7 +2,7 @@
 # Every list says where it comes from. A block that is NOT listed does not exist for the check: a blueprint that names it is refused (`module-unknown`, `bundle-unknown`).
 # Checked 2026-11-25 (module planning). Capabilities: the keys of fs-interfaces tag v0.4.0 (commit a212e355eacca1354987dfbf971712a6aac87815, `crates/fs-interfaces/data/capabilities.txt`, 85 keys, status stable or planned, copied in that order) plus `forms` (not in that file). There is no registry of modules and tags in fs-catalog yet (its catalog.xml lists installable packages only); until there is one, this file is that registry and is kept by hand (card: generate it from fs-interfaces instead). To be replaced by the real registry of the catalog repo once it carries modules and tags.
 
-# Capability keys that programs declare today (ADR 0068; code of fs-tasks `wire_caps.rs`, fs-people).
+# Capability keys: the 85 keys of fs-interfaces tag v0.4.0 (list below, same order), plus `forms`. `forms` is kept because blueprints of programs name it (E1, adce80a, tests/catalog_file.rs) and fs-interfaces has no such key yet (card: `forms` into fs-interfaces or move to `layouts`).
 capabilities = [
     "forms",
     "messenger",
