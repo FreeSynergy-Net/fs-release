@@ -1,6 +1,6 @@
 # Reusable Windows gate: fmt, clippy (pedantic) and tests on an explicit Windows runner. The pure-Rust crate is linted and tested
 # here, never cross-built. One definition for every repo (a caller is a few lines: examples/callers/windows.yml). No secrets.
-# Same flags as check.yml (with --locked); the toolchain comes from RUST_VERSION through setup-rust, pinned like every internal reference.
+# Same flags as check.yml (with --locked, except for a library without a tracked Cargo.lock: scripts/lock-mode.sh, copied below); the toolchain comes from RUST_VERSION through setup-rust, pinned like every internal reference.
 name: _windows-check
 on:
   workflow_call:
@@ -50,6 +50,25 @@ jobs:
           for v in "$PACKAGES" "$FEATURES" "$CLIPPY_EXTRA"; do
             [[ $v =~ ^[A-Za-z0-9_\ ,/=.:-]*$ ]] || { echo "::error::input with a character that is not allowed: $v"; exit 1; }
           done
+      - name: Lock rule (a library without a tracked Cargo.lock and without a binary target runs without --locked; same function as scripts/lock-mode.sh, compared by a self test)
+        id: lockrule
+        shell: bash
+        run: |
+          set -uo pipefail
+          # lock-mode-begin
+          fs_lock_mode() {
+            local root="${1:-.}" tracked meta
+            [ -f "$root/Cargo.toml" ] || { echo "locked no-manifest"; return 0; }
+            tracked="$(git -C "$root" ls-files -- Cargo.lock)" || return 2
+            [ -z "$tracked" ] || { echo "locked committed-lock"; return 0; }
+            meta="$(cd "$root" && command cargo metadata --no-deps --format-version 1 2>/dev/null)" || { echo "locked metadata-failed"; return 0; }
+            case "$meta" in *'"kind":["bin"]'*) echo "locked program-without-lock"; return 0 ;; esac
+            echo library
+          }
+          # lock-mode-end
+          mode="$(fs_lock_mode .)" || mode="locked git-failed"
+          echo "lock rule: $mode"
+          if [ "$mode" = library ]; then echo "LOCK_FLAG=" >> "$GITHUB_ENV"; else echo "LOCK_FLAG=--locked" >> "$GITHUB_ENV"; fi
       - name: fmt
         id: fmt
         continue-on-error: true
@@ -61,11 +80,8 @@ jobs:
           set -euo pipefail
           sel=(--workspace)
           if [ -n "$PACKAGES" ]; then sel=(); for p in $PACKAGES; do sel+=(-p "$p"); done; fi
-          # library mode (decision 8e, same rule as scripts/gates.sh): no tracked Cargo.lock and no binary target = a library, cargo runs without --locked; a tracked lock or a program keeps --locked
-          lock=(--locked)
-          if [ -z "$(git ls-files -- Cargo.lock)" ] && ! git ls-files | grep -qE '(^|/)src/(main\.rs|bin/)' && ! git grep -qE '^[[:space:]]*\[\[bin\]\]' -- 'Cargo.toml' '*/Cargo.toml'; then lock=(); echo "library mode: no tracked Cargo.lock, no binary target: cargo runs without --locked"; fi
           # shellcheck disable=SC2086
-          cargo clippy "${sel[@]}" --all-targets $FEATURES ${lock[@]+"${lock[@]}"} -- -D warnings $CLIPPY_EXTRA
+          cargo clippy "${sel[@]}" --all-targets $FEATURES $LOCK_FLAG -- -D warnings $CLIPPY_EXTRA
       - name: test
         id: test
         continue-on-error: true
@@ -75,11 +91,8 @@ jobs:
           if [ -n "$PACKAGES" ]; then sel=(); for p in $PACKAGES; do sel+=(-p "$p"); done; fi
           extra=()
           if [ "$NO_FAIL_FAST" = "true" ]; then extra+=(--no-fail-fast); fi
-          # library mode (decision 8e, same rule as scripts/gates.sh): no tracked Cargo.lock and no binary target = a library, cargo runs without --locked; a tracked lock or a program keeps --locked
-          lock=(--locked)
-          if [ -z "$(git ls-files -- Cargo.lock)" ] && ! git ls-files | grep -qE '(^|/)src/(main\.rs|bin/)' && ! git grep -qE '^[[:space:]]*\[\[bin\]\]' -- 'Cargo.toml' '*/Cargo.toml'; then lock=(); echo "library mode: no tracked Cargo.lock, no binary target: cargo runs without --locked"; fi
           # shellcheck disable=SC2086
-          cargo test "${sel[@]}" $FEATURES ${lock[@]+"${lock[@]}"} "${extra[@]}"
+          cargo test "${sel[@]}" $FEATURES $LOCK_FLAG "${extra[@]}"
       - name: Collect the results (every step above ran; the job is red when one was)
         if: always()
         env:

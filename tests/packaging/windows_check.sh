@@ -17,8 +17,9 @@ rules_ok() { # <workflow> <example>: 0 when every rule holds
   grep -q 'cargo fmt --check' "$wf" || return 1
   grep -qF -- '-D warnings $CLIPPY_EXTRA' "$wf" || return 1
   grep -q -- '--locked' "$wf" || return 1
-  grep -qF "git ls-files -- Cargo.lock" "$wf" || return 1 # library mode: only without a tracked lock
-  grep -qF -- '--locked)' "$wf" || return 1 # and a tracked lock or a program keeps --locked
+  grep -qF "git -C \"\$root\" ls-files -- Cargo.lock" "$wf" || return 1 # library mode: only without a tracked lock
+  grep -qF 'LOCK_FLAG=--locked' "$wf" || return 1 # and a tracked lock or a program keeps --locked
+  grep -qF '$LOCK_FLAG' "$wf" || return 1 # the cargo calls use the flag
   grep -q 'no-fail-fast' "$wf" || return 1
   grep -qE '_windows-check.yml@v[0-9]+\.[0-9]+\.[0-9]+' "$ex" || return 1
   if grep -q 'secrets:' <<< "$cex"; then return 1; fi
@@ -48,7 +49,8 @@ mutant runner-latest 's/windows-2022/windows-latest/' wf
 # any pinned SHA (a pin round moves it; a fixed SHA here made the mutant a no-op after every round)
 mutant moving-ref 's#setup-rust@[0-9a-f]{7,40}#setup-rust@main#' wf
 mutant no-locked 's/--locked//g' wf
-mutant lib-mode-always 's/git ls-files -- Cargo.lock/true/' wf
+mutant lib-mode-always 's/git -C "\$root" ls-files -- Cargo.lock/true/' wf
+mutant flag-unused 's/\$LOCK_FLAG//g' wf
 mutant caller-main 's#@v0\.0\.11#@main#' ex
 mutant caller-secrets 's#^permissions:#secrets: inherit\npermissions:#' ex
 mutant no-permissions 's/^permissions:/xpermissions:/' wf

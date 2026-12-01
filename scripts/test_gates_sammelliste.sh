@@ -158,7 +158,7 @@ refused = ["cargo test --config=/tmp/evil.toml", "cargo test --manifest-path=/tm
            "cargo test --release", "cargo fmt --check --config-path=/x", "cargo test -p ../x", "cargo test -p x -p"]
 good = ["cargo fmt --check", "cargo clippy -p fs-demo --all-targets --all-features --locked -- -D warnings -W clippy::pedantic", "cargo test -p fs-demo --test gold --all-features --locked -- it_breaks mod_a::case",
         "cargo test --workspace --all-features --locked --no-fail-fast", "cargo test -p x --lib", "cargo test -p x --bin fs-x --locked -q", "python3 -I {SCRIPTS}/check_rust_rules.py {ROOT}",
-        "bash {SCRIPTS}/gates-lock.sh {ROOT}", "bash {SCRIPTS}/gates-files.sh {ROOT}", "bash {SCRIPTS}/licence-gate.sh {ROOT}", "cargo fmt --all --check", "cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings -W clippy::pedantic"]
+        "bash {SCRIPTS}/gates-lock.sh {ROOT}", "bash {SCRIPTS}/sources-gate.sh {ROOT}", "bash {SCRIPTS}/gates-files.sh {ROOT}", "bash {SCRIPTS}/licence-gate.sh {ROOT}", "cargo fmt --all --check", "cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings -W clippy::pedantic"]
 bad = [c for c in refused if teil.check_command(c, "/s", "/r") is not None]
 miss = [c for c in good if teil.check_command(c, "/s", "/r") is None]
 assert not bad and not miss, (bad, miss)
