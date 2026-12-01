@@ -55,12 +55,14 @@ pub struct Target {
     /// Checkout of the catalog repo used for the bump, and its slug.
     pub catalog_dir: Option<PathBuf>,
     pub catalog_slug: String,
-    /// Folder of the approvals (`<dir>/<repo name>/<sha>.ok`); outside every worktree.
-    pub approval_dir: PathBuf,
-    /// Days an approval stays valid.
-    pub approval_days: i64,
-    /// Today as days since 1970-01-01, and now as unix seconds.
-    pub today_days: i64,
+    /// The review verdict file (`--verdict`) and the run id of the review run (`--run-id`); the approval is proven from them.
+    pub verdict: Option<PathBuf>,
+    pub run_id: Option<String>,
+    /// The folder of the runner (`api-kosten.log`, `out-*.json`) that `fs-release check-approval` reads.
+    pub runner_dir: PathBuf,
+    /// The commit the caller says is to be released (`--head`); `head-ff` demands the clone is at it.
+    pub head: Option<String>,
+    /// Now as unix seconds.
     pub now_secs: i64,
     /// Append-only audit log of publications.
     pub audit_log: PathBuf,

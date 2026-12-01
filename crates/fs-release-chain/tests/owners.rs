@@ -98,7 +98,7 @@ fn a_release_dir_whose_origin_is_fs_release_of_the_new_owner_is_accepted() {
         &rel,
         &["config", &format!("url.{}.insteadOf", bare.display()), &url],
     );
-    let o = w.run_names(Reach::Shared, &["review".to_string()]);
+    let o = w.run_names(Reach::Shared, &["approval".to_string()]);
     assert!(
         !matches!(&o, Outcome::Red { line, .. } if line.contains("not fs-release")),
         "the new owner's fs-release must be accepted: {}",

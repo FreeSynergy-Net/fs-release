@@ -5,14 +5,13 @@ use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand};
 
-use crate::approval::{APPROVAL_DAYS, APPROVAL_DIR};
 use crate::audit::AUDIT_LOG;
 use crate::chain::Chain;
 use crate::ctx::{Ctx, Target, Timing, MIN_POLL};
 use crate::ledger::Ledger;
 use crate::meta::Reach;
 pub use crate::origin::check_slug;
-use crate::origin::{configured_slug, now_secs, today_days};
+use crate::origin::{configured_slug, now_secs};
 use crate::outcome::Outcome;
 use crate::registry;
 use crate::runner;
@@ -89,6 +88,18 @@ struct Common {
     /// Seconds between GitHub run queries; values below 30 are raised to 30.
     #[arg(long, default_value_t = 30)]
     poll_secs: u64,
+    /// The review verdict file (`review-<topic>-opus.md`, first line `JA am <sha>`).
+    #[arg(long)]
+    verdict: Option<PathBuf>,
+    /// The run id of the review run (last column of the runner's cost log).
+    #[arg(long)]
+    run_id: Option<String>,
+    /// The folder of the runner (`api-kosten.log`, `out-*.json`).
+    #[arg(long, default_value = "/srv/FreeSynergy/.scratch/api-runner")]
+    runner_dir: PathBuf,
+    /// The full sha that is to be released; `head-ff` stops when the clone is somewhere else.
+    #[arg(long)]
+    head: Option<String>,
     /// Publish the release as a full release, not a pre-release.
     #[arg(long)]
     full_release: bool,
@@ -201,9 +212,10 @@ fn build_target(c: &Common, runner: &dyn Runner) -> Result<Target, String> {
         release_dir: c.release_dir.clone(),
         catalog_dir: c.catalog.clone(),
         catalog_slug: c.catalog_slug.clone(),
-        approval_dir: PathBuf::from(APPROVAL_DIR),
-        approval_days: APPROVAL_DAYS,
-        today_days: today_days(),
+        verdict: c.verdict.clone(),
+        run_id: c.run_id.clone(),
+        runner_dir: c.runner_dir.clone(),
+        head: c.head.clone(),
         now_secs: now_secs(),
         audit_log: PathBuf::from(AUDIT_LOG),
         fake: c.fake_wrap.is_some(),

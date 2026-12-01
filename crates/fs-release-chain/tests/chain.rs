@@ -80,7 +80,7 @@ fn repeat_after_a_partial_run_goes_on_and_a_full_repeat_changes_nothing() {
     let sha = w.head();
     w.approve(&sha, "JA");
     all_green(&w, &sha);
-    let names: Vec<String> = ["gates", "review", "push", "wait-ci"]
+    let names: Vec<String> = ["gates", "approval", "push", "wait-ci"]
         .iter()
         .map(ToString::to_string)
         .collect();
