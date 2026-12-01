@@ -2,7 +2,7 @@
 # Set up the release signing key in FreeSynergy repositories: GitHub environment `release-signing` with a required reviewer,
 # tag rule `v*`, the two signing secrets as ENVIRONMENT secrets, then removal of the old (unprotected) repository secrets.
 #
-#   REVIEWER=<login> bash scripts/set-signing-secrets.sh --env --repos texts,packages --dry-run     # first: only prints the gh calls
+#   REVIEWER=<login> TAG_PUSHER=<bot login> bash scripts/set-signing-secrets.sh --env --repos texts,packages --dry-run     # first: only prints the gh calls
 #   REVIEWER=<login> bash scripts/set-signing-secrets.sh --env --repos texts,packages               # asks before deleting, per repository
 #   REVIEWER=<login> bash scripts/set-signing-secrets.sh --env --yes                                # all callers of release.yml, no questions
 #   bash scripts/set-signing-secrets.sh --ruleset-tags fs-release                                   # only the tag ruleset (no secrets)
@@ -18,7 +18,9 @@
 # Options:
 #   --repos a,b       repositories (program names `texts` or `fs-texts`); default: the repositories that call release.yml. `all` = every non-archived fs-*.
 #   --reviewer LOGIN  or the variable REVIEWER: the account that approves a signing run (REQUIRED for --env, no default; never an agent account).
-#   --allow-self-review  switch prevent_self_review off (default: on, see docs/usage.md); needed when REVIEWER is the account that pushes the tag.
+#   --tag-pusher LOGIN   or the variable TAG_PUSHER: the account that PUSHES the release tags (the bot; REQUIRED for --env and --env-only, no default). prevent_self_review blocks
+#                     the account that starts the signing run = the tag pusher, so REVIEWER must differ from it. The account that runs THIS script plays no role.
+#   --allow-self-review  switch prevent_self_review off (default: on, see docs/usage.md); needed when REVIEWER is the same account as the tag pusher.
 #   --ask-passphrase  type the signing-key passphrase (no echo, twice, from the terminal; the DEFAULT when PASSFILE is not set and ~/.config/freesynergy/release-passphrase does
 #                     not exist). It is kept only in a shell variable, goes to gpg on a pipe (file descriptor) and to `gh secret set` on standard input; no file, no argument.
 #                     GitHub still needs the passphrase as a secret (CI unlocks the subkey with it); only the local file is gone. Not used by --env-only (no key work).
@@ -50,12 +52,12 @@ ORG=${FS_ORG:-FreeSynergy-Net}  # the GitHub organisation of our repositories; N
 DEFAULT_REPOS=(fs-texts fs-people fs-calendars fs-tasks fs-groups fs-maps fs-capnpc fs-packages fs-files fs-messages fs-broadcast fs-draw fs-modules-planning fs-modules-person fs-starter)  # callers of release.yml: 9 old ones, fs-messages, fs-broadcast, fs-draw, fs-modules-planning, fs-starter (checked 25.11.), plus fs-modules-person (no caller yet, planned for tag releases)
 
 die() { echo "error: $*" >&2; exit 1; }
-usage() { echo "error: $*" >&2; echo "usage: REVIEWER=<login> $0 [--env|--env-only|--repo-secrets] [--repos a,b] [--allow-self-review] [--yes] [--ruleset-tags <repo>] [--dry-run]" >&2; exit 2; }
+usage() { echo "error: $*" >&2; echo "usage: REVIEWER=<login> TAG_PUSHER=<login> $0 [--env|--env-only|--repo-secrets] [--repos a,b] [--tag-pusher <login>] [--allow-self-review] [--yes] [--ruleset-tags <repo>] [--dry-run]" >&2; exit 2; }
 
 [[ "$ORG" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || usage "FS_ORG '$ORG' is not a GitHub organisation name"
 [ "${ORG,,}" != freesynergy ] || usage "FS_ORG 'FreeSynergy' is the unrelated foreign organisation; our repositories are in FreeSynergy-Net"
 
-ASKFLAG=0 whoid="" ans="" role="" tgt=() rinfo="" rid="" rtype="" MODE="" DRY=0 YES=0 PREVENT=true RULESET_REPO="" REPOS_ARG="" REVIEWER=${REVIEWER:-} DEV=0
+ASKFLAG=0 pid="" pinfo="" ans="" role="" tgt=() rinfo="" rid="" rtype="" MODE="" DRY=0 YES=0 PREVENT=true RULESET_REPO="" REPOS_ARG="" REVIEWER=${REVIEWER:-} TAG_PUSHER=${TAG_PUSHER:-} DEV=0
 REPOS=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -64,12 +66,13 @@ while [ $# -gt 0 ]; do
       MODE=${1#--} ;;
     --repos) [ $# -ge 2 ] || usage "--repos needs a list"; REPOS_ARG=$2; shift ;;
     --reviewer) [ $# -ge 2 ] || usage "--reviewer needs a login"; REVIEWER=$2; shift ;;
+    --tag-pusher) [ $# -ge 2 ] || usage "--tag-pusher needs a login"; TAG_PUSHER=$2; shift ;;
     --ruleset-tags) [ $# -ge 2 ] || usage "--ruleset-tags needs a repository"; RULESET_REPO=$2; shift ;;
     --allow-self-review) PREVENT=false ;;
     --ask-passphrase) ASKFLAG=1 ;;
     --yes) YES=1 ;;
     --dry-run) DRY=1 ;;
-    -h | --help) sed -n "2,36p" "$0"; exit 0 ;;
+    -h | --help) sed -n "2,38p" "$0"; exit 0 ;;
     -*) usage "unknown option $1" ;;
     *) REPOS_ARG=${REPOS_ARG:+$REPOS_ARG,}$1 ;;
   esac
@@ -91,6 +94,8 @@ if [ "$DO_SECRETS" = 1 ]; then
   if [ "$MODE" = env ] || [ "$MODE" = env-only ]; then
     [ -n "$REVIEWER" ] || usage "REVIEWER (login of the approving account) is required for --env; there is no default"
     [[ "$REVIEWER" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,38})$ ]] || usage "REVIEWER '$REVIEWER' is not a GitHub login"
+    [ -n "$TAG_PUSHER" ] || usage "TAG_PUSHER / --tag-pusher (login of the account that pushes the release tags) is required for --env; there is no default"
+    [[ "$TAG_PUSHER" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,38})$ ]] || usage "TAG_PUSHER '$TAG_PUSHER' is not a GitHub login"
   else
     echo "WARNING: --repo-secrets is deprecated and unprotected: repository secrets reach every workflow run of the repository, with no approval and no tag rule. Use --env." >&2
   fi
@@ -108,7 +113,6 @@ command -v jq >/dev/null || die "jq is needed"
 if [ "$DRY" = 0 ]; then
   for tool in gh curl; do command -v "$tool" >/dev/null || die "$tool is needed"; done
   who=$(gh api user --jq .login </dev/null) || die "gh is not logged in (gh auth login)"
-  whoid=$(gh api user --jq .id </dev/null) || die "cannot read the id of the logged-in account"
   role=$(gh api "orgs/$ORG/memberships/$who" --jq '"\(.role) \(.state)"' </dev/null 2>/dev/null) \
     || die "'$who' is not a member of the organisation '$ORG' (or gh may not read it); log in with an account that is admin of '$ORG' (gh auth switch)"
   [ "${role% *}" = admin ] || die "'$who' has the role '${role% *}' in '$ORG', but the role admin is required"
@@ -136,9 +140,12 @@ if [ "$DO_SECRETS" = 1 ] && [ "$MODE" != repo-secrets ] && [ "$DRY" = 0 ]; then
   rid=${rinfo%% *} rtype=${rinfo#* }
   [[ "$rid" =~ ^[0-9]+$ ]] || die "no numeric id for $REVIEWER"
   [ "$rtype" = User ] || usage "REVIEWER '$REVIEWER' is of type '$rtype', not a User (an organisation cannot approve a run)"
-  # compare by numeric id (logins are case-insensitive): the same account as the one that pushes the tags can never approve its own run
-  if [ "$PREVENT" = true ] && [ "$rid" = "$whoid" ]; then
-    usage "REVIEWER is the logged-in account '$who': with prevent_self_review the run that account starts could never be approved; use another account or --allow-self-review"
+  pinfo=$(gh api "users/$TAG_PUSHER" --jq '"\(.id) \(.type)"' </dev/null 2>"$TMP/err") || { explain "user $TAG_PUSHER"; exit 1; }
+  pid=${pinfo%% *}
+  [[ "$pid" =~ ^[0-9]+$ ]] || die "no numeric id for $TAG_PUSHER"
+  # compare by numeric id (logins are case-insensitive): the account that pushes the tags starts the run and can never approve it
+  if [ "$PREVENT" = true ] && [ "$rid" = "$pid" ]; then
+    usage "REVIEWER '$REVIEWER' is the tag pusher '$TAG_PUSHER': with prevent_self_review the run that account starts could never be approved; use another reviewer or --allow-self-review"
   fi
   REVIEWER_ID_JSON=$rid
 elif [ "$DO_SECRETS" = 1 ] && [ "$MODE" != repo-secrets ]; then
