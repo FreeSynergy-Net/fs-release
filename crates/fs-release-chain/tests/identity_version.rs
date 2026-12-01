@@ -73,7 +73,7 @@ fn identity_with_the_real_script_red_for_a_foreign_author_green_for_freesynergy(
     let head = |w: &World| w.head();
     let go = |w: &World| {
         let ctx = Ctx::new(
-            w.target(),
+            ours(w),
             Reach::Shared,
             Timing::standard(),
             &real_runner,
@@ -198,4 +198,11 @@ fn version_without_cargo_toml_is_red() {
     let w = World::new();
     let line = red_line(run_step(&w, &Scripted::new(&w), &Version, "0.0.9"));
     assert!(line.contains("no Cargo.toml"), "{line}");
+}
+
+/// The target of a repo of the current organisation (the landing commands refuse every other owner).
+fn ours(w: &World) -> fs_release_chain::ctx::Target {
+    let mut t = w.target();
+    t.slug = "FreeSynergy-Net/fs-demo".into();
+    t
 }
