@@ -39,7 +39,7 @@ jobs:
           sudo apt-get update
           # shellcheck disable=SC2086
           sudo apt-get install -y --no-install-recommends $PACKAGES
-      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@0e9fbb1bae70d70123a21825c6fd0b9e4146498d
+      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@56f13328bdb3c5d8d339ae4327157dd59f3c4799
         with:
           toolchain: pinned
           components: rustfmt,clippy
@@ -53,7 +53,7 @@ jobs:
           cargo clippy --all-targets $FEATURE_FLAGS -- -D warnings
       # tests through the nextest profiles like check.yml (tag -> release, else quick; a repo without that profile runs the default profile = everything, said in the log); doc tests as their own step
       - name: cargo test (nextest profile)
-        uses: FreeSynergy-Net/fs-release/actions/test-profile@0e9fbb1bae70d70123a21825c6fd0b9e4146498d
+        uses: FreeSynergy-Net/fs-release/actions/test-profile@56f13328bdb3c5d8d339ae4327157dd59f3c4799
         with:
           working-directory: ${{ inputs.working-directory }}
           args: ${{ env.FEATURE_FLAGS }}
@@ -66,7 +66,7 @@ jobs:
           python3 -I "$RUNNER_TEMP/check_rust_rules.py" "$PWD"
       - name: Licences (cargo-deny)
         if: inputs.licences
-        uses: FreeSynergy-Net/fs-release/actions/licence-check@0e9fbb1bae70d70123a21825c6fd0b9e4146498d
+        uses: FreeSynergy-Net/fs-release/actions/licence-check@56f13328bdb3c5d8d339ae4327157dd59f3c4799
         with:
           working-directory: ${{ inputs.working-directory }}
 
@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@0e9fbb1bae70d70123a21825c6fd0b9e4146498d
+      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@56f13328bdb3c5d8d339ae4327157dd59f3c4799
         with:
           toolchain: ${{ inputs.msrv }}
           working-directory: ${{ inputs.working-directory }}
