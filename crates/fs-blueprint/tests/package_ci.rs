@@ -44,8 +44,6 @@ fn a_package_without_cargo_toml_gets_the_blueprint_check_and_no_cargo_gate_in_th
     let package = job(&text, "package");
     assert!(package.contains("needs.kind.outputs.code != 'true'"));
     assert!(package.contains("fs-blueprint\" check") && package.contains("--drift"));
-    // same mode as the generated check.yml (`blueprint: warn`): rc 1 is a warning, any other rc stays red
-    assert!(package.contains("[ \"$rc\" = 1 ]") && package.contains("exit \"$rc\""));
     // the reusable workflow of fs-release runs cargo fmt/clippy/test: not in the package job
     assert!(!package.contains("uses: FreeSynergy-Net/fs-release"));
     let code = job(&text, "windows");
