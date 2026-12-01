@@ -145,8 +145,13 @@ pub fn ratchet(base: &List, new: &List) -> Vec<String> {
         }
     }
     for l in &new.library {
-        if !base.library.iter().any(|b| b.repo == l.repo) {
-            out.push(format!("{}: new library entry", l.repo));
+        match base.library.iter().find(|b| b.repo == l.repo) {
+            None => out.push(format!("{}: new library entry", l.repo)),
+            Some(b) if b.repository_id != l.repository_id => out.push(format!(
+                "{}: library repository_id {} differs from {}",
+                l.repo, l.repository_id, b.repository_id
+            )),
+            Some(_) => {}
         }
     }
     for (what, n, b) in [

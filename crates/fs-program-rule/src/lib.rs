@@ -16,6 +16,8 @@ pub enum Forbidden {
     CargoConfig,
     /// `rust-toolchain` or `rust-toolchain.toml`.
     Toolchain,
+    /// `.gitmodules`: a submodule would hold code that no checkout of the gate sees.
+    Submodules,
     /// Rust text under another file name (first line that is no comment starts like Rust, or a cargo / rust-script shebang).
     RustContent,
 }
@@ -30,6 +32,7 @@ impl Forbidden {
             Self::CargoLock => "Cargo.lock (a program is never compiled)",
             Self::CargoConfig => ".cargo/ configuration (a program is never compiled)",
             Self::Toolchain => "rust-toolchain file (a program is never compiled)",
+            Self::Submodules => ".gitmodules (a submodule hides code from the checkout)",
             Self::RustContent => "Rust code under another file name",
         }
     }
@@ -50,6 +53,7 @@ pub fn forbidden_by_path(path: &str) -> Option<Forbidden> {
         "Cargo.toml" => return Some(Forbidden::CargoManifest),
         "Cargo.lock" => return Some(Forbidden::CargoLock),
         "rust-toolchain" | "rust-toolchain.toml" => return Some(Forbidden::Toolchain),
+        ".gitmodules" => return Some(Forbidden::Submodules),
         _ => {}
     }
     if name.starts_with("rust-toolchain") {
@@ -64,20 +68,40 @@ pub fn forbidden_by_path(path: &str) -> Option<Forbidden> {
     None
 }
 
-/// True when the text is Rust: the first line that is not blank and not a comment starts with `use `, `fn `, `mod ` or `pub `, or it is a shebang naming cargo or rust-script.
+/// What the first code line of Rust text may start with (items, attributes, crate-root attributes).
+const RUST_STARTS: &[&str] = &[
+    "use ",
+    "fn ",
+    "mod ",
+    "pub ",
+    "pub(",
+    "#![",
+    "#[",
+    "macro_rules!",
+    "impl ",
+    "impl<",
+    "struct ",
+    "enum ",
+    "const ",
+    "static ",
+    "extern crate",
+    "unsafe ",
+    "async fn",
+    "trait ",
+];
+
+/// True when the text is Rust: the first line that is not blank and not a comment starts like a Rust item or attribute (BOM ignored), or it is a shebang naming cargo or rust-script.
 #[must_use]
 pub fn looks_like_rust(text: &str) -> bool {
-    for line in text.lines() {
+    for line in text.trim_start_matches('\u{feff}').lines() {
         let l = line.trim_start();
         if l.is_empty() || l.starts_with("//") || l.starts_with("/*") || l.starts_with('*') {
             continue;
         }
-        if l.starts_with("#!") {
-            return !l.starts_with("#![") && (l.contains("cargo") || l.contains("rust-script"));
+        if l.starts_with("#!") && !l.starts_with("#![") {
+            return l.contains("cargo") || l.contains("rust-script");
         }
-        return ["use ", "fn ", "mod ", "pub "]
-            .iter()
-            .any(|p| l.starts_with(p));
+        return RUST_STARTS.iter().any(|p| l.starts_with(p));
     }
     false
 }
@@ -126,4 +150,34 @@ pub fn is_bare_program_name(repo: &str, prefixes: &[String], names: &[String]) -
     !x.is_empty()
         && !prefixes.iter().any(|p| x.starts_with(p.as_str()))
         && !names.iter().any(|n| n == x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crate_roots_with_attributes_and_a_bom_are_rust() {
+        for t in [
+            "#![deny(missing_docs)]\nuse a;\n",
+            "//! doc\n\n#[derive(Debug)]\nstruct A;\n",
+            "pub(crate) fn f() {}\n",
+            "\u{feff}use std::fs;\n",
+            "macro_rules! m { () => {} }\n",
+            "extern crate alloc;\n",
+        ] {
+            assert!(looks_like_rust(t), "{t:?}");
+        }
+        assert!(!looks_like_rust("# title\n"));
+        assert!(!looks_like_rust("#!/bin/sh\necho\n"));
+        assert!(!looks_like_rust(""));
+    }
+
+    #[test]
+    fn gitmodules_is_forbidden() {
+        assert_eq!(
+            forbidden_by_path(".gitmodules"),
+            Some(Forbidden::Submodules)
+        );
+    }
 }

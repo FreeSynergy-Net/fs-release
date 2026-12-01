@@ -11,28 +11,43 @@ fn workflow() -> Value {
 }
 
 #[test]
-fn the_job_exists_with_checkout_and_the_call_only() {
+fn the_job_installs_before_the_checkout_from_a_neutral_folder_with_an_explicit_toolchain() {
     let w = workflow();
     let job = &w["jobs"]["program-code"];
     assert!(job.is_mapping(), "job program-code");
     let steps = job["steps"].as_sequence().unwrap();
-    assert_eq!(steps.len(), 2, "checkout and the call, nothing else");
-    assert!(steps[0]["uses"]
-        .as_str()
-        .unwrap()
-        .starts_with("actions/checkout@"));
-    let run = steps[1]["run"].as_str().unwrap();
+    assert_eq!(steps.len(), 3, "install, checkout, call; nothing else");
+    // M1: the install is FIRST (no file of the caller exists yet), runs in the runner temp folder, and names the toolchain
+    let install = &steps[0];
+    let run = install["run"].as_str().unwrap();
     assert!(run.contains(
         "cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev \"$REV\" --locked"
     ));
-    assert!(run.contains("check-program-code . --repo-id \"$REPO_ID\" --repo \"$REPO\""));
-    assert!(!run.contains("inputs."), "no input in the command");
+    assert_eq!(
+        install["working-directory"].as_str(),
+        Some("${{ runner.temp }}")
+    );
+    assert_eq!(install["env"]["RUSTUP_TOOLCHAIN"].as_str(), Some("stable"));
+    assert!(steps[1]["uses"]
+        .as_str()
+        .unwrap()
+        .starts_with("actions/checkout@"));
+    // the call runs the installed binary and takes no input
+    let call = steps[2]["run"].as_str().unwrap();
+    assert!(call.contains("check-program-code . --repo-id \"$REPO_ID\" --repo \"$REPO\""));
+    assert!(call.contains("$RUNNER_TEMP/fspc/bin/fs-release"));
+    assert!(
+        !call.contains("inputs.") && !run.contains("inputs."),
+        "no input in the commands"
+    );
     assert!(
         job.get("needs").is_none()
             && job.get("if").is_none()
             && job.get("continue-on-error").is_none()
     );
-    assert!(steps[1].get("continue-on-error").is_none() && steps[1].get("if").is_none());
+    for s in steps {
+        assert!(s.get("continue-on-error").is_none() && s.get("if").is_none());
+    }
 }
 
 #[test]
@@ -50,7 +65,6 @@ fn no_input_can_loosen_it() {
             "{k}"
         );
     }
-    // identity and program-code run before any step that executes code of the caller
     let jobs = w["jobs"].as_mapping().unwrap();
     let names: Vec<&str> = jobs.keys().filter_map(Value::as_str).collect();
     assert!(names.contains(&"identity") && names.contains(&"program-code"));
