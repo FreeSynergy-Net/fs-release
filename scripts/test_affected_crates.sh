@@ -156,9 +156,9 @@ land_cases() {
   python3 -I - "$GK/scripts/lib_gates_list.sh" <<'PY'
 import sys
 p = sys.argv[1]; t = open(p, encoding="utf-8").read()
-a = 'if ! grep -qE "^[[:space:]]*'
+a = 'if ! bash "$d/test-gate.sh" --defined'
 assert a in t
-open(p, "w", encoding="utf-8").write(t.replace(a, 'if false && ! grep -qE "^[[:space:]]*', 1))
+open(p, "w", encoding="utf-8").write(t.replace(a, 'if false && ! bash "$d/test-gate.sh" --defined', 1))
 PY
   if undef_ok "$GK/scripts"; then why="$why; mutant (skip check removed) survived"; fi
   cp "$tmp/lib.keep" "$GK/scripts/lib_gates_list.sh"

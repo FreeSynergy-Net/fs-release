@@ -17,7 +17,7 @@ on:
       neutral: { type: string, default: "warn", description: "Neutral check (G2): off = not run; warn = `fs-neutral-check` runs (toolkit names, types, units in schema, forms and block files; Blinc in the Cargo graph when the repo has `[neutral] blinc-crates` in .fs-rules.toml) and shows its findings (the job stays green); block = a finding fails the job. Built from `blueprint-rev`" }
       full: { type: boolean, default: false, description: "On branches unreviewed/* the test gate runs only the crates changed against main and their dependants; true forces the whole workspace (main and tags always test everything)" }
       profile: { type: string, default: "", description: "nextest profile of the TEST gate, a name from .config/nextest.toml of the caller. Empty = by ref: tag -> release, every other ref (unreviewed/*, main, workflow_dispatch) -> quick. A profile the caller does not define is said in the log and the default profile (everything) runs, so repos without profiles stay green" }
-      profile_extra: { type: string, default: "", description: "Extra nextest profile run after the first (also-profile). Empty = rotation: main = security; unreviewed/** = security -> picture -> platform -> time by the number n of the commits origin/main..HEAD, profile = list[(n - 1) mod 4], n = 0 = security; tags nothing. A name forces that profile, off = none. A profile the caller does not define is skipped with a log line and counts as NOT run (the job summary says so)" }
+      profile_extra: { type: string, default: "", description: "Extra nextest profile run after the first (also-profile). Empty = rotation: main = security; unreviewed/** = security -> picture -> platform -> time by the number n of the commits origin/main..HEAD, profile = list[(n - 1) mod 4], n = 0 = security; tags nothing. A name forces that profile, off = none (both ONLY on unreviewed/**: main always runs security, tags none). A profile the caller does not define is skipped with a log line and counts as NOT run (the job summary says so)" }
       test-env: { type: string, default: "", description: "Environment for the test step, one KEY=VALUE per line (for tests that need a tool the runner lacks and say so)" }
 
 permissions:
@@ -232,7 +232,7 @@ jobs:
           diff-base: ${{ (!inputs.full && startsWith(github.ref, 'refs/heads/unreviewed/')) && 'origin/main' || '' }}
           profile: ${{ inputs.profile != '' && inputs.profile || (startsWith(github.ref, 'refs/tags/') && 'release' || 'quick') }}
           also-profile: ${{ steps.rotation.outputs.extra }}
-          # landing head = push on main: picture and platform once more for what changed since the previous main (github.event.before; `full: true` or no push event = the whole workspace); `time` only on a tag / nightly
+          # landing head = push on main: picture and platform once more for what changed since the previous main (github.event.before; `full: true` or no push event = the whole workspace); `time` runs on `unreviewed/**` only through the rotation of the step `rotation`, otherwise on a tag / nightly
           land-profiles: ${{ github.ref == 'refs/heads/main' && 'picture platform' || '' }}
           land-base: ${{ (!inputs.full && github.event_name == 'push' && github.ref == 'refs/heads/main') && github.event.before || '' }}
       # Neutral check (G2): no toolkit (name, type, unit; and, with `[neutral] blinc-crates` in .fs-rules.toml, no Blinc in the Cargo graph of a crate that is not listed) in the contracts and data of the repo.
@@ -395,7 +395,7 @@ jobs:
             done <<< "$RESULTS"
             echo "- ${ROTATION:-profile-reihum: none}"
             if [ -n "$ROT_EXTRA" ]; then # a profile the caller does not define is skipped by the gates with a log line: it did NOT run
-              if grep -qE "^[[:space:]]*\[profile\.${ROT_EXTRA}(\.[A-Za-z0-9_-]+)?\][[:space:]]*(#.*)?\$" .config/nextest.toml 2>/dev/null; then echo "- profile-reihum-ergebnis: $ROT_EXTRA defined, gates $GATES_OUTCOME"; else echo "- profile-reihum-ergebnis: $ROT_EXTRA nicht-definiert (NOT run, does not count)"; fi
+              if grep -qE "^[[:space:]]*\[profile\.${ROT_EXTRA}(\.[A-Za-z0-9_-]+)?\][[:space:]]*(#.*)?\$" .config/nextest.toml 2>/dev/null; then echo "- profile-reihum-ergebnis: $ROT_EXTRA defined; gates STEP (all gates, not the profile alone) $GATES_OUTCOME; the profile rc is the log line test gate: second run with profile $ROT_EXTRA: rc="; else echo "- profile-reihum-ergebnis: $ROT_EXTRA nicht-definiert (NOT run, does not count)"; fi
             fi
           } > "$list"
           cat "$list"
