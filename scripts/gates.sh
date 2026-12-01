@@ -9,12 +9,12 @@ set -euo pipefail
 # Every gate prints its rc; a failing one prints its line and rc on stderr (the ERR trap). Never cut a gate output with `tail`/`head`
 # (a pipe into them hides the exit code of the gate): rule [GATE-PIPEFAIL], pinned by crates/fs-release/tests/workflows_pflege12.rs.
 trap 'echo "gates FAILED: line $LINENO: rc=$?" >&2' ERR
-like_ci=""; repo_arg=""; gates_run_tmp=""
+like_ci=""; tuev=""; repo_arg=""; gates_run_tmp=""
 for a in "$@"; do # [GATE-BELEG] --like-ci (anywhere) also runs the lint job of CI, its self tests and MSRV; the Beleg (a "ja" verdict does not exist) is printed in every mode
-  case "$a" in --like-ci) like_ci=1 ;; -*) echo "gates FAILED: unknown option $a" >&2; exit 2 ;; *) [ -z "$repo_arg" ] || { echo "gates FAILED: second path $a" >&2; exit 2; }; repo_arg="$a" ;; esac
+  case "$a" in --like-ci) like_ci=1 ;; --tuev) tuev=1; like_ci=1 ;; -*) echo "gates FAILED: unknown option $a" >&2; exit 2 ;; *) [ -z "$repo_arg" ] || { echo "gates FAILED: second path $a" >&2; exit 2; }; repo_arg="$a" ;; esac
 done
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(cd "${repo_arg:?usage: gates.sh [--like-ci] <repo root>}" && pwd)"
+root="$(cd "${repo_arg:?usage: gates.sh [--like-ci|--tuev] <repo root>}" && pwd)"
 rules="$here/check_rust_rules.py"
 RUSTUP_TOOLCHAIN="$(tr -d '[:space:]' < "$here/../RUST_VERSION")"
 export RUSTUP_TOOLCHAIN
@@ -68,6 +68,7 @@ gates_guard_snapshot "$root" "$guard_snap"
 findings=()
 finding_names=()
 step_rcs=()
+tuev_notrun=() # [TUEV-DURCHGAENGIG] "stage|place|rc|art" of what did not run under --tuev (never green; printed in the block `tuev-maengel:`)
 step_secs=() # [GATES-ZEIT] "name=seconds=nextest-run-seconds" per step (measure before optimising); table printed by gates_timing_table
 step() {
   local name="$1" severity="$2"
@@ -246,6 +247,8 @@ else
     msrv="$(grep -m1 -E '^rust-version[[:space:]]*=' Cargo.toml 2>/dev/null | sed 's/[^"]*"\([0-9.]*\)".*/\1/' || true)"
     if [ -n "$msrv" ] && command -v rustup >/dev/null 2>&1; then step msrv error env RUSTUP_TOOLCHAIN="$msrv" cargo check --all-targets --locked; fi
   fi
+  # [TUEV-DURCHGAENGIG] --tuev: the profiles quick security picture platform time, each its own step on the WHOLE workspace; one that is not defined = `nicht-gelaufen` (lib_gates_list.sh)
+  if [ -n "$tuev" ]; then gates_tuev_steps "$root" "$data_mode"; fi
 fi
 gates_guard_snapshot "$root" "$guard_snap.end"
 if [ -n "${GATES_ONLY_GUARD:-}" ]; then
@@ -256,8 +259,14 @@ else
   gates_findings_write
   gates_timing_table
   gates_beleg "$root" "$RUSTUP_TOOLCHAIN" "$(rustc --version)" "$like_ci" "${step_rcs[@]}" | tee -a "$findings_file"
-  if [ "${#findings[@]}" -ne 0 ]; then
-    echo "gates FAILED: ${#findings[@]} step(s) red: $(printf '%s ' "${finding_names[@]}")(list: $findings_file)" >&2
+  tuev_bad=0
+  if [ -n "$tuev" ]; then
+    tuev_block="$(gates_tuev_block)"
+    printf '%s\n' "$tuev_block" | tee -a "$findings_file" "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    tuev_bad="$(grep -c '^  - stufe=' <<<"$tuev_block" || true)"
+  fi
+  if [ "${#findings[@]}" -ne 0 ] || [ "$tuev_bad" -ne 0 ]; then
+    echo "gates FAILED: ${#findings[@]} step(s) red: $(printf '%s ' "${finding_names[@]}")(tuev-maengel: $tuev_bad; list: $findings_file)" >&2
     exit 1
   fi
 fi
