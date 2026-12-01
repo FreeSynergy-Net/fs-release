@@ -7,7 +7,7 @@ use crate::emit::slot::pascal;
 use crate::kit::Kind;
 use crate::model::Blueprint;
 use crate::package_module::{dir, read_plain, FORM_SOURCE};
-use crate::rpm_spec::{Req, RpmSpec, SpecFile};
+use crate::rpm_spec::{Obsolete, Req, RpmSpec, SpecFile};
 use std::path::Path;
 
 pub use crate::package_module::{
@@ -195,13 +195,21 @@ pub fn program_spec(
             Some(0) => return Err("contract.form_source_level must be a whole number >= 1".into()),
             Some(l) => vec![(FORM_SOURCE.into(), l.to_string())],
         },
-        obsoletes: p
-            .replaces
-            .iter()
-            .map(|r| (r.id.clone(), r.below.clone()))
-            .collect(),
+        obsoletes: obsoletes(p),
         source_date: None,
     })
+}
+
+/// `replaces` of the manifest as the relation of the package (the RPM writes `Obsoletes`, the MSI the Upgrade table).
+fn obsoletes(p: &crate::model::Program) -> Vec<Obsolete> {
+    p.replaces
+        .iter()
+        .map(|r| Obsolete {
+            name: r.id.clone(),
+            below: r.below.clone(),
+            kind: r.kind.clone(),
+        })
+        .collect()
 }
 
 /// The dnf source: ONE section `[freesynergy]`, on (decision 9f, 2026-11-23: one channel, it holds pre-releases too; no nightly section, no `enabled=0`). Packages and the repo data are checked (`gpgcheck`, `repo_gpgcheck`).

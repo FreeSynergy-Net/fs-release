@@ -89,6 +89,9 @@ pub struct Program {
 pub struct Replace {
     pub id: String,
     pub below: String,
+    /// The kind of the old MSI (`app`, `module` or `data`): the `UpgradeCode` of an MSI depends on it. Absent = the kind of this program. Only the MSI reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]

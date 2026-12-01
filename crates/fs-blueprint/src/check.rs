@@ -129,7 +129,7 @@ fn is_package_name(s: &str) -> bool {
         && c.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._+-".contains(c))
 }
 
-/// `replaces`: every `id` is a package name (not empty, not the program itself: `fs-<name>`), each one only once, every `below` a version `x.y.z`.
+/// `replaces`: every `id` is a package name (not empty, not the program itself: `fs-<name>`), each one only once, every `below` a version `x.y.z`, a `kind` (optional) one of app, module, data.
 fn replaces(s: &mut Sink, p: &Program) {
     let mut seen = std::collections::BTreeSet::new();
     for r in &p.replaces {
@@ -148,6 +148,11 @@ fn replaces(s: &mut Sink, p: &Program) {
             s.err(Coded::new("replaces-id-invalid").with("found", r.id.as_str()));
         } else if r.id == format!("fs-{}", p.name) || r.id == p.name {
             s.err(Coded::new("replaces-self").with("name", r.id.as_str()));
+        }
+        if let Some(k) = &r.kind {
+            if crate::package_msi::Art::parse(k).is_none() {
+                s.err(Coded::new("replaces-kind-invalid").with("found", k.as_str()));
+            }
         }
         if !is_semver(&r.below) {
             s.err(
