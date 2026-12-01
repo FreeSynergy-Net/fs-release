@@ -74,7 +74,7 @@ fn without_replaces_there_is_no_upgrade_row() {
     let (code, text, out) = demo_msi("msi-repl-none", "");
     assert_eq!(code, 0, "{text}");
     let source = wxs(&out);
-    assert!(upgrade_rows(&source).is_empty());
+    assert_eq!(upgrade_rows(&source), Vec::new());
     assert!(!source.contains("<Upgrade") && !source.contains("FSREPLACED"));
     assert!(source.contains("<MajorUpgrade "));
 }
