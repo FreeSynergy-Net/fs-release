@@ -861,6 +861,30 @@ do:
         freesynergy.net:phase: P5
         freesynergy.net:adr: '0077'
         freesynergy.net:summary: "Control flow - from the third red round the flow goes to `eskalation` (the person decides); otherwise red goes back to pakete."
+  - release-signing-dry:
+      call: release-signing-dry:0.0.18@fs
+      with:
+        command: "REVIEWER=${ $profile.reviewer } TAG_PUSHER=${ $profile.tag_pusher } bash scripts/set-signing-secrets.sh --env --repos ${ .input.repo } --ruleset-tags ${ .input.repo } --tag-pusher ${ $profile.tag_pusher } --dry-run"
+      metadata:
+        freesynergy.net:actor: machine
+        freesynergy.net:actor-type: Service
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:phase: P5
+        freesynergy.net:adr: '0077'
+        freesynergy.net:summary: "Dry run first: prints only the `gh` calls of the environment `release-signing` (required reviewer, `prevent_self_review`, tag rule `v*`) and of the tag ruleset, redacted, rc 0; nothing is read or written. The tag pusher (the account that PUSHES the tag, the bot) comes from the FS profile values (README.md, one place) and is compared with the reviewer: the same account would block its own signing run. The account that starts the script plays no role."
+  - release-signing:
+      call: release-signing:0.0.18@fs
+      with:
+        command: "REVIEWER=${ $profile.reviewer } TAG_PUSHER=${ $profile.tag_pusher } bash scripts/set-signing-secrets.sh --env --repos ${ .input.repo } --ruleset-tags ${ .input.repo } --tag-pusher ${ $profile.tag_pusher }"
+      metadata:
+        freesynergy.net:actor: human
+        freesynergy.net:actor-type: Person
+        freesynergy.net:gate: human
+        freesynergy.net:kind: subjective
+        freesynergy.net:phase: P5
+        freesynergy.net:adr: '0077'
+        freesynergy.net:summary: "The person runs the SAME call without `--dry-run`: environment, reviewer, tag rule and ruleset (the bot may do those parts, see README 'What the bot may do'), then the two signing secrets as ENVIRONMENT secrets (typed passphrase, never in a file or argument) and, after a question per repository, deleting the old repository secrets. Only this admin part and the secret stay with the person. Copy block WITHOUT `set -e`. Before the release (`release`) / the first tag (`ff-tag`), because without the environment secrets the signing job is red (fs-module-event v0.0.1)."
   - release:
       run:
         workflow:
