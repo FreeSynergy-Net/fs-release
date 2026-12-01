@@ -185,7 +185,9 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm
           cargo build -p fs-blueprint --locked --bin fs-blueprint
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
-          git clone --depth 1 https://github.com/FreeSynergy-Net/Repository.git "$RUNNER_TEMP/repository"
+          # pinned: the verdict on this head must not move with a later Repository head (raise the SHA by hand when the gates there change)
+          repo_sha=4525bcf722f3ed4fa1b6f78ca1c883ea2635e0ec
+          git init -q "$RUNNER_TEMP/repository" && git -C "$RUNNER_TEMP/repository" fetch -q --depth 1 https://github.com/FreeSynergy-Net/Repository.git "$repo_sha" && git -C "$RUNNER_TEMP/repository" checkout -q FETCH_HEAD
       - name: kind data with a recommended frontend for real (plan.py, package.sh, fs-blueprint, rpm -qp, unowned-dirs.sh)
         run: REPOSITORY_DIR="$RUNNER_TEMP/repository" bash tests/data-frontend-probe/run.sh
 

@@ -12,11 +12,11 @@ plan() { # TAG -> the plan JSON of the real plan.py for kind data
   : >"$out"; env TAG="$1" NAME=probe KIND=data BINARIES="" LINUX_TARGETS=x86_64 WINDOWS_TARGETS="" MACOS=false GITHUB_OUTPUT="$out" python3 -I "$root/actions/plan/plan.py" >/dev/null
   sed -n 's/^plan=//p' "$out"
 }
-package() { # PLAN -> runs package.sh of the Linux job
-  PLAN=$1 ARCH=x86_64 TRIPLE=x86_64-unknown-linux-gnu RUNNER_TEMP=$runner_tmp GITHUB_WORKSPACE="$here" bash "$root/actions/package-linux/package.sh" >/dev/null
+package() { # PLAN -> runs package.sh of the Linux job (its own output goes to the caller: the mutant check reads the die text)
+  PLAN=$1 ARCH=x86_64 TRIPLE=x86_64-unknown-linux-gnu RUNNER_TEMP=$runner_tmp GITHUB_WORKSPACE="$here" bash "$root/actions/package-linux/package.sh"
 }
 PLAN=$(plan v0.1.1); [[ "$(jq -r .kind <<<"$PLAN")" == data ]] || fail "plan kind"
-package "$PLAN"
+package "$PLAN" >/dev/null
 prog=$(find dist -name 'fs-probe-0.1.1-*.rpm'); fe=$(find dist -name 'fs-frontend-probe-board-0.1.1-*.rpm')
 [[ -n "$prog" && -n "$fe" && "$(find dist -name '*.rpm' | wc -l)" == 2 ]] || fail "dist must hold exactly the program RPM and the frontend RPM of 0.1.1: $(ls dist)"
 q() { rpm -qp "$@"; }
@@ -35,8 +35,10 @@ q -l "$fe" | grep -q '/usr/share/freesynergy/frontends/probe/.*metainfo.xml' || 
 q -l "$prog" | grep -q '/usr/share/freesynergy/programs/probe/' || fail "program RPM lacks /usr/share/freesynergy/programs/probe/"
 echo "== program RPM"; q --provides --requires --recommends "$prog" | sed 's/^/  /'; echo "== frontend RPM"; q --provides --requires --recommends "$fe" | sed 's/^/  /'
 # version mutant: the tag names another version than the blueprint -> the packager must stop, never publish a wrong version
-rm -rf dist; if package "$(plan v0.1.2)" 2>/dev/null; then fail "a tag of another version than the blueprint passed (v0.1.2 against 0.1.1)"; fi
-rm -rf dist; package "$PLAN"
+rm -rf dist; PLAN2=$(plan v0.1.2); mrc=0; { package "$PLAN2"; } >"$out" 2>&1 || mrc=$?
+[[ $mrc -ne 0 ]] || fail "a tag of another version than the blueprint passed (v0.1.2 against 0.1.1)"
+grep -q 'is not of version 0.1.2' "$out" || fail "the packager stopped, but not on the version check: $(tail -3 "$out")"
+rm -rf dist; package "$PLAN" >/dev/null
 if [[ -n "${DIST_OUT:-}" ]]; then rm -rf "$DIST_OUT"; mkdir -p "$DIST_OUT"; cp dist/*.rpm "$DIST_OUT/"; fi
 # repository gate: unowned-dirs.sh over exactly these two RPM + freesynergy-filesystem (the one package both Require)
 if [[ -n "${REPOSITORY_DIR:-}" ]]; then

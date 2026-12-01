@@ -2,7 +2,7 @@
 # Pattern: none (small tool).
 # container-probe.sh LOG RPMDIR|- 'bash commands' – runs commands in a clean Fedora 45 podman container (--rm),
 # after installing freesynergy-release (our dnf source + key). RPMDIR is mounted read-only at /rpms (- = none).
-# Output unabridged to LOG. Nothing on the host changes. Used for proofs: dnf install, fs-starter --program, repoquery.
+# Output unabridged to LOG. Nothing on the host changes except the read bits (chmod a+r) of RPMDIR. Used for proofs: dnf install, fs-starter --program, repoquery.
 # Trap: `dnf repoquery` without -y does not import the key and returns an empty list with rc=0 – the prelude uses -y.
 set -u
 log=$1; dir=$2; cmds=$3
