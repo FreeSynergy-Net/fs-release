@@ -193,7 +193,7 @@ fn the_real_coloured_output_of_the_ci_runner_is_read() {
     assert!(call(&mut w, bin, "0.0.9", &pass()).is_err());
 }
 
-/// W1: the one bundled break 0.0.8 -> 0.1.0 (struct_marked_non_exhaustive), two crates, exactly these types.
+/// W1: the one bundled break 0.0.8 -> 0.1.0 (`struct_marked_non_exhaustive`), two crates, exactly these types.
 #[test]
 fn the_shipped_file_names_the_two_passes_of_0_1_0() {
     let all = waiver::parse(waiver::SHIPPED).unwrap();
