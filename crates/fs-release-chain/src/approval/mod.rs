@@ -7,7 +7,7 @@ use crate::outcome::Stop;
 mod runner_proof;
 pub mod verdict;
 
-pub use runner_proof::RunnerProof;
+pub use runner_proof::{RunnerProof, RUNNER_DIR};
 pub use verdict::{Relation, Verdict};
 
 /// What a proven approval says: the commit the review named, the runner run that reviewed it, and whether that commit

@@ -21,31 +21,36 @@ impl Step for FirstTag {
     }
 
     fn run(&self, f: &Frame) -> StepResult {
-        let t = &f.ctx.target;
-        let text = git::out(
-            f.ctx,
-            &t.repo_dir,
-            &["ls-remote", "--tags", "origin", "refs/tags/v*"],
-        )?;
-        let known = text.lines().filter(|l| l.contains("\trefs/tags/v")).count();
-        if known > 0 {
-            return Ok(Note::text(format!(
-                "{known} release tag(s) on the remote, this is not the first ({})",
-                short(f.head)
-            )));
-        }
-        if t.first_chain_ok {
-            return Ok(Note::text(format!(
-                "first tag of {}: --erstkette-ok was given",
-                t.slug
-            )));
-        }
-        Err(Stop::halt(
-            "first-tag",
-            format!(
-                "{} has no release tag yet: --erstkette-ok if the person knows this is the FIRST chain",
-                t.slug
-            ),
-        ))
+        check(f)
     }
+}
+
+/// The guard itself; `Tag` calls it too, so no way of running the tag (also `step tag` alone) goes around it.
+pub(super) fn check(f: &Frame) -> StepResult {
+    let t = &f.ctx.target;
+    let text = git::out(
+        f.ctx,
+        &t.repo_dir,
+        &["ls-remote", "--tags", "origin", "refs/tags/v*"],
+    )?;
+    let known = text.lines().filter(|l| l.contains("\trefs/tags/v")).count();
+    if known > 0 {
+        return Ok(Note::text(format!(
+            "{known} release tag(s) on the remote, this is not the first ({})",
+            short(f.head)
+        )));
+    }
+    if t.first_chain_ok {
+        return Ok(Note::text(format!(
+            "first tag of {}: --erstkette-ok was given",
+            t.slug
+        )));
+    }
+    Err(Stop::halt(
+        "first-tag",
+        format!(
+            "{} has no release tag yet: --erstkette-ok if the person knows this is the FIRST chain",
+            t.slug
+        ),
+    ))
 }

@@ -113,12 +113,7 @@ fn a_running_optional_run_is_waited_for_and_merge_ff_halts_on_it() {
     let first = w.run_names(Reach::Public, &names(&["gates", "approval", "push"]));
     assert!(matches!(first, Outcome::Done { .. }));
     let o = w.run_names(Reach::Public, &names(&["merge-ff"]));
-    assert_eq!(
-        stopped_at(&o),
-        "halt merge-ff ci-pending-optional",
-        "{}",
-        o.line()
-    );
+    assert_eq!(stopped_at(&o), "halt merge-ff ci-pending", "{}", o.line());
 }
 
 struct Never;

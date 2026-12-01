@@ -15,6 +15,10 @@ use crate::{gh, owner};
 /// Every run of the exact head commit must be green: nothing that did not run counts.
 pub struct AllGreen;
 
+/// The same rule for `main` after the fast-forward: only runs ON the base branch for exactly the head count, so the check
+/// cannot be satisfied by the branch runs of the same commit; no run on main yet is `ci-missing` (HALT).
+pub struct AllGreenMain;
+
 /// Commits (other than the head) among the runs whose tree is the tree of the head.
 fn tree_equal(f: &Frame, runs: &[gh::Run]) -> BTreeSet<String> {
     let dir = &f.ctx.target.repo_dir;
@@ -54,6 +58,66 @@ fn keep(f: &Frame, block: &str) -> String {
     }
 }
 
+/// The judgement of all commands that look at CI. `only_branch` limits the runs to that branch (main) and to exactly the head.
+/// `strict_owner`: only repos of the current organisation (the landing commands); `merge-ff` of the release chain is held by
+/// the pre-approved list and passes `false`.
+pub(super) fn judge_head(f: &Frame, only_branch: Option<&str>, strict_owner: bool) -> StepResult {
+    let slug = &f.ctx.target.slug;
+    if strict_owner && !owner::is_current_org(slug) {
+        return Err(Stop::red(format!(
+            "{slug} is not a repo of FreeSynergy-Net (owner check): nothing counts as green there"
+        )));
+    }
+    let profile = Profile::load_optional(f.ctx, f.head)?;
+    let mut runs = gh::list_runs_of(f.ctx, slug, f.head)?;
+    if only_branch.is_none() {
+        // Runs of a commit with the same tree count too; they are not found by `--commit`.
+        for r in gh::list_runs(f.ctx, slug)? {
+            if !runs.iter().any(|o| o.id == r.id) {
+                runs.push(r);
+            }
+        }
+    }
+    let equal = tree_equal(f, &runs);
+    let none = Vec::new();
+    let input = Input {
+        slug,
+        head: f.head,
+        runs: &runs,
+        tree_equal: &equal,
+        required: profile.as_ref().map_or(&none, |p| &p.required),
+        not_applicable: profile.as_ref().map_or(&none, |p| &p.not_applicable),
+        defaulted: profile.is_none(),
+        only_branch,
+    };
+    match green::judge(&input) {
+        Ok(e) => {
+            let file = keep(f, e.block());
+            let what =
+                only_branch.map_or_else(|| "all runs".to_string(), |b| format!("all runs on {b}"));
+            Ok(Note::text(format!(
+                "{what} of {} green, evidence in {file}",
+                short(f.head)
+            ))
+            .with("evidence", e.block()))
+        }
+        Err(stop) => {
+            let verdict = if matches!(stop, Stop::Red { .. }) {
+                "RED"
+            } else {
+                "HALT"
+            };
+            let file = keep(f, &green::explain(&input, verdict));
+            Err(match stop {
+                Stop::Red { line } => Stop::red(format!("{line}; evidence in {file}")),
+                Stop::Halt { reason, needs } => {
+                    Stop::halt(&reason, format!("{needs}; evidence in {file}"))
+                }
+            })
+        }
+    }
+}
+
 impl Step for AllGreen {
     fn meta(&self) -> Meta {
         Meta {
@@ -66,48 +130,22 @@ impl Step for AllGreen {
     }
 
     fn run(&self, f: &Frame) -> StepResult {
-        let slug = &f.ctx.target.slug;
-        if !owner::is_current_org(slug) {
-            return Err(Stop::red(format!(
-                "{slug} is not a repo of FreeSynergy-Net (owner check): nothing counts as green there"
-            )));
+        judge_head(f, None, true)
+    }
+}
+
+impl Step for AllGreenMain {
+    fn meta(&self) -> Meta {
+        Meta {
+            name: "all-green-main",
+            risk: Risk::View,
+            reach: Reach::Shared,
+            preview: "Every run of {{sha}} ON {{base}} is looked at after the fast-forward; only success counts.",
+            undo: "none",
         }
-        let profile = Profile::load_optional(f.ctx, f.head)?;
-        let runs = gh::list_runs(f.ctx, slug)?;
-        let equal = tree_equal(f, &runs);
-        let none = Vec::new();
-        let input = Input {
-            slug,
-            head: f.head,
-            runs: &runs,
-            tree_equal: &equal,
-            required: profile.as_ref().map_or(&none, |p| &p.required),
-            not_applicable: profile.as_ref().map_or(&none, |p| &p.not_applicable),
-            defaulted: profile.is_none(),
-        };
-        match green::judge(&input) {
-            Ok(e) => {
-                let file = keep(f, e.block());
-                Ok(Note::text(format!(
-                    "all runs of {} green, evidence in {file}",
-                    short(f.head)
-                ))
-                .with("evidence", e.block()))
-            }
-            Err(stop) => {
-                let verdict = if matches!(stop, Stop::Red { .. }) {
-                    "RED"
-                } else {
-                    "HALT"
-                };
-                let file = keep(f, &green::explain(&input, verdict));
-                Err(match stop {
-                    Stop::Red { line } => Stop::red(format!("{line}; evidence in {file}")),
-                    Stop::Halt { reason, needs } => {
-                        Stop::halt(&reason, format!("{needs}; evidence in {file}"))
-                    }
-                })
-            }
-        }
+    }
+
+    fn run(&self, f: &Frame) -> StepResult {
+        judge_head(f, Some(&f.ctx.target.base), true)
     }
 }
