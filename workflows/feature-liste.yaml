@@ -23,6 +23,22 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "Script - the program name follows the naming rule (ADR 0087 and namensregel.md: programs plural, lower case, prefix fs-, e.g. fs-draw, fs-messages); the file is `todo/features/<name without fs->.md`; a retired or forbidden old form is red. No agent renames a name \"back\" or \"simpler\"."
+  - bestand:
+      call: research-ai:0.0.18@fs
+      with:
+        programm: ${ .input.programm }
+        org: FreeSynergy-Net
+        repo: ${ .input.repo }
+        docs: ${ .input.docs }
+      export:
+        as: '${ $context + { bestand: . } }'
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: feature-liste.bestand
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "Haiku (research, read only, GET only, never code; no new script, the `@fs` call is a hand run of git/gh read commands) - the STATE of the program is read from the repo heads, never from plans (a sample found 3 of 5 sheets wrong when the state was taken from plans; rewritten from the repo head still 2 of 5 needed small corrections). (1) Org repo list once: `gh api orgs/FreeSynergy-Net/repos --paginate -q '.[].name'` (only this org); look for predecessor and new names (`fs-module-x`, `fs-modules-x`, `fs-x`). (2) Per repo: default branch, main SHA with date, tags, licence (LICENSE file, Cargo.toml and the GitHub field, listed SEPARATELY), workspace crates, `schema/*.capnp`, number of `unreviewed/*` branches without a request (CLAUDE.md section 11). (3) fs-forms: `forms/<programm>/`; fs-interfaces: `forms.txt` (`planned` or landed). (4) Components: only against the CURRENT main SHA of fs-components, searched by module path `src/<name>`, not by crate name (e.g. not `fs-components-widgets`). (5) Plans only as `Plan, nicht gebaut` with the plan source, never as state. Result `bestand`: one line per fact with the place found (repo, SHA, path); `nicht belegt` is allowed, a number without a place is not. Gate (grep): sections 4, 6 and 8 of the sheet must not contradict section 2 (state); a contradiction or a number without a place is red and goes back to this step; no result is never green. Runs BEFORE `dossier-lage`; `liste` reads the result."
   - dossier-lage:
       call: dossier-present:0.0.18@fs
       with:
@@ -70,6 +86,7 @@ do:
         repo: ${ .input.repo }
         docs: ${ .input.docs }
         branch: ${ .input.docs_branch }
+        bestand: ${ $context.bestand }
       metadata:
         freesynergy.net:actor: ai
         freesynergy.net:actor-type: Service
