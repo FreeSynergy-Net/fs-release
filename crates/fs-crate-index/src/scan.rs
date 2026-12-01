@@ -93,14 +93,16 @@ pub fn scan(a: &ScanArgs) -> Result<ScanReport> {
         // a line without any tag from its start version on was not checked: said, not "0 planned" in green
         for from in &s.froms {
             if !tags.iter().any(|t| &t.version >= from) {
-                report.notes.push(format!(
-                    "NOT CHECKED: {} {from}: kein Tag",
-                    s.repo
-                ));
+                report
+                    .notes
+                    .push(format!("NOT CHECKED: {} {from}: kein Tag", s.repo));
             }
         }
         let first = s.first();
-        for t in tags.iter().filter(|t| first.is_some_and(|f| &t.version >= f)) {
+        for t in tags
+            .iter()
+            .filter(|t| first.is_some_and(|f| &t.version >= f))
+        {
             match scan_tag(a, s, t, &mut plan, &mut report) {
                 Ok(()) => {}
                 Err(e) => {
