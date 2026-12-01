@@ -24,7 +24,7 @@ pub enum Slot {
     ContractId,
     /// `0.0.1`: the version of the program (`[program] version`)
     Version,
-    /// The commit SHA of fs-release of the skeleton version (the constant `skeleton::RELEASE_PIN`)
+    /// The commit SHA of fs-release of the skeleton version (the constant `skeleton::DEFAULT_RELEASE`)
     ReleasePin,
     /// The summary in English, on one line
     SummaryEn,
@@ -118,9 +118,16 @@ impl Values {
     /// # Errors
     /// `skeleton-unknown{found}` when the skeleton version of the blueprint is not in the table of `skeleton.rs`; `blueprint-unserializable` (does not happen).
     pub fn of(bp: &Blueprint) -> Result<Self, Coded> {
-        let skeleton = super::skeleton::of(&bp.program.skeleton).ok_or_else(|| {
+        super::skeleton::of(&bp.program.skeleton).ok_or_else(|| {
             Coded::new("skeleton-unknown").with("found", bp.program.skeleton.as_str())
         })?;
+        // the fs-release state is a value of the manifest, never a silent default of the tool
+        let release = bp
+            .ci
+            .as_ref()
+            .ok_or_else(|| Coded::new("ci-release-missing"))?
+            .release
+            .clone();
         let hash = super::header::blueprint_hash(bp)?;
         let name = bp.program.name.as_str();
         let pascal = pascal(name);
@@ -134,7 +141,7 @@ impl Values {
             Slot::ContractVersion => bp.contract.version.clone(),
             Slot::ContractId => bp.contract.id.clone(),
             Slot::Version => bp.program.version.clone(),
-            Slot::ReleasePin => skeleton.release_pin.to_string(),
+            Slot::ReleasePin => release.clone(),
             Slot::SummaryEn => one_line(bp.program.summary.en.as_deref()),
             Slot::SummaryDe => one_line(bp.program.summary.de.as_deref()),
             Slot::Categories => bp.program.categories.join(";") + ";",

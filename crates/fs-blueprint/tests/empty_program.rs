@@ -51,14 +51,17 @@ fn every_toml_file_is_toml_and_no_crate_manifest_is_made() {
 }
 
 #[test]
-fn the_pins_come_from_the_skeleton_table() {
+fn the_pins_come_from_the_manifest() {
     let a = probe();
     for p in [
         ".github/workflows/check.yml",
         ".github/workflows/windows.yml",
     ] {
         assert!(
-            get(&a, p).contains(&format!("@{}", fs_blueprint::emit::skeleton::RELEASE_PIN)),
+            get(&a, p).contains(&format!(
+                "@{}",
+                Blueprint::from_toml(PROBE).unwrap().ci.unwrap().release
+            )),
             "{p}"
         );
     }
