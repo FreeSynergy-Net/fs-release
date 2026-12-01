@@ -114,7 +114,7 @@ fn msi_source(
     };
     let files = package_msi::staged(art, &inner, spec)?;
     let product = x.product.clone().unwrap_or_else(|| spec.summary.clone());
-    let old = package_msi::replaced(art, &spec.name, &spec.obsoletes)?;
+    let old = crate::msi_upgrade::replaced(art, &spec.name, &spec.obsoletes)?;
     let wxs = package_msi::render(
         art,
         &spec.name,
