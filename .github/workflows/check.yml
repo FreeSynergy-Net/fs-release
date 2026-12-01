@@ -111,15 +111,20 @@ jobs:
       REPO_ID: ${{ github.repository_id }}
       REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Program code (fs-release check-program-code)
+      # M1 (review): the command is installed BEFORE the checkout, from the runner temp folder, with an explicit toolchain: no file of the caller (rust-toolchain.toml with a `path`, .cargo/config.toml) can steer rustup or cargo.
+      - name: Install fs-release at the revision of this workflow file
+        working-directory: ${{ runner.temp }}
+        env:
+          RUSTUP_TOOLCHAIN: stable
         run: |
           REV="$(printf '%s' "$JOB" | jq -r 'select(.workflow_repository == "FreeSynergy/fs-release" or .workflow_repository == "FreeSynergy-Net/fs-release") | .workflow_sha // empty')"
           [[ "$REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::program-code runs only from a workflow file of fs-release (job.workflow_sha is not a full commit SHA)"; exit 2; }
           cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fspc" fs-release
-          "$RUNNER_TEMP/fspc/bin/fs-release" check-program-code . --repo-id "$REPO_ID" --repo "$REPO"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Program code (fs-release check-program-code)
+        run: '"$RUNNER_TEMP/fspc/bin/fs-release" check-program-code . --repo-id "$REPO_ID" --repo "$REPO"'
   check:
     runs-on: ${{ inputs.runs-on }}
     needs: identity

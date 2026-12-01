@@ -7,6 +7,8 @@ use fs_program_rule::Forbidden;
 pub enum Level {
     Red,
     Warn,
+    /// The scan could not read something: never green (rc 2).
+    Error,
 }
 
 /// One finding: the file (relative to the checkout) and the reason.
@@ -21,6 +23,14 @@ impl Finding {
     pub(crate) fn red(file: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             level: Level::Red,
+            file: file.into(),
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn error(file: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            level: Level::Error,
             file: file.into(),
             message: message.into(),
         }
@@ -41,6 +51,8 @@ pub struct Counts {
     pub forbidden: Vec<(String, Forbidden)>,
     pub lines: u64,
     pub unknown: Vec<String>,
+    /// Paths the scan could not read (an unreadable folder or file is no green).
+    pub unreadable: Vec<String>,
 }
 
 impl Counts {
