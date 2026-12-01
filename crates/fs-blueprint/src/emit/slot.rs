@@ -24,7 +24,7 @@ pub enum Slot {
     ContractId,
     /// `0.0.1`: the version of the program (`[program] version`)
     Version,
-    /// The commit SHA of fs-release of the skeleton version (the constant `skeleton::RELEASE_PIN`)
+    /// The commit SHA of fs-release of the skeleton version (the constant `skeleton::DEFAULT_RELEASE`)
     ReleasePin,
     /// The summary in English, on one line
     SummaryEn,
@@ -134,7 +134,11 @@ impl Values {
             Slot::ContractVersion => bp.contract.version.clone(),
             Slot::ContractId => bp.contract.id.clone(),
             Slot::Version => bp.program.version.clone(),
-            Slot::ReleasePin => skeleton.release_pin.to_string(),
+            Slot::ReleasePin => bp
+                .ci
+                .as_ref()
+                .map_or(skeleton.release_pin, |c| c.release.as_str())
+                .to_string(),
             Slot::SummaryEn => one_line(bp.program.summary.en.as_deref()),
             Slot::SummaryDe => one_line(bp.program.summary.de.as_deref()),
             Slot::Categories => bp.program.categories.join(";") + ";",

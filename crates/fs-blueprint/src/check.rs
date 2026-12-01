@@ -38,6 +38,7 @@ pub fn check(
 ) -> Report {
     let mut s = Sink::new(rules, catalog, view);
     program(&mut s, &bp.program);
+    ci(&mut s, bp);
     contract(&mut s, bp);
     modules(&mut s, bp);
     bundles(&mut s, bp);
@@ -275,4 +276,13 @@ fn bundle(s: &mut Sink, bp: &Blueprint, b: &Bundle) {
         );
     }
     version_ok(s, &b.name, &b.version, &info.tags);
+}
+
+/// `[ci] release` (when the table is there) is a full commit SHA: exactly 40 lower case hex digits. An absent table is valid (the default pin of the tool is used).
+fn ci(s: &mut Sink, bp: &Blueprint) {
+    if let Some(c) = &bp.ci {
+        if !crate::emit::skeleton::is_release_sha(&c.release) {
+            s.err(Coded::new("ci-release-invalid").with("found", c.release.as_str()));
+        }
+    }
 }

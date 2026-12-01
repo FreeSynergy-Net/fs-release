@@ -54,7 +54,7 @@ fn a_package_without_cargo_toml_gets_the_blueprint_check_and_no_cargo_gate_in_th
 #[test]
 fn the_check_caller_is_one_call_of_the_reusable_workflow_for_code_and_data_alike() {
     let text = workflow(".github/workflows/check.yml");
-    let pin = fs_blueprint::emit::skeleton::RELEASE_PIN;
+    let pin = fs_blueprint::emit::skeleton::DEFAULT_RELEASE;
     assert!(
         text.contains(&format!(
             "uses: FreeSynergy-Net/fs-release/.github/workflows/check.yml@{pin}\n"
@@ -75,7 +75,7 @@ fn the_check_caller_is_one_call_of_the_reusable_workflow_for_code_and_data_alike
 fn the_windows_package_job_installs_the_command_from_the_pinned_commit() {
     let text = workflow(".github/workflows/windows.yml");
     let package = job(&text, "package");
-    let pin = fs_blueprint::emit::skeleton::RELEASE_PIN;
+    let pin = fs_blueprint::emit::skeleton::DEFAULT_RELEASE;
     assert!(
         package.contains(&format!(
             "cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev {pin} --locked"
@@ -88,7 +88,7 @@ fn the_windows_package_job_installs_the_command_from_the_pinned_commit() {
 /// Every pin of fs-release in the package CI is the 40-digit SHA of the constant of the generator, on the live org `FreeSynergy-Net`: no tag, no dead org, no literal of its own.
 #[test]
 fn every_fs_release_pin_in_the_package_ci_is_the_full_sha_on_the_live_org() {
-    let pin = fs_blueprint::emit::skeleton::RELEASE_PIN;
+    let pin = fs_blueprint::emit::skeleton::DEFAULT_RELEASE;
     for path in [
         ".github/workflows/check.yml",
         ".github/workflows/windows.yml",

@@ -14,11 +14,11 @@ use crate::verified::verify;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// A file of the blueprint's folder and the place it goes to in the program folder.
-type Place = (PathBuf, PathBuf);
+/// A file of the blueprint's folder, the place it goes to in the program folder, and the text to write instead of the file (the manifest with its `[ci] release`).
+type Place = (PathBuf, PathBuf, Option<String>);
 
 /// Every file that goes with the blueprint (the blueprint itself and the files below `forms/`), no links, in a fixed order.
-fn list_places(file: &Path, source: &Path, target: &Path) -> Vec<Place> {
+fn list_places(file: &Path, manifest: &str, source: &Path, target: &Path) -> Vec<Place> {
     fn tree(from: &Path, to: &Path, out: &mut Vec<Place>) {
         let Ok(entries) = std::fs::read_dir(from) else {
             return;
@@ -33,22 +33,29 @@ fn list_places(file: &Path, source: &Path, target: &Path) -> Vec<Place> {
             if meta.is_dir() {
                 tree(&e.path(), &to, out);
             } else if meta.is_file() {
-                out.push((e.path(), to));
+                out.push((e.path(), to, None));
             }
         }
     }
-    let mut out = vec![(file.to_path_buf(), target.join("scaffold.toml"))];
+    let mut out = vec![(
+        file.to_path_buf(),
+        target.join("scaffold.toml"),
+        Some(manifest.to_string()),
+    )];
     tree(&source.join("forms"), &target.join("forms"), &mut out);
     out
 }
 
 /// Before anything is written: a place that holds another content (or something that cannot be compared) is a conflict, and nothing is overwritten.
 fn conflicts(places: &[Place]) -> Result<(), String> {
-    for (from, to) in places {
+    for (from, to, over) in places {
         if std::fs::symlink_metadata(to).is_err() {
             continue;
         }
-        let same = match (std::fs::read(from), std::fs::read(to)) {
+        let want = over
+            .as_ref()
+            .map_or_else(|| std::fs::read(from), |t| Ok(t.as_bytes().to_vec()));
+        let same = match (want, std::fs::read(to)) {
             (Ok(a), Ok(b)) => a == b,
             _ => false,
         };
@@ -69,9 +76,13 @@ fn apply(places: &[Place]) -> Result<(), String> {
     conflicts(places).map_err(|e| {
         format!("{e}: this file was left as it is, but the program files are already written")
     })?;
-    for (from, to) in places {
-        let bytes =
-            std::fs::read(from).map_err(|e| format!("cannot read {}: {e}", from.display()))?;
+    for (from, to, over) in places {
+        let bytes = match over {
+            Some(t) => t.as_bytes().to_vec(),
+            None => {
+                std::fs::read(from).map_err(|e| format!("cannot read {}: {e}", from.display()))?
+            }
+        };
         if std::fs::read(to).is_ok_and(|old| old == bytes) {
             continue;
         }
@@ -147,7 +158,7 @@ fn run_new_with(o: &Options, out: &mut dyn Write, between: &dyn Fn()) -> Result<
         print(report, o.lang, out);
         Ok(1)
     };
-    let bp = match Blueprint::from_toml(&text) {
+    let mut bp = match Blueprint::from_toml(&text) {
         Ok(bp) => bp,
         Err(code) => {
             return fail(
@@ -159,6 +170,13 @@ fn run_new_with(o: &Options, out: &mut dyn Write, between: &dyn Fn()) -> Result<
             )
         }
     };
+    let target = o
+        .out_dir
+        .clone()
+        .unwrap_or_else(|| format!("fs-{}", bp.program.name).into());
+    let in_place = same_folder(source, &target);
+    // the fs-release state is a value of the manifest: `new` writes the start value (the known pin, or `--release`) when the manifest has none
+    let manifest_text = with_release(&text, &mut bp, o.release.as_deref(), in_place)?;
     let repo = FsRepo::new(
         source,
         planned_paths(&bp, &catalog as &dyn KitCatalog),
@@ -191,15 +209,11 @@ fn run_new_with(o: &Options, out: &mut dyn Write, between: &dyn Fn()) -> Result<
             && bp.frontend.iter().any(|f| f.layout == a.path)
             && source.join(&a.path).is_file())
     });
-    let target = o
-        .out_dir
-        .clone()
-        .unwrap_or_else(|| format!("fs-{}", bp.program.name).into());
     // everything that could conflict is looked at BEFORE the first byte is written: on an error the target is as it was
-    let places = if same_folder(source, &target) {
+    let places = if in_place {
         Vec::new()
     } else {
-        list_places(file, source, &target)
+        list_places(file, &manifest_text, source, &target)
     };
     conflicts(&places).map_err(|e| format!("{e}: nothing was written"))?;
     between();
@@ -232,4 +246,37 @@ fn run_new_with(o: &Options, out: &mut dyn Write, between: &dyn Fn()) -> Result<
         full.display()
     ));
     Ok(0)
+}
+
+/// The text of the manifest as `new` writes it (in the folder of the manifest itself nothing is written): with `[ci] release` (appended when there is none: the value of `--release`, else the known pin of the tool); `bp` gets the same value, so what is generated and what is written agree.
+///
+/// # Errors
+/// `--release` differs from the `[ci] release` the manifest already has (the manifest is the one source; change it there).
+fn with_release(
+    text: &str,
+    bp: &mut Blueprint,
+    want: Option<&str>,
+    in_place: bool,
+) -> Result<String, String> {
+    if let Some(have) = bp.ci.as_ref().map(|c| c.release.clone()) {
+        return match want {
+            Some(w) if w != have => Err(format!(
+                "--release {w} differs from [ci] release {have} of the manifest; change the manifest"
+            )),
+            _ => Ok(text.to_string()),
+        };
+    }
+    if in_place {
+        // the manifest of the author is never rewritten: without the value the default pin of the tool stays valid
+        return match want {
+            Some(_) => Err("--release in the folder of the manifest: write [ci] release into the manifest yourself".to_string()),
+            None => Ok(text.to_string()),
+        };
+    }
+    let release = want.unwrap_or(crate::emit::skeleton::DEFAULT_RELEASE);
+    bp.ci = Some(crate::model::Ci {
+        release: release.to_string(),
+    });
+    let sep = if text.ends_with('\n') { "" } else { "\n" };
+    Ok(format!("{text}{sep}\n[ci]\nrelease = \"{release}\"\n"))
 }
