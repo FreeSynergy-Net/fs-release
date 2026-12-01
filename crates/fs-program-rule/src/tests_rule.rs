@@ -43,3 +43,33 @@ fn scripts_and_binaries_are_code_data_is_not() {
     );
     assert_eq!(crate::forbidden_by_bytes(b"hello"), None);
 }
+
+#[test]
+fn a_shebang_first_line_is_code_whatever_the_name_the_inner_attribute_is_rust() {
+    for t in [
+        "#!/usr/bin/env python3\nprint()\n",
+        "#!/bin/sh\necho\n",
+        "\u{feff}#!/usr/bin/perl\n",
+    ] {
+        assert_eq!(
+            crate::forbidden("tools/gen", Some(t)),
+            Some(Forbidden::CodeFile),
+            "{t:?}"
+        );
+    }
+    // `#![..]` is Rust (by content), not a shebang case; `# title` is data
+    assert_eq!(
+        crate::forbidden("a.dat", Some("#![allow(dead_code)]\n")),
+        Some(Forbidden::RustContent)
+    );
+    assert_eq!(crate::forbidden("README", Some("# title\n")), None);
+}
+
+#[test]
+fn mz_as_the_start_of_a_text_is_no_binary() {
+    assert_eq!(crate::forbidden_by_bytes(b"MZ is a name\n"), None);
+    assert_eq!(
+        crate::forbidden_by_bytes(b"MZ\x90\0\x03\0\0\0"),
+        Some(Forbidden::Binary)
+    );
+}
