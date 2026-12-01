@@ -132,6 +132,32 @@ BIN="" run "$b"; rc=$?
 chk "no FS_RELEASE_BIN: cargo run --locked -p fs-release check-sources (stub) ran, gate green" bash -c "[ $rc -eq 0 ] && grep -q '^cargo run --locked --quiet -p fs-release -- check-sources .* --kind library --mode block' '$STUBLOG'"
 rm -f "$b/Cargo.lock"; : >"$STUBLOG"; env PATH="$tmp/bin:$PATH" FS_RELEASE_BIN= bash "$here/sources-gate.sh" "$b" >/dev/null 2>&1
 chk "gate 1 reads a lock: sources-gate.sh itself runs cargo generate-lockfile before check-sources (not by luck of clippy)" bash -c "grep -n -E '^cargo (generate-lockfile|run)' '$STUBLOG' | head -2 | tr '\n' ' ' | grep -q 'generate-lockfile.*run'"
+chk "sources-gate.sh run on its own leaves no Cargo.lock behind (D-S2)" test ! -e "$b/Cargo.lock"
+# D-M1: the flag the workflows derive is TESTED: the copied block runs (real cargo) and gives no flag for a library, --locked for a program / a committed lock; every cargo check|clippy|test call carries $LOCK_FLAG
+wf_ok() { # <workflow file>: 0 = the copy is the same lines, behaves right and every cargo call that was --locked before carries the flag (ci.yml: only the msrv `cargo check`, its other jobs never had --locked)
+  local f="$1" blk pat='cargo (check|clippy|test)'; case "$f" in *ci.yml) pat='cargo check' ;; esac
+  [ "$(body "$here/lock-mode.sh")" = "$(body "$f")" ] || return 1
+  blk="$tmp/blk.sh"; { echo 'set -uo pipefail'; sed -n '/# lock-mode-begin/,/# lock-mode-end/p' "$f" | sed 's/^[[:space:]]*//'; } >"$blk"
+  run_flag() { env -u RUSTUP_TOOLCHAIN bash -c 'source "$1"; fs_lock_flag "$2"' _ "$blk" "$1" 2>/dev/null; }
+  [ "$(run_flag "$tmp/b")" = "LOCK_FLAG=" ] || return 2
+  [ "$(run_flag "$tmp/d-src-main")" = "LOCK_FLAG=--locked" ] || return 3
+  [ "$(run_flag "$tmp/a")" = "LOCK_FLAG=--locked" ] || return 4
+  grep -qE '^[[:space:]]*fs_lock_flag \. >> "\$GITHUB_ENV"$' "$f" || return 5 # the result reaches the later steps
+  local n; n="$(grep -cE "^[[:space:]]*(- run: )?($pat)( |\$)" "$f")"; [ "$n" -ge 1 ] || return 6
+  ! grep -E "^[[:space:]]*(- run: )?($pat)( |\$)" "$f" | grep -qv '\$LOCK_FLAG' || return 7
+  return 0
+}
+for wf in _windows-check.yml ci.yml; do chk "$wf: the flag block behaves (library, program, committed lock) and every cargo call carries \$LOCK_FLAG" wf_ok "$here/../.github/workflows/$wf"; done
+wf_mutant() { # <name> <file> <sed -E>: the mutated copy must NOT pass wf_ok
+  local src="$here/../.github/workflows/$2"; sed -E "$3" "$src" >"$tmp/wfm-$2"
+  if cmp -s "$tmp/wfm-$2" "$src"; then bad "workflow mutant '$1' changed nothing (NOT APPLIED)"; return; fi
+  if wf_ok "$tmp/wfm-$2"; then bad "workflow mutant '$1' SURVIVES"; else ok "workflow mutant '$1' is red"; fi
+}
+wf_mutant 'ci.yml: $LOCK_FLAG removed from cargo check' ci.yml 's/cargo check --all-targets \$LOCK_FLAG/cargo check --all-targets/'
+wf_mutant 'ci.yml: the --locked branch is empty' ci.yml 's/else echo "LOCK_FLAG=--locked"/else echo "LOCK_FLAG="/'
+wf_mutant '_windows-check.yml: condition inverted' _windows-check.yml 's/\[ "\$mode" = library \]/[ "$mode" != library ]/'
+wf_mutant '_windows-check.yml: $LOCK_FLAG removed from cargo test' _windows-check.yml 's/ \$LOCK_FLAG "\$\{extra/ "${extra/'
+wf_mutant 'ci.yml: result not exported' ci.yml 's/^( *)fs_lock_flag \. >> "\$GITHUB_ENV"/\1fs_lock_flag . >\/dev\/null/'
 rm -f "$b/Cargo.lock"
 # S6: in GitHub Actions FS_RELEASE_BIN is ignored (a caller env: must not make the step green without a run)
 GITHUB_ACTIONS=true run "$b"; rc=$?
@@ -164,7 +190,7 @@ mutant_lib() { # <name> <sed -E expression> <case> <file: lib_gates_list.sh or l
     program) grep -q 'LIBRARY MODE' "$tmp/o.txt" && ok "mutant '$1' is red (a program became library mode)" || bad "mutant '$1' SURVIVES" ;; esac
 }
 mutant_lib "mode from the existence of the lock file instead of git ls-files" 's|tracked="\$\(git -C "\$root" ls-files -- Cargo.lock\)"|tracked="$([ -f "$root/Cargo.lock" ] \&\& echo Cargo.lock)"|' untracked lock-mode.sh
-mutant_lib "binary targets are not looked for" 's/"kind":\["bin"\]/"kind":["nobin"]/' program lock-mode.sh
+mutant_lib "binary targets are not looked for (both fields)" 's/"kind":\["bin"\]/"kind":["nobin"]/; s/"crate_types":\["bin"\]/"crate_types":["nobin"]/' program lock-mode.sh
 mutant_lib "--locked not dropped" 's/\[ "\$a" = --locked \] \|\| printf/printf/' nolock
 echo "test_gates_library_mode: $fails failure(s)"
 [ "$fails" -eq 0 ]

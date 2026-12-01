@@ -97,13 +97,17 @@ jobs:
             tracked="$(git -C "$root" ls-files -- Cargo.lock)" || return 2
             [ -z "$tracked" ] || { echo "locked committed-lock"; return 0; }
             meta="$(cd "$root" && command cargo metadata --no-deps --format-version 1 2>/dev/null)" || { echo "locked metadata-failed"; return 0; }
-            case "$meta" in *'"kind":["bin"]'*) echo "locked program-without-lock"; return 0 ;; esac
+            case "$meta" in *'"kind":["bin"]'*|*'"crate_types":["bin"]'*) echo "locked program-without-lock"; return 0 ;; esac
             echo library
           }
+          fs_lock_flag() {
+            local mode
+            mode="$(fs_lock_mode "${1:-.}")" || mode="locked git-failed"
+            echo "lock rule: $mode" >&2
+            if [ "$mode" = library ]; then echo "LOCK_FLAG="; else echo "LOCK_FLAG=--locked"; fi
+          }
           # lock-mode-end
-          mode="$(fs_lock_mode .)" || mode="locked git-failed"
-          echo "lock rule: $mode"
-          if [ "$mode" = library ]; then echo "LOCK_FLAG=" >> "$GITHUB_ENV"; else echo "LOCK_FLAG=--locked" >> "$GITHUB_ENV"; fi
+          fs_lock_flag . >> "$GITHUB_ENV"
       - run: |
           # shellcheck disable=SC2086
           cargo check --all-targets $LOCK_FLAG
