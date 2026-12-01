@@ -1,12 +1,13 @@
 //! Test support of the gate `program-code`: the list, trees in temp folders, the command, a repo with `origin/main`.
 
+#![allow(dead_code)] // each test file uses a part of these helpers
+
 use std::fs;
 use std::path::Path;
 
 use fs_release::program_code::{check, Level, List};
 use tempfile::TempDir;
 
-pub const TODAY: &str = "2026-12-01";
 pub const ID: u64 = 4242;
 
 pub const LIST: &str = r#"
@@ -19,7 +20,6 @@ repo = "FreeSynergy-Net/fs-old"
 repository_id = 777
 max_files = 3
 max_lines = 10
-end = 2027-01-31
 "#;
 
 pub fn list() -> List {
@@ -44,8 +44,8 @@ pub const CLEAN: &[(&str, &str)] = &[
 ];
 
 /// (red lines, closing line) for a checkout.
-pub fn run(d: &Path, id: u64, repo: &str, list: &List, today: &str) -> (Vec<String>, String) {
-    let (f, _, line) = check(d, id, repo, list, today);
+pub fn run(d: &Path, id: u64, repo: &str, list: &List) -> (Vec<String>, String) {
+    let (f, _, line) = check(d, id, repo, list);
     let red = f
         .into_iter()
         .filter(|f| f.level == Level::Red)
@@ -56,7 +56,7 @@ pub fn run(d: &Path, id: u64, repo: &str, list: &List, today: &str) -> (Vec<Stri
 
 pub fn red_of(files: &[(&str, &str)]) -> Vec<String> {
     let d = tree(files);
-    run(d.path(), ID, "FreeSynergy-Net/fs-clean", &list(), TODAY).0
+    run(d.path(), ID, "FreeSynergy-Net/fs-clean", &list()).0
 }
 
 pub fn with(extra: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
@@ -68,14 +68,14 @@ pub fn old(n: usize, lines_each: usize) -> Vec<(String, String)> {
         .collect()
 }
 
-pub fn listed(files: &[(String, String)], today: &str) -> (Vec<String>, String) {
+pub fn listed(files: &[(String, String)]) -> (Vec<String>, String) {
     let d = tempfile::tempdir().unwrap();
     for (p, t) in files {
         let f = d.path().join(p);
         fs::create_dir_all(f.parent().unwrap()).unwrap();
         fs::write(f, t).unwrap();
     }
-    run(d.path(), 777, "FreeSynergy-Net/fs-old", &list(), today)
+    run(d.path(), 777, "FreeSynergy-Net/fs-old", &list())
 }
 
 pub fn changed(f: impl Fn(&str) -> String) -> List {

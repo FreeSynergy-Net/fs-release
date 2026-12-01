@@ -26,3 +26,20 @@ fn gitmodules_is_forbidden() {
         Some(Forbidden::Submodules)
     );
 }
+
+#[test]
+fn scripts_and_binaries_are_code_data_is_not() {
+    for p in [
+        "a.py", "x/run.sh", "b.JS", "c.ts", "d.c", "e.cpp", "f.h", "g.go", "h.wasm",
+    ] {
+        assert_eq!(forbidden_by_path(p), Some(Forbidden::CodeFile), "{p}");
+    }
+    for p in ["a.xyz", "forms/x.toml", "README.md", "icons/a.svg"] {
+        assert_eq!(forbidden_by_path(p), None, "{p}");
+    }
+    assert_eq!(
+        crate::forbidden_by_bytes(b"\x7fELF\x02"),
+        Some(Forbidden::Binary)
+    );
+    assert_eq!(crate::forbidden_by_bytes(b"hello"), None);
+}
