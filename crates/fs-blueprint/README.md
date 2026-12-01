@@ -29,7 +29,7 @@ Makes the data package of a program from a blueprint (`scaffold.toml`, schema 2,
 
 ## The generated CI
 
-The generated `check.yml` has three jobs. `kind` looks whether the repo has a `Cargo.toml`. `package` (no `Cargo.toml`) checks out fs-documentation for the talk records, installs `fs-blueprint` from the tag `v0.0.18` and runs `fs-blueprint check --repo "$PWD" --talks "$PWD/.fs-documentation" --drift`. `code` (a repo with a `Cargo.toml`) calls the fs-release `check.yml` at the same tag with `blueprint: warn`. The install tag is the one constant `skeleton::RELEASE_TAG` (today `v0.0.18`); a test fails when a pin differs.
+The generated `check.yml` is ONE call of the reusable fs-release `check.yml` (pinned to a full commit SHA, `blueprint: warn`); the workflow decides by itself: a repo with a `Cargo.toml` gets the code gates, a data package (no `Cargo.toml`) the data mode and `fs-blueprint check --drift`. The generated `windows.yml` does the same for Windows: a data package installs `fs-blueprint` with `cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev <sha>` and runs `check --drift`, a code repo calls `_windows-check.yml` at the same SHA. The pin is the one constant `skeleton::RELEASE_PIN` (a full 40-digit commit SHA of the org FreeSynergy-Net, never a tag: the older tag has no data mode and cannot read the newer `scaffold.toml`); a test fails when a pin differs, is a tag or names the dead org. The commit must contain the data mode and the generator of this crate; raise it in one step with the gold files.
 
 ## Findings
 

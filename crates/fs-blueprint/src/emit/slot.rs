@@ -24,8 +24,8 @@ pub enum Slot {
     ContractId,
     /// `0.0.1`: the version of the program (`[program] version`)
     Version,
-    /// The tag of fs-release of the skeleton version (the constant `skeleton::RELEASE_TAG`)
-    ReleaseTag,
+    /// The commit SHA of fs-release of the skeleton version (the constant `skeleton::RELEASE_PIN`)
+    ReleasePin,
     /// The summary in English, on one line
     SummaryEn,
     /// The summary in German, on one line
@@ -49,7 +49,7 @@ impl Slot {
         Slot::ContractVersion,
         Slot::ContractId,
         Slot::Version,
-        Slot::ReleaseTag,
+        Slot::ReleasePin,
         Slot::SummaryEn,
         Slot::SummaryDe,
         Slot::Categories,
@@ -70,7 +70,7 @@ impl Slot {
             Slot::ContractVersion => "contract_version",
             Slot::ContractId => "contract_id",
             Slot::Version => "version",
-            Slot::ReleaseTag => "release_tag",
+            Slot::ReleasePin => "release_pin",
             Slot::SummaryEn => "summary_en",
             Slot::SummaryDe => "summary_de",
             Slot::Categories => "categories",
@@ -134,7 +134,7 @@ impl Values {
             Slot::ContractVersion => bp.contract.version.clone(),
             Slot::ContractId => bp.contract.id.clone(),
             Slot::Version => bp.program.version.clone(),
-            Slot::ReleaseTag => skeleton.release_tag.to_string(),
+            Slot::ReleasePin => skeleton.release_pin.to_string(),
             Slot::SummaryEn => one_line(bp.program.summary.en.as_deref()),
             Slot::SummaryDe => one_line(bp.program.summary.de.as_deref()),
             Slot::Categories => bp.program.categories.join(";") + ";",
