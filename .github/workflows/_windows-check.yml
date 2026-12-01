@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@56f13328bdb3c5d8d339ae4327157dd59f3c4799
+      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@ffcdf7cc983a19eb2d5880ebc3c81e0d3893a457
         with:
           toolchain: pinned
           components: rustfmt,clippy
