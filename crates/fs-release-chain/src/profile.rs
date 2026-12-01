@@ -12,9 +12,32 @@ use crate::outcome::Stop;
 pub struct Profile {
     /// Workflow names (`check`, `lint`, `typing-test` for UI repos).
     pub required: Vec<String>,
+    /// Workflows that do not apply to this repo (e.g. `release` of a library); the only runs `all-green` accepts as `skipped`.
+    #[serde(default)]
+    pub not_applicable: Vec<String>,
 }
 
 impl Profile {
+    /// As [`Profile::load`], but a commit without `.fs/release.toml` is `None` (the caller applies its standard rule).
+    ///
+    /// # Errors
+    /// [`Stop::Red`] when the file exists but is damaged or lists no required run.
+    pub fn load_optional(ctx: &Ctx, sha: &str) -> Result<Option<Profile>, Stop> {
+        let spec = format!("{sha}:.fs/release.toml");
+        let o = git::raw(ctx, &ctx.target.repo_dir, &["show", &spec])?;
+        if !o.ok() {
+            return Ok(None);
+        }
+        let p: Profile = toml::from_str(&o.stdout)
+            .map_err(|e| Stop::red(format!(".fs/release.toml at {sha}: {e}")))?;
+        if p.required.is_empty() {
+            return Err(Stop::red(
+                ".fs/release.toml lists no required run (empty list)",
+            ));
+        }
+        Ok(Some(p))
+    }
+
     /// Reads `.fs/release.toml` as it is IN the commit `sha` (`git show`), not from the working tree: what is released is
     /// what was checked, whatever lies around.
     ///
