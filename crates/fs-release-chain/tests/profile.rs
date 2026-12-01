@@ -41,7 +41,7 @@ fn every_command_has_risk_reach_and_a_whole_sentence_preview() {
 #[test]
 fn outcome_lines_are_one_line_with_the_exit_codes() {
     let halt = Outcome::Halt {
-        step: "review".into(),
+        step: "approval".into(),
         reason: "approval-stale".into(),
         needs: "a new\nJA".into(),
     };
@@ -55,7 +55,7 @@ fn outcome_lines_are_one_line_with_the_exit_codes() {
     assert_eq!((done.code(), halt.code(), red.code()), (0, 10, 1));
     assert!(halt
         .line()
-        .starts_with("HALT review approval-stale needs: a new JA"));
+        .starts_with("HALT approval approval-stale needs: a new JA"));
     assert!(red.line().chars().count() <= 220 && !red.line().contains('\n'));
 }
 

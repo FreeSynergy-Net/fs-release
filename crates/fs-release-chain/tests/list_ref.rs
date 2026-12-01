@@ -16,7 +16,7 @@ fn names(list: &[&str]) -> Vec<String> {
 fn run_with_base(w: &World, base: &str) -> Outcome {
     let mut t = w.target();
     t.base = base.into();
-    w.run_target(t, Reach::Public, &names(&["review"]))
+    w.run_target(t, Reach::Public, &names(&["approval"]))
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn below_public_reach_the_existing_ref_is_still_used_when_the_fetch_fails() {
     forged_local_ref_and_dead_origin(&w);
     let mut t = w.target();
     t.base = "main".into();
-    let o = w.run_target(t, Reach::Shared, &names(&["review"]));
+    let o = w.run_target(t, Reach::Shared, &names(&["approval"]));
     assert_ne!(stopped_at(&o), "red preflight", "{}", o.line());
 }
 

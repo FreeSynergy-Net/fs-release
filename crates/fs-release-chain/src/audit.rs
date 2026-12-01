@@ -3,12 +3,12 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 
-use crate::approval::Approval;
+use crate::approval::Proof;
 use crate::ctx::Ctx;
 use crate::meta::Meta;
 use crate::outcome::Stop;
 
-/// The audit log; lives next to the approvals, outside every worktree.
+/// The audit log; lives outside every worktree.
 pub const AUDIT_LOG: &str = "/srv/FreeSynergy/.scratch/freigaben/AUDIT.log";
 
 /// `YYYY-MM-DDTHH:MM:SSZ` of a unix time (UTC, civil calendar).
@@ -32,16 +32,16 @@ pub fn iso(secs: i64) -> String {
     )
 }
 
-/// The line for one publishing command: time, who wrote the approval (`by`), repo, commit, hash of the findings,
-/// the command, the reach of the run and the result (`ok`, `red`, `halt`).
+/// The line for one publishing command: time, runner run of the review, repo, commit, commit the review named, the
+/// command, the reach of the run and the result (`ok`, `red`, `halt`).
 #[must_use]
-pub fn line(ctx: &Ctx, a: &Approval, head: &str, meta: &Meta, result: &str) -> String {
+pub fn line(ctx: &Ctx, a: &Proof, head: &str, meta: &Meta, result: &str) -> String {
     format!(
-        "{} by={} repo={} sha={head} findings={} step={} reach={} result={result}",
+        "{} run={} repo={} sha={head} approved={} step={} reach={} result={result}",
         iso(ctx.target.now_secs),
-        a.by.trim(),
+        a.run_id,
         ctx.target.slug,
-        a.findings_sha256,
+        a.approved,
         meta.name,
         ctx.reach.word()
     )

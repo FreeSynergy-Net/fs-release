@@ -1,4 +1,4 @@
-//! Test of what the chain trusts: signing key, fake gates mode, approval rules, slug, sign without restart.
+//! Test of what the chain trusts: signing key, fake gates mode, slug, sign without restart.
 
 mod support;
 
@@ -7,7 +7,7 @@ use std::fs;
 use fs_release_chain::cli::check_slug;
 use fs_release_chain::meta::Reach;
 use fs_release_chain::Outcome;
-use support::flow::{all_green, stopped_at};
+use support::flow::all_green;
 use support::{git, run_json, World, CAT};
 
 fn names(list: &[&str]) -> Vec<String> {
@@ -105,57 +105,6 @@ fn fake_gates_cannot_publish_and_count_for_nothing() {
         .lines()
         .count();
     assert_eq!(ran, 2, "the real run did not trust the fake one");
-}
-
-#[test]
-fn approval_rules_expiry_findings_author_and_the_fixed_folder() {
-    let w = World::new();
-    let sha = w.head();
-    w.approve_on(&sha, "JA", "2026-11-01");
-    assert_eq!(
-        stopped_at(&w.run_names(Reach::Local, &names(&["review"]))),
-        "halt review approval-expired"
-    );
-    w.approve_on(&sha, "JA", "2026-12-01");
-    assert_eq!(
-        stopped_at(&w.run_names(Reach::Local, &names(&["review"]))),
-        "halt review approval-expired",
-        "from the future"
-    );
-    w.approve(&sha, "JA");
-    fs::write(w.root().join("findings.md"), "changed after approval\n").unwrap();
-    assert_eq!(
-        stopped_at(&w.run_names(Reach::Local, &names(&["review"]))),
-        "halt review approval-findings"
-    );
-    w.approve(&sha, "JA");
-    let f = w.root().join("freigaben/fs-demo").join(format!("{sha}.ok"));
-    let text = fs::read_to_string(&f).unwrap();
-    fs::write(&f, text.replace("by: opus\n", "")).unwrap();
-    assert!(
-        matches!(
-            w.run_names(Reach::Local, &names(&["review"])),
-            Outcome::Red { .. }
-        ),
-        "`by` is required"
-    );
-    fs::write(&f, text.replace("by: opus", "by: \"\"")).unwrap();
-    assert_eq!(
-        stopped_at(&w.run_names(Reach::Local, &names(&["review"]))),
-        "halt review approval-incomplete"
-    );
-    fs::write(&f, &text).unwrap();
-    fs::write(w.work().join(".opus-ok"), &text).unwrap();
-    assert!(matches!(
-        w.run_names(Reach::Local, &names(&["review"])),
-        Outcome::Done { .. }
-    ));
-    fs::remove_file(&f).unwrap();
-    assert_eq!(
-        stopped_at(&w.run_names(Reach::Local, &names(&["review"]))),
-        "halt review review",
-        "a file in the worktree counts for nothing"
-    );
 }
 
 #[test]
