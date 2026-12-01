@@ -81,6 +81,9 @@ pub struct Program {
     /// The older packages this program replaces (`replaces = [{ id = "fs-packages", below = "0.0.23" }]`): `package rpm` writes `Obsoletes: <id> < <below>`, never a `Provides`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replaces: Vec<Replace>,
+    /// The lowest version of `fs-starter` this program needs (`starter_min = "0.0.11"`, `x.y.z`): a statement of the PROGRAM ("a package says what it needs"); `package rpm` writes `Requires: fs-starter >= <value>`. Never below the floor of the tool (`package_rpm::STARTER_WITH_PROGRAM`, code `starter-min-too-low`); absent = the floor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starter_min: Option<String>,
 }
 
 /// One replaced package: its name and the first version that is NOT replaced (the last released version plus one, so the old one is replaced, a later one of the same name is not).
