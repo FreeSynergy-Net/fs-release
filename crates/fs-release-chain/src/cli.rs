@@ -3,8 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Parser, Subcommand};
 
+use crate::args::Common;
 use crate::audit::AUDIT_LOG;
 use crate::chain::Chain;
 use crate::ctx::{Ctx, Target, Timing, MIN_POLL};
@@ -14,7 +15,7 @@ pub use crate::origin::check_slug;
 use crate::origin::{configured_slug, now_secs};
 use crate::outcome::Outcome;
 use crate::registry;
-use crate::runner;
+use crate::runner::{self, Call};
 use crate::sys::{Cmd, Runner, SystemClock, SystemRunner};
 
 /// The shared build slots (builds only run through this script).
@@ -35,6 +36,10 @@ struct Cli {
 enum Sub {
     /// Run the whole chain from the chain file; stops at the first halt or red. Run again to go on.
     Run(Common),
+    /// Fast-forward `main` to the reviewed head, no tag: head-ff, identity, approval, all-green, merge-ff, all-green on main.
+    Ff(Common),
+    /// Fast-forward and tag: the `ff` steps, then version, first-tag, tag and ls-remote-proof.
+    FfUndTag(Common),
     /// Run one command of the chain (gates, push, wait-ci, ...).
     Step {
         name: String,
@@ -48,61 +53,6 @@ enum Sub {
         #[arg(long, default_value = "chains/release.chain.yaml")]
         chain: PathBuf,
     },
-}
-
-#[derive(Args)]
-struct Common {
-    /// Release version without `v` (0.0.9).
-    #[arg(long)]
-    version: String,
-    /// Worktree of the branch to release.
-    #[arg(long, default_value = ".")]
-    repo_dir: PathBuf,
-    /// Owner/name on GitHub; default: from the `origin` URL.
-    #[arg(long)]
-    slug: Option<String>,
-    /// Branch to release; default: the one checked out.
-    #[arg(long)]
-    branch: Option<String>,
-    #[arg(long, default_value = "main")]
-    base: String,
-    /// The fs-release checkout (scripts, signing key, chains).
-    #[arg(long, default_value = ".")]
-    release_dir: PathBuf,
-    #[arg(long)]
-    chain: Option<PathBuf>,
-    /// Checkout of the catalog repo (for bump, sign, check).
-    #[arg(long)]
-    catalog: Option<PathBuf>,
-    #[arg(long, default_value = "FreeSynergy-Net/Catalog")]
-    catalog_slug: String,
-    #[arg(long)]
-    state_dir: Option<PathBuf>,
-    /// Highest reach this run may touch: local, shared or public.
-    #[arg(long, default_value = "local")]
-    reach: String,
-    /// TEST MODE ONLY: replaces the build-slot wrapper of the gates by this command (words split at spaces). The run is then
-    /// marked FAKE, cannot publish (needs `--reach local`) and its gates count for nothing.
-    #[arg(long)]
-    fake_wrap: Option<String>,
-    /// Seconds between GitHub run queries; values below 30 are raised to 30.
-    #[arg(long, default_value_t = 30)]
-    poll_secs: u64,
-    /// The review verdict file (`review-<topic>-opus.md`, first line `JA am <sha>`).
-    #[arg(long)]
-    verdict: Option<PathBuf>,
-    /// The run id of the review run (last column of the runner's cost log).
-    #[arg(long)]
-    run_id: Option<String>,
-    /// The folder of the runner (`api-kosten.log`, `out-*.json`).
-    #[arg(long, default_value = "/srv/FreeSynergy/.scratch/api-runner")]
-    runner_dir: PathBuf,
-    /// The full sha that is to be released; `head-ff` stops when the clone is somewhere else.
-    #[arg(long)]
-    head: Option<String>,
-    /// Publish the release as a full release, not a pre-release.
-    #[arg(long)]
-    full_release: bool,
 }
 
 /// Parses the command line, runs it and returns the exit code.
@@ -119,12 +69,14 @@ pub fn main_with(args: Vec<String>) -> i32 {
         Sub::List => list(),
         Sub::Verify { chain } => verify(&chain),
         Sub::Run(c) => go(&c, None),
+        Sub::Ff(c) => go_file(c, "chains/ff.chain.yaml"),
+        Sub::FfUndTag(c) => go_file(c, "chains/ff-und-tag.chain.yaml"),
         Sub::Step { name, common } => go(&common, Some(name)),
     }
 }
 
 fn list() -> i32 {
-    for s in registry::all() {
+    for s in registry::every() {
         let m = s.meta();
         println!(
             "{} risk={} reach={} undo={}",
@@ -216,6 +168,7 @@ fn build_target(c: &Common, runner: &dyn Runner) -> Result<Target, String> {
         run_id: c.run_id.clone(),
         runner_dir: c.runner_dir.clone(),
         head: c.head.clone(),
+        first_chain_ok: c.erstkette_ok,
         now_secs: now_secs(),
         audit_log: PathBuf::from(AUDIT_LOG),
         fake: c.fake_wrap.is_some(),
@@ -223,6 +176,14 @@ fn build_target(c: &Common, runner: &dyn Runner) -> Result<Target, String> {
         prerelease: !c.full_release,
         wrapper: wrapper(c),
     })
+}
+
+/// A landing chain by its file in the release checkout (`--chain` still wins).
+fn go_file(mut c: Common, file: &str) -> i32 {
+    if c.chain.is_none() {
+        c.chain = Some(c.release_dir.join(file));
+    }
+    go(&c, None)
 }
 
 fn go(c: &Common, one: Option<String>) -> i32 {
@@ -235,19 +196,29 @@ fn go(c: &Common, one: Option<String>) -> i32 {
     }
     if let Some(log) = outcome.1 {
         println!("log: {}", log.display());
+        if let Some(block) = crate::evidence::block(&Ledger::from_path(&log)) {
+            print!("{block}");
+        }
     }
     outcome.0.code()
 }
 
-fn names_of(c: &Common, one: Option<String>) -> Result<Vec<String>, String> {
+fn calls_of(c: &Common, one: Option<String>) -> Result<Vec<Call>, String> {
     if let Some(n) = one {
-        return Ok(vec![n]);
+        return Ok(vec![Call::named(&n)]);
     }
     let file = c
         .chain
         .clone()
         .unwrap_or_else(|| c.release_dir.join("chains/release.chain.yaml"));
-    Chain::load(&file).map(|ch| ch.names())
+    let calls = Chain::load(&file)?.calls();
+    let needs_version = calls.iter().any(|k| {
+        !["head-ff", "identity", "approval", "all-green", "merge-ff"].contains(&k.command.as_str())
+    });
+    if needs_version && c.version.is_empty() {
+        return Err("--version is needed: this chain tags or releases".into());
+    }
+    Ok(calls)
 }
 
 fn start(
@@ -273,16 +244,21 @@ fn start(
         Ok(t) => t,
         Err(e) => return red(e),
     };
-    let names = match names_of(c, one) {
+    let names = match calls_of(c, one) {
         Ok(list) => list,
         Err(e) => return red(e),
     };
     let mut timing = Timing::standard();
     timing.poll = Duration::from_secs(c.poll_secs).max(MIN_POLL);
-    let ledger = Ledger::new(&target.state_dir, &target.version);
+    let label = if target.version.is_empty() {
+        "ff"
+    } else {
+        &target.version
+    };
+    let ledger = Ledger::new(&target.state_dir, label);
     let path = ledger.path().to_path_buf();
     let ctx = Ctx::new(target, reach, timing, runner, clock);
-    let outcome = runner::execute(&ctx, &ledger, &names);
+    let outcome = runner::execute_calls(&ctx, &ledger, &names);
     let audit = ctx.audit.borrow().last().cloned();
     (outcome, Some(path), audit)
 }

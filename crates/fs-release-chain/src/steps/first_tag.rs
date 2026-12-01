@@ -1,0 +1,51 @@
+//! Pattern: Guard (a precondition step in front of `tag`): the first tag of a repo is never set on a guess. When the remote
+//! has no `v*` tag yet, the chain halts until the person says with `--erstkette-ok` that this is the first release chain.
+
+use crate::git::{self, short};
+use crate::meta::{Meta, Reach, Risk};
+use crate::outcome::{Note, StepResult, Stop};
+use crate::steps::{Frame, Step};
+
+/// A repo with release tags passes; a repo without one needs `--erstkette-ok`.
+pub struct FirstTag;
+
+impl Step for FirstTag {
+    fn meta(&self) -> Meta {
+        Meta {
+            name: "first-tag",
+            risk: Risk::View,
+            reach: Reach::Shared,
+            preview: "The remote is asked whether {{repo}} has a release tag already; the first tag needs --erstkette-ok.",
+            undo: "none",
+        }
+    }
+
+    fn run(&self, f: &Frame) -> StepResult {
+        let t = &f.ctx.target;
+        let text = git::out(
+            f.ctx,
+            &t.repo_dir,
+            &["ls-remote", "--tags", "origin", "refs/tags/v*"],
+        )?;
+        let known = text.lines().filter(|l| l.contains("\trefs/tags/v")).count();
+        if known > 0 {
+            return Ok(Note::text(format!(
+                "{known} release tag(s) on the remote, this is not the first ({})",
+                short(f.head)
+            )));
+        }
+        if t.first_chain_ok {
+            return Ok(Note::text(format!(
+                "first tag of {}: --erstkette-ok was given",
+                t.slug
+            )));
+        }
+        Err(Stop::halt(
+            "first-tag",
+            format!(
+                "{} has no release tag yet: --erstkette-ok if the person knows this is the FIRST chain",
+                t.slug
+            ),
+        ))
+    }
+}

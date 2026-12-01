@@ -1,0 +1,14 @@
+# The landing chain "ff": a reviewed head goes to main as a pure fast-forward, NO tag (one call: `fs-release-chain ff`).
+# Same facts as the commands in the program (`fs-release-chain verify --chain chains/ff.chain.yaml`): name, risk, reach; the order is
+# held by the rules in `order.rs` (nothing publishes before head, identity, approval and CI of the branch were looked at; after the
+# fast-forward the CI of main is looked at for the SAME commit). Only `--reach public` may run merge-ff; never forced.
+chain: ff
+version: 0.0.18
+catalog: fs/0.0.18
+steps:
+  - { id: head-ff,        call: fs.head-ff,   risk: view,    reach: shared, actor: program }
+  - { id: identity,       call: fs.identity,  risk: view,    reach: shared, actor: program }
+  - { id: approval,       call: fs.approval,  risk: view,    reach: local,  actor: llm }
+  - { id: all-green,      call: fs.all-green, risk: view,    reach: shared, actor: machine }
+  - { id: merge-ff,       call: fs.merge-ff,  risk: publish, reach: public, actor: program }
+  - { id: all-green-main, call: fs.all-green, risk: view,    reach: shared, actor: machine }

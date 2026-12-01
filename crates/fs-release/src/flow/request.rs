@@ -42,17 +42,12 @@ impl Task<Ctx<'_>> for ReviewRequest {
             .collect::<Vec<_>>()
             .join("\n");
         let more = diff.len().saturating_sub(DIFF_LINES);
-        let approval = t
-            .approval_dir
-            .join(fs_release_chain::slug::name(&t.slug))
-            .join(format!("{head}.ok"));
         let text = format!(
-            "# Review request: {slug} {tag}\n\n- branch `{branch}`, head `{head}`\n- lift report: {report}\n- approval file to write (JA): {approval}\n  fields: repo, sha, date, verdict (JA), by, findings, findings_sha256\n\n## Diff against {base}\n\n```\n{shown}\n```\n{more_note}",
+            "# Review request: {slug} {tag}\n\n- branch `{branch}`, head `{head}`\n- lift report: {report}\n- approval: a verdict file whose first line is `JA am {head}`, written by the review run; `fs-release-chain` checks it against the proof of the runner (`--verdict <file> --run-id <id>`)\n\n## Diff against {base}\n\n```\n{shown}\n```\n{more_note}",
             slug = t.slug,
             tag = t.tag(),
             branch = t.branch,
             report = report_path(ctx).display(),
-            approval = approval.display(),
             base = t.base,
             more_note = if more > 0 { format!("\n({more} more lines)\n") } else { String::new() },
         );

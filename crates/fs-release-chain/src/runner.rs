@@ -48,11 +48,30 @@ struct Finished {
     head: String,
 }
 
+/// One line of a plan: the id it is logged under and the command it runs (one command may appear twice, e.g. `all-green`
+/// on the branch and again on main).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Call {
+    pub id: String,
+    pub command: String,
+}
+
+impl Call {
+    /// A call whose id is the command name.
+    #[must_use]
+    pub fn named(name: &str) -> Call {
+        Call {
+            id: name.into(),
+            command: name.into(),
+        }
+    }
+}
+
 /// One command inside the frame.
-fn one(ctx: &Ctx, ledger: &Ledger, name: &str) -> Result<Finished, (String, Stop)> {
-    let at = |s: Stop| (String::new(), s);
-    let Some(step) = registry::find(name) else {
-        return Err(at(Stop::red(format!("unknown command {name}"))));
+fn one(ctx: &Ctx, ledger: &Ledger, call: &Call) -> Result<Finished, (String, Stop)> {
+    let (name, at) = (call.id.as_str(), |s: Stop| (String::new(), s));
+    let Some(step) = registry::find(&call.command) else {
+        return Err(at(Stop::red(format!("unknown command {}", call.command))));
     };
     let meta = step.meta();
     if meta.reach > ctx.reach {
@@ -139,12 +158,20 @@ fn log(
 /// Runs the named commands in order and stops at the first halt or red. Every result is written to the run log.
 #[must_use]
 pub fn execute(ctx: &Ctx, ledger: &Ledger, names: &[String]) -> Outcome {
+    let calls: Vec<Call> = names.iter().map(|n| Call::named(n)).collect();
+    execute_calls(ctx, ledger, &calls)
+}
+
+/// Like [`execute`] for a plan from a chain file, where an id may differ from its command.
+#[must_use]
+pub fn execute_calls(ctx: &Ctx, ledger: &Ledger, calls: &[Call]) -> Outcome {
     if let Err(stop) = preflight(ctx) {
         return Outcome::from_stop("preflight", stop);
     }
     let mut last = (String::new(), String::new());
-    for name in names {
-        match one(ctx, ledger, name) {
+    for call in calls {
+        let name = &call.id;
+        match one(ctx, ledger, call) {
             Ok(Finished { note, head }) => {
                 if let Err(stop) = log(ledger, name, &head, "ok", &note.text, note.data) {
                     return Outcome::from_stop(name, stop);
@@ -162,15 +189,19 @@ pub fn execute(ctx: &Ctx, ledger: &Ledger, names: &[String]) -> Outcome {
         }
     }
     let t = &ctx.target;
-    let summary = if names.len() == 1 {
-        format!("{} {}", names[0], last.1)
+    let summary = if calls.len() == 1 {
+        format!("{} {}", calls[0].id, last.1)
     } else {
+        let version = if t.version.is_empty() {
+            String::new()
+        } else {
+            format!(" v{}", t.version)
+        };
         format!(
-            "{} v{} {} steps={} next: user-test",
+            "{}{version} {} steps={} next: user-test",
             t.slug,
-            t.version,
             short(&last.0),
-            names.len()
+            calls.len()
         )
     };
     Outcome::Done { summary }
