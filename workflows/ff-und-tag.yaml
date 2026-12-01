@@ -204,7 +204,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Version = crate version in Cargo.toml = Cargo.lock entry of the own crates = first heading of CHANGELOG.md (lesson fs-people v0.0.11: the lock check is mandatory, a lock with the old version is red); the tag is `v<version>`; `lock-pruefung` of release-flow runs on the clone too. [VERSION-GLEICH-TAG] MANDATORY BEFORE the tag for EVERY repo, not only `kind: library` (a program repo, a tool repo, an action repo too); a version that differs from the tag is red, nothing is tagged (occasion: fs-types Cargo.toml 0.0.5 at the tag v0.0.6, found only afterwards: the pin showed 0.0.5 for tag v0.0.6; ADR 0064 supplement 23.11.2026, no. 5)."
+        freesynergy.net:summary: "Version = crate version in Cargo.toml = Cargo.lock entry of the own crates = first heading of CHANGELOG.md (the Cargo.lock entry only where a lock is committed: a library, decision 8e, has none, then Cargo.toml = CHANGELOG heading = tag) (lesson fs-people v0.0.11: the lock check is mandatory, a lock with the old version is red); the tag is `v<version>`; `lock-pruefung` of release-flow runs on the clone too. [VERSION-GLEICH-TAG] MANDATORY BEFORE the tag for EVERY repo, not only `kind: library` (a program repo, a tool repo, an action repo too); a version that differs from the tag is red, nothing is tagged (occasion: fs-types Cargo.toml 0.0.5 at the tag v0.0.6, found only afterwards: the pin showed 0.0.5 for tag v0.0.6; ADR 0064 supplement 23.11.2026, no. 5)."
   - paketname-gleich:
       call: package-name-check:0.0.18@fs
       if: ${ $context.eingaben.pakete == true }

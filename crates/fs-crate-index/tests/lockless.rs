@@ -1,0 +1,102 @@
+//! Pattern: none (integration test: a source repo WITHOUT a tracked `Cargo.lock`, decision 8e: libraries carry no lock).
+//! `cargo package` then runs without `--locked`, so the source gates (`--sources-gate`) are mandatory: no binary or a red gate = red, a green gate = packaged.
+//! A tracked lock keeps `--locked` (every other test file of this crate uses a lock).
+
+mod support;
+
+use std::fs;
+use std::path::PathBuf;
+
+use fs_crate_index::{lock_tracked, scan, ScanArgs};
+use support::{ok, run, World};
+
+/// A release in which `Cargo.lock` is NOT committed (and is removed again from the checkout, so the clone has none).
+fn lockless(w: &mut World) -> ScanArgs {
+    w.write_crates("0.0.7", 42);
+    let _ = fs::remove_file(w.src.join("Cargo.lock"));
+    w.commit("release 0.0.7 (no lock)");
+    ok(&run(
+        &w.src,
+        "git",
+        &["tag", "-a", "-m", "release", "v0.0.7"],
+        &[],
+    ));
+    w.scan_args()
+}
+
+fn gate(w: &World, rc: u8) -> PathBuf {
+    let bin = w.root.join(format!("gate-{rc}.sh"));
+    fs::write(
+        &bin,
+        format!(
+            "#!/bin/sh\necho \"$@\" > \"{}/gate-args.txt\"\nexit {rc}\n",
+            w.root.display()
+        ),
+    )
+    .unwrap();
+    ok(&run(&w.root, "chmod", &["+x", bin.to_str().unwrap()], &[]));
+    bin
+}
+
+#[test]
+fn a_lockless_library_with_a_green_source_gate_is_packaged_without_locked() {
+    let mut w = World::new();
+    let mut s = lockless(&mut w);
+    s.sources_gate = Some(gate(&w, 0));
+    let r = scan(&s).unwrap();
+    assert!(r.error.is_none() && r.entries == 3, "{r:?}");
+    let args = fs::read_to_string(w.root.join("gate-args.txt")).unwrap();
+    assert!(
+        args.contains("check-sources")
+            && args.contains("--kind library")
+            && args.contains("--mode block"),
+        "{args}"
+    );
+    assert!(!lock_tracked(&w.src), "the source repo has no tracked lock");
+}
+
+#[test]
+fn a_lockless_library_without_the_source_gate_is_red_never_unchecked() {
+    let mut w = World::new();
+    let s = lockless(&mut w);
+    let r = scan(&s).unwrap();
+    assert!(r.entries == 0, "{r:?}");
+    assert!(
+        r.error
+            .as_deref()
+            .is_some_and(|e| e.contains("--sources-gate")),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn a_lockless_library_with_a_red_source_gate_is_red() {
+    let mut w = World::new();
+    let mut s = lockless(&mut w);
+    s.sources_gate = Some(gate(&w, 1));
+    let r = scan(&s).unwrap();
+    assert!(r.entries == 0, "{r:?}");
+    assert!(
+        r.error
+            .as_deref()
+            .is_some_and(|e| e.contains("source gates red")),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn a_committed_lock_keeps_locked_and_needs_no_source_gate() {
+    let mut w = World::new();
+    w.release("0.0.7", 42);
+    assert!(lock_tracked(&w.src));
+    let s = w.scan_args();
+    let r = scan(&s).unwrap();
+    assert!(r.error.is_none() && r.entries == 3, "{r:?}");
+}
+
+#[test]
+fn an_untracked_lock_file_does_not_count_as_a_lock() {
+    let w = World::new();
+    fs::write(w.src.join("Cargo.lock"), "version = 4\n").unwrap();
+    assert!(!lock_tracked(&w.src));
+}

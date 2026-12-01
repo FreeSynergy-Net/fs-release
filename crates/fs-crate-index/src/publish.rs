@@ -31,7 +31,13 @@ pub struct PublishArgs {
     pub source: String,
 }
 
-/// `cargo package --locked` for all given packages in ONE call (interdependent packages verify against each other), in a new target dir.
+/// True when `Cargo.lock` is tracked by git in `dir` (`git ls-files`: a file that merely exists does not count). A git failure counts as tracked: the safe side is `--locked`.
+#[must_use]
+pub fn lock_tracked(dir: &Path) -> bool {
+    git_out(dir, &["ls-files", "--", "Cargo.lock"]).map_or(true, |o| !o.trim().is_empty())
+}
+
+/// `cargo package --locked` (without `--locked` only when no `Cargo.lock` is tracked: a library, decision 8e; the caller then MUST have run the source gate, see `scan`) for all given packages in ONE call (interdependent packages verify against each other), in a new target dir.
 /// Returns the `.crate` files in the order of `packages`. This is job 1: it never gets a write token.
 ///
 /// # Errors
@@ -48,7 +54,11 @@ pub fn package(
         target_dir.display()
     );
     let mut cmd = Command::new("cargo");
-    cmd.args(["package", "--locked", "--target-dir"])
+    cmd.arg("package");
+    if lock_tracked(workspace) {
+        cmd.arg("--locked");
+    }
+    cmd.arg("--target-dir")
         .arg(target_dir)
         .current_dir(workspace);
     for p in packages {

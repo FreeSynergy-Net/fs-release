@@ -10,7 +10,7 @@ use anyhow::{bail, ensure, Context, Result};
 use semver::Version;
 
 use crate::allow::{list_tags, parse_allow, url_of, Source, TagInfo};
-use crate::publish::{git_out, package};
+use crate::publish::{git_out, lock_tracked, package};
 use crate::semver::{gate, work_for, Outcome, SemverArgs};
 
 /// The arguments of `scan`.
@@ -34,6 +34,9 @@ pub struct ScanArgs {
     /// `cargo-semver-checks` binary (pinned, checksum checked by the workflow). REQUIRED (r3, M2): without it a crate with a baseline cannot be checked, and then nothing is planned (RED).
     #[arg(long, required = true)]
     pub semver_checks: Option<PathBuf>,
+    /// `fs-release` binary for the source gates (`check-sources --kind library --mode block --allow <allow list>`). REQUIRED for a source repo WITHOUT a tracked `Cargo.lock` (a library, decision 8e): `cargo package` then runs without `--locked`, so the supply-chain rule must be checked here; without the binary such a tag is RED, never unchecked.
+    #[arg(long)]
+    pub sources_gate: Option<PathBuf>,
 }
 
 /// Result of a scan: how many crates are in the plan and the first problem (the scan stops there; earlier tags stay in the plan).
@@ -102,6 +105,26 @@ pub fn scan(a: &ScanArgs) -> Result<ScanReport> {
     Ok(report)
 }
 
+/// The source gates for a checkout without a tracked lock (the lock would otherwise carry the rule): `fs-release check-sources` in block mode; no binary or a finding is an error.
+fn source_gate(a: &ScanArgs, dir: &Path) -> Result<()> {
+    let Some(bin) = &a.sources_gate else {
+        bail!("no Cargo.lock is tracked (a library), so cargo package runs without --locked, and no --sources-gate binary was given: the source gates must run, not run is never green");
+    };
+    let out = std::process::Command::new(bin)
+        .args(["check-sources"])
+        .arg(dir)
+        .args(["--kind", "library", "--mode", "block", "--allow"])
+        .arg(&a.allow)
+        .output()
+        .context("cannot start the source gate")?;
+    ensure!(
+        out.status.success(),
+        "source gates red (no tracked Cargo.lock, so they carry the supply-chain rule):\n{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    Ok(())
+}
+
 fn scan_tag(
     a: &ScanArgs,
     s: &Source,
@@ -149,6 +172,9 @@ fn scan_tag(
     )
     .context("the tag commit is not on main of the source repo")?;
     git_out(&dir, &["checkout", "-q", "--detach", commit])?;
+    if !lock_tracked(&dir) {
+        source_gate(a, &dir)?;
+    }
     let files = package(
         &dir,
         &s.packages,
