@@ -71,6 +71,26 @@ pub fn list_runs(ctx: &Ctx, slug: &str) -> Result<Vec<Run>, Stop> {
     serde_json::from_str(&o.stdout).map_err(|e| Stop::red(format!("gh run list: bad answer ({e})")))
 }
 
+/// Every run of ONE commit (`--commit`, high limit): runs of the head are never pushed out of the window by newer runs of
+/// other commits.
+///
+/// # Errors
+/// As [`list_runs`].
+pub fn list_runs_of(ctx: &Ctx, slug: &str, sha: &str) -> Result<Vec<Run>, Stop> {
+    throttle(ctx);
+    let fields = "databaseId,workflowName,status,conclusion,headSha,headBranch";
+    let o = gh(
+        ctx,
+        &[
+            "run", "list", "--repo", slug, "--commit", sha, "--limit", "200", "--json", fields,
+        ],
+    )?;
+    if !o.ok() {
+        return Err(Stop::red(format!("gh run list: {}", o.first_error())));
+    }
+    serde_json::from_str(&o.stdout).map_err(|e| Stop::red(format!("gh run list: bad answer ({e})")))
+}
+
 /// First error line of the failed steps of a run (what the log says is wrong), or a fixed hint when there is none.
 ///
 /// # Errors

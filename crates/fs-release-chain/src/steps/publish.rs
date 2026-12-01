@@ -3,7 +3,6 @@
 use crate::git::{self, short};
 use crate::meta::{Meta, Reach, Risk};
 use crate::outcome::{Note, StepResult, Stop};
-use crate::steps::ci::verify_green;
 use crate::steps::{Frame, Step};
 
 /// Pushes the branch (never forced: a rejected push is red).
@@ -60,7 +59,8 @@ impl Step for MergeFf {
 
     fn run(&self, f: &Frame) -> StepResult {
         let t = &f.ctx.target;
-        verify_green(f)?;
+        // Same rule as `all-green`: no profile means the standard rule, skipped/neutral/cancelled are never green.
+        super::all_green::judge_head(f, None, false)?;
         let Some(base) = git::remote_branch(f.ctx, &t.repo_dir, &t.base)? else {
             return Err(Stop::red(format!(
                 "{} does not exist on the remote",
@@ -121,6 +121,8 @@ impl Step for Tag {
                 )))
             };
         }
+        // The first tag of a repo is never set on a guess, whatever way the step is started (also `step tag` alone).
+        super::first_tag::check(f)?;
         if git::remote_branch(f.ctx, &t.repo_dir, &t.base)?.as_deref() != Some(f.head) {
             return Err(Stop::red(format!(
                 "{} is not at {}: run merge-ff first",

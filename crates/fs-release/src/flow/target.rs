@@ -7,9 +7,6 @@ use fs_release_chain::ctx::Target;
 use fs_release_chain::origin::{configured_slug, now_secs};
 use fs_release_chain::sys::{Cmd, Runner};
 
-/// The folder of the runner whose proof the approval needs (the same default as `fs-release-chain --runner-dir`).
-const RUNNER_DIR: &str = "/srv/FreeSynergy/.scratch/api-runner";
-
 /// The target of a flow run. The approval folder and the audit log are the fixed ones of the chain: there is no way to
 /// point a run at other approvals.
 ///
@@ -64,7 +61,7 @@ pub fn build_target(
         catalog_slug: "FreeSynergy-Net/Catalog".into(),
         verdict: None,
         run_id: None,
-        runner_dir: PathBuf::from(RUNNER_DIR),
+        runner_dir: PathBuf::from(fs_release_chain::approval::RUNNER_DIR),
         head: None,
         first_chain_ok: false,
         now_secs: now_secs(),

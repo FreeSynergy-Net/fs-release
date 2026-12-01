@@ -24,6 +24,9 @@ pub struct Input<'a> {
     pub not_applicable: &'a [String],
     /// True when there is no `.fs/release.toml` and the standard rule applies.
     pub defaulted: bool,
+    /// `Some(branch)`: only runs ON that branch for exactly `head` count (the check of `main` after the fast-forward); the
+    /// evidence then says so. `None`: every run of the head (or of a tree-equal commit).
+    pub only_branch: Option<&'a str>,
 }
 
 /// One workflow with the run that counts for it.
@@ -68,6 +71,9 @@ fn pick(i: &Input) -> BTreeMap<String, Line> {
     let mut best: BTreeMap<String, Line> = BTreeMap::new();
     for r in i.runs {
         let own = r.head_sha == i.head;
+        if i.only_branch.is_some_and(|b| r.head_branch != b || !own) {
+            continue;
+        }
         if !own && !i.tree_equal.contains(&r.head_sha) {
             continue;
         }
@@ -93,8 +99,12 @@ fn render(i: &Input, lines: &[&Line], verdict: &str) -> String {
     } else {
         ".fs/release.toml"
     };
+    let name = i.only_branch.map_or_else(
+        || "all-green".to_string(),
+        |b| format!("all-green-main ({b})"),
+    );
     let mut out = format!(
-        "all-green {verdict}: {} head {}\nprofile: {profile}\n",
+        "{name} {verdict}: {} head {}\nprofile: {profile}\n",
         i.slug, i.head
     );
     for l in lines {

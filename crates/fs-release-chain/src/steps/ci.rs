@@ -169,53 +169,6 @@ fn optional_red(runs: &[Run], profile: &Profile) -> Result<(), Stop> {
     }
 }
 
-/// Asks GitHub now (one query) whether every required run of the head commit exists and is green. The run log is not asked.
-pub(super) fn verify_green(f: &Frame) -> Result<(), Stop> {
-    let t = &f.ctx.target;
-    let profile = Profile::load(f.ctx, f.head)?;
-    let filter = Filter {
-        sha: f.head.to_string(),
-        branch: Some(t.branch.clone()),
-        required: profile.required.clone(),
-        ..Filter::default()
-    };
-    let runs: Vec<Run> = gh::list_runs(f.ctx, &t.slug)?
-        .into_iter()
-        .filter(|r| filter.matches(r))
-        .collect();
-    for name in &profile.required {
-        let mine: Vec<&Run> = runs
-            .iter()
-            .filter(|r| r.workflow.eq_ignore_ascii_case(name))
-            .collect();
-        if mine.is_empty() {
-            return Err(Stop::red(format!(
-                "required run {name} not found for {} on GitHub",
-                short(f.head)
-            )));
-        }
-        if let Some(r) = mine.iter().find(|r| {
-            r.status != "completed"
-                || !matches!(r.conclusion.as_str(), "success" | "skipped" | "neutral")
-        }) {
-            return Err(Stop::red(format!(
-                "required run {name} #{} is {} {} on GitHub",
-                r.id, r.status, r.conclusion
-            )));
-        }
-    }
-    if let Some(r) = pending_optional(&runs, &profile) {
-        return Err(Stop::halt(
-            "ci-pending-optional",
-            format!(
-                "the not required run {} #{} to finish (or wait-ci again)",
-                r.workflow, r.id
-            ),
-        ));
-    }
-    optional_red(&runs, &profile)
-}
-
 /// Waits for the release run on the tag, then turns the draft into a (pre-)release.
 pub struct Release;
 

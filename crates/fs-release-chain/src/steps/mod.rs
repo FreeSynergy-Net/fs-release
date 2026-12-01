@@ -16,7 +16,7 @@ mod proof;
 mod publish;
 mod version;
 
-pub use all_green::AllGreen;
+pub use all_green::{AllGreen, AllGreenMain};
 pub use catalog::{Bump, Check, Sign, PROJECT_KEY_FPR};
 pub use ci::{Release, WaitCi};
 pub use first_tag::FirstTag;
