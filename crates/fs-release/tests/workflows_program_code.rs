@@ -16,9 +16,21 @@ fn the_job_installs_before_the_checkout_from_a_neutral_folder_with_an_explicit_t
     let job = &w["jobs"]["program-code"];
     assert!(job.is_mapping(), "job program-code");
     let steps = job["steps"].as_sequence().unwrap();
-    assert_eq!(steps.len(), 3, "install, checkout, call; nothing else");
-    // M1: the install is FIRST (no file of the caller exists yet), runs in the runner temp folder, and names the toolchain
-    let install = &steps[0];
+    assert_eq!(
+        steps.len(),
+        4,
+        "toolchain, install, checkout, call; nothing else"
+    );
+    // M1: the pinned toolchain (the one RUST_VERSION of fs-release, fixed by setup-rust through the environment) comes FIRST, then the install, both before any file of the caller exists;
+    // the install runs in the runner temp folder
+    let tc = &steps[0];
+    assert!(tc["uses"]
+        .as_str()
+        .unwrap()
+        .starts_with("FreeSynergy-Net/fs-release/actions/setup-rust@"));
+    assert_eq!(tc["with"]["toolchain"].as_str(), Some("pinned"));
+    assert_eq!(tc["with"]["cache"].as_str(), Some("false"));
+    let install = &steps[1];
     let run = install["run"].as_str().unwrap();
     assert!(run.contains(
         "cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev \"$REV\" --locked"
@@ -27,19 +39,24 @@ fn the_job_installs_before_the_checkout_from_a_neutral_folder_with_an_explicit_t
         install["working-directory"].as_str(),
         Some("${{ runner.temp }}")
     );
-    assert_eq!(install["env"]["RUSTUP_TOOLCHAIN"].as_str(), Some("stable"));
+    // no own toolchain choice in the job (the scanner of tests/packaging/gates.sh refuses `stable` and RUSTUP_TOOLCHAIN in a step): the pin is setup-rust's
+    let all = serde_norway::to_string(job).unwrap();
+    assert!(
+        !all.contains("RUSTUP_TOOLCHAIN") && !all.contains("stable"),
+        "{all}"
+    );
     // the context `job` is not allowed in the env of a job (actionlint): JOB is set in the env of the STEP, like the other jobs of check.yml
     assert_eq!(install["env"]["JOB"].as_str(), Some("${{ toJSON(job) }}"));
     assert!(
         job["env"].get("JOB").is_none(),
         "no job context in the job env"
     );
-    assert!(steps[1]["uses"]
+    assert!(steps[2]["uses"]
         .as_str()
         .unwrap()
         .starts_with("actions/checkout@"));
     // the call runs the installed binary and takes no input
-    let call = steps[2]["run"].as_str().unwrap();
+    let call = steps[3]["run"].as_str().unwrap();
     assert!(call.contains("check-program-code . --repo-id \"$REPO_ID\" --repo \"$REPO\""));
     assert!(call.contains("$RUNNER_TEMP/fspc/bin/fs-release"));
     assert!(

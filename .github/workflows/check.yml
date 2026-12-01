@@ -109,11 +109,14 @@ jobs:
       REPO_ID: ${{ github.repository_id }}
       REPO: ${{ github.repository }}
     steps:
-      # M1 (review): the command is installed BEFORE the checkout, from the runner temp folder, with an explicit toolchain: no file of the caller (rust-toolchain.toml with a `path`, .cargo/config.toml) can steer rustup or cargo.
+      # M1 (review): the command is installed BEFORE the checkout, from the runner temp folder, with the pinned toolchain (RUST_VERSION of fs-release, fixed by the environment through setup-rust, which beats any toolchain file): no file of the caller can steer rustup or cargo.
+      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@8d3d2ff7bc9b23255f8d27c1182490563c2fa7e4
+        with:
+          toolchain: pinned
+          cache: "false"
       - name: Install fs-release at the revision of this workflow file
         working-directory: ${{ runner.temp }}
         env:
-          RUSTUP_TOOLCHAIN: stable
           JOB: ${{ toJSON(job) }}
         run: |
           REV="$(printf '%s' "$JOB" | jq -r 'select(.workflow_repository == "FreeSynergy/fs-release" or .workflow_repository == "FreeSynergy-Net/fs-release") | .workflow_sha // empty')"
