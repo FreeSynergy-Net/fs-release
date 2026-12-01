@@ -12,12 +12,6 @@ pub fn covers(a: &str, b: &str) -> bool {
     a == b || (a.ends_with('/') && b.starts_with(a))
 }
 
-fn is_rust_source(path: &str) -> bool {
-    std::path::Path::new(path)
-        .extension()
-        .is_some_and(|x| x == "rs")
-}
-
 pub fn exceptions(s: &mut Sink, bp: &Blueprint) {
     let mains = s.view.main_files();
     let mut valid: Vec<(usize, &str)> = Vec::new();
@@ -72,11 +66,11 @@ pub fn exceptions(s: &mut Sink, bp: &Blueprint) {
     let mut files = s.view.unowned_files();
     files.sort();
     for f in files {
+        // a program is data (ADR 0086, CLAUDE.md section 12): code is red whatever an exception says; the rule is the one of `fs_program_rule` (also used by `fs-release check-program-code`)
+        if fs_program_rule::forbidden(&f, s.view.read(&f).as_deref()).is_some() {
+            s.err(Coded::new("code-in-program").with("path", f.as_str()));
+        }
         if !valid.iter().any(|(_, p)| covers(p, &f)) {
-            // a program is data (ADR 0086): hand-written Rust without an exception is code in the program, besides being unowned
-            if is_rust_source(&f) {
-                s.err(Coded::new("code-in-program").with("path", f.as_str()));
-            }
             s.err(Coded::new("file-unowned").with("path", f));
         }
     }

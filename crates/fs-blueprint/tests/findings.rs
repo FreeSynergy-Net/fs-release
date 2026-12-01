@@ -75,9 +75,9 @@ fn b3_every_finding_has_the_parameters_of_its_code_and_renders_in_both_languages
     }
 }
 
-/// Rule `code-in-program`: a hand-written `.rs` file without an exception is code in the program; other hand-written files and covered Rust are not.
+/// Rule `code-in-program` (CLAUDE.md section 12): every hand-written code file is code in the program, an `[[exception]]` over it does NOT change that (the rule is `fs_program_rule`, the one of `fs-release check-program-code`); other hand-written files are not code.
 #[test]
-fn a_hand_written_rust_file_without_an_exception_is_code_in_the_program() {
+fn a_hand_written_code_file_is_code_in_the_program_an_exception_over_it_does_not_help() {
     use support::{run_with, FakeView};
     let mut view = FakeView::standard().with_talk();
     view.unowned = vec![
@@ -94,8 +94,16 @@ fn a_hand_written_rust_file_without_an_exception_is_code_in_the_program() {
         .collect();
     assert_eq!(
         got,
-        ["code-in-program{path=crates/fs-tasks-core/src/extra.rs}"]
+        [
+            "code-in-program{path=crates/fs-tasks-core/src/extra.rs}",
+            "code-in-program{path=crates/fs-tasks-core/src/secret_guard.rs}"
+        ]
     );
+    // the exception covers secret_guard.rs: it is owned (no file-unowned) and still code
+    assert!(!r
+        .errors
+        .iter()
+        .any(|e| e.code == "file-unowned" && e.to_string().contains("secret_guard")));
     for f in r.errors.iter().filter(|e| e.code == "code-in-program") {
         assert!(f.conforms());
         assert_renders(f);

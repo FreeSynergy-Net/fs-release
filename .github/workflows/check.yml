@@ -100,6 +100,26 @@ jobs:
             exit 1
           fi
           echo "identity ok: $(grep -c . <<<"$hits") commit(s) in ${range_base:-(root of the branch)..}$tip, author and committer = FS_ALLOWED_IDENTITY"
+  # Gate `program-code` (a program repo holds no code, CLAUDE.md section 12), its OWN job like `identity`: only the checkout and the call, NO input of the caller (no mode to loosen: a repo that is not in the
+  # list of fs-release is blocked at once, a listed one is held to its numbers and its end date), no setup-rust, no cache, no apt, so no code of the caller has run when it looks. The command is built from the revision
+  # of THIS workflow file (`job.workflow_sha`), and so is the list (embedded in that revision, never read from the caller). A repo that is no program is green with the line `not a program`.
+  # Self test: crates/fs-release/tests/workflows_program_code.rs.
+  program-code:
+    runs-on: ${{ inputs.runs-on }}
+    env:
+      JOB: ${{ toJSON(job) }}
+      REPO_ID: ${{ github.repository_id }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Program code (fs-release check-program-code)
+        run: |
+          REV="$(printf '%s' "$JOB" | jq -r 'select(.workflow_repository == "FreeSynergy/fs-release" or .workflow_repository == "FreeSynergy-Net/fs-release") | .workflow_sha // empty')"
+          [[ "$REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::program-code runs only from a workflow file of fs-release (job.workflow_sha is not a full commit SHA)"; exit 2; }
+          cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fspc" fs-release
+          "$RUNNER_TEMP/fspc/bin/fs-release" check-program-code . --repo-id "$REPO_ID" --repo "$REPO"
   check:
     runs-on: ${{ inputs.runs-on }}
     needs: identity

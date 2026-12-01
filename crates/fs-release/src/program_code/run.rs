@@ -1,0 +1,240 @@
+//! Pattern: Facade (`fs-release check-program-code [dir] --repo-id N --repo NAME [--list FILE] [--list-ratchet]`: the gate "a program repo holds no code" over a checkout, one line per finding; rc 0 clean or within the list, rc 1 a finding, rc 2 bad input).
+//!
+//! The mode is not an input: a repo that is not in the list is blocked at once, a listed one is held to its numbers and its end date. The rule itself is `fs-program-rule`
+//! (the same predicate as `fs-blueprint check`, rule `code-in-program`); no `[[exception]]` is read here, because none counts (CLAUDE.md section 12).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use clap::Args;
+use fs_program_rule::is_bare_program_name;
+
+use super::legacy::{date_of, ratchet, List};
+use super::model::{Finding, Level, Signal};
+use super::scan::scan;
+
+/// Where the list lies in the checkout of fs-release (for the ratchet against `origin/main`).
+const LIST_PATH: &str = "data/program-code-legacy.toml";
+
+/// The gate `program-code`: no Rust source, no Cargo file and no Rust text in a program repo; the old stock is held by a list that may only shrink.
+#[derive(Args, Clone)]
+pub struct ProgramCodeArgs {
+    /// The checkout to scan (with `--list-ratchet`: a checkout of fs-release).
+    #[arg(default_value = ".")]
+    dir: PathBuf,
+    /// GitHub `repository_id` of the repo (context `github.repository_id`; the key of the list, stays when the repo is renamed).
+    #[arg(long)]
+    repo_id: Option<u64>,
+    /// Name of the repo (`NAME` or `OWNER/NAME`), for the name signal and the output.
+    #[arg(long)]
+    repo: Option<String>,
+    /// The list file (default: the list embedded in this fs-release revision, never one of the caller).
+    #[arg(long)]
+    list: Option<PathBuf>,
+    /// Compare the list with the one of `origin/main` (or `--baseline`): an entry may only shrink, end earlier or vanish; rc 1 when it grew.
+    #[arg(long)]
+    list_ratchet: bool,
+    /// The list to compare with, instead of `git show origin/main:data/program-code-legacy.toml` in `dir`.
+    #[arg(long, hide = true)]
+    baseline: Option<PathBuf>,
+    /// Day for the end date (`YYYY-MM-DD`), default today (UTC); for tests.
+    #[arg(long, hide = true)]
+    today: Option<String>,
+}
+
+/// The result of one check: the findings, the signals that make the repo a program, and the closing line.
+#[must_use]
+pub fn check(
+    dir: &Path,
+    repo_id: u64,
+    repo: &str,
+    list: &List,
+    today: &str,
+) -> (Vec<Finding>, Vec<Signal>, String) {
+    let signals = signals_of(dir, repo_id, repo, list);
+    if signals.is_empty() {
+        let line = format!("program-code: {repo} not a program (no scaffold.toml [program], not listed, name is no bare fs-<x>)");
+        return (Vec::new(), signals, line);
+    }
+    let counts = scan(dir);
+    let mut out: Vec<Finding> = counts
+        .unknown
+        .iter()
+        .map(|f| Finding::warn(f, "file-unknown: neither data of a program nor code"))
+        .collect();
+    let Some(e) = list.legacy_of(repo_id) else {
+        for (f, why) in &counts.forbidden {
+            out.push(Finding::red(f, why.reason()));
+        }
+        let line = if counts.forbidden.is_empty() {
+            format!("program-code: {repo} clean")
+        } else {
+            format!(
+                "program-code: {repo} not listed: {} forbidden file(s), {} line(s)",
+                counts.files(),
+                counts.lines
+            )
+        };
+        return (out, signals, line);
+    };
+    let (files, lines) = (counts.files(), counts.lines);
+    if files > e.max_files {
+        out.push(Finding::red(
+            "(repo)",
+            format!("{files} forbidden files, the list allows {}", e.max_files),
+        ));
+    }
+    if lines > e.max_lines {
+        out.push(Finding::red(
+            "(repo)",
+            format!(
+                "{lines} lines of forbidden files, the list allows {}",
+                e.max_lines
+            ),
+        ));
+    }
+    let end = date_of(e).unwrap_or_default();
+    if end.is_empty() || today > end.as_str() {
+        out.push(Finding::red(
+            "(repo)",
+            format!("the end date {end} of the old stock has passed (today {today})"),
+        ));
+    }
+    let line = if files == 0 {
+        out.push(Finding::warn(
+            "(repo)",
+            "no code left: the list entry can be removed",
+        ));
+        format!("program-code: {repo} clean")
+    } else {
+        format!(
+            "program-code: {repo} legacy files {files}/{} lines {lines}/{} end {end}",
+            e.max_files, e.max_lines
+        )
+    };
+    (out, signals, line)
+}
+
+fn signals_of(dir: &Path, repo_id: u64, repo: &str, list: &List) -> Vec<Signal> {
+    let mut s = Vec::new();
+    if let Ok(text) = fs::read_to_string(dir.join("scaffold.toml")) {
+        let program =
+            toml::from_str::<toml::Table>(&text).map_or(true, |t| t.contains_key("program"));
+        if program {
+            s.push(Signal::Scaffold);
+        }
+    } else if dir.join("scaffold.toml").exists() {
+        s.push(Signal::Scaffold);
+    }
+    if list.legacy_of(repo_id).is_some() {
+        s.push(Signal::Listed);
+    }
+    if is_bare_program_name(repo, &list.prefixes, &list.names) && !list.is_library(repo_id, repo) {
+        s.push(Signal::BareName);
+    }
+    s
+}
+
+/// Runs the command; the result is the exit code.
+#[must_use]
+pub fn run(a: &ProgramCodeArgs) -> i32 {
+    match go(a) {
+        Ok(rc) => rc,
+        Err(e) => {
+            eprintln!("fs-release check-program-code: {e}");
+            2
+        }
+    }
+}
+
+fn go(a: &ProgramCodeArgs) -> Result<i32, String> {
+    if !a.dir.is_dir() {
+        return Err(format!("{} is not a directory", a.dir.display()));
+    }
+    let list = List::load(a.list.as_deref())?;
+    if a.list_ratchet {
+        return ratchet_run(a, &list);
+    }
+    let (Some(id), Some(repo)) = (a.repo_id, a.repo.as_deref()) else {
+        return Err("--repo-id and --repo are required".into());
+    };
+    let today = match &a.today {
+        Some(t) => t.clone(),
+        None => today_utc(),
+    };
+    let (findings, signals, line) = check(&a.dir, id, repo, &list, &today);
+    if !signals.is_empty() {
+        let names: Vec<&str> = signals.iter().map(Signal::name).collect();
+        println!(
+            "program-code: {repo} is a program (signal: {})",
+            names.join(", ")
+        );
+    }
+    for f in &findings {
+        let tag = if f.level == Level::Red { "red" } else { "warn" };
+        println!("{tag}: [program-code] {}: {}", f.file, f.message);
+    }
+    println!("{line}");
+    Ok(i32::from(findings.iter().any(|f| f.level == Level::Red)))
+}
+
+fn ratchet_run(a: &ProgramCodeArgs, new: &List) -> Result<i32, String> {
+    let base_text = match &a.baseline {
+        Some(p) => fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?,
+        None => match git_show(&a.dir)? {
+            Some(t) => t,
+            None => {
+                println!("program-code: ratchet: no {LIST_PATH} on origin/main yet, first list");
+                return Ok(0);
+            }
+        },
+    };
+    let base = List::parse(&base_text).map_err(|e| format!("baseline: {e}"))?;
+    let rows = ratchet(&base, new);
+    for r in &rows {
+        println!("red: [program-code-ratchet] {r}");
+    }
+    println!("program-code: ratchet {} finding(s)", rows.len());
+    Ok(i32::from(!rows.is_empty()))
+}
+
+/// The list on `origin/main`; `None` when the file is not there (a first list), an error when git cannot answer at all.
+fn git_show(dir: &Path) -> Result<Option<String>, String> {
+    let have_main = Command::new("git")
+        .args(["rev-parse", "--verify", "-q", "origin/main^{commit}"])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("git: {e}"))?
+        .status
+        .success();
+    if !have_main {
+        return Err("origin/main not found (fetch it, never skip)".into());
+    }
+    let o = Command::new("git")
+        .args(["show", &format!("origin/main:{LIST_PATH}")])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    Ok(o.status
+        .success()
+        .then(|| String::from_utf8_lossy(&o.stdout).into_owned()))
+}
+
+/// Today in UTC as `YYYY-MM-DD` (civil date from days since 1970, no date crate).
+fn today_utc() -> String {
+    let days = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 86_400) as i64;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
