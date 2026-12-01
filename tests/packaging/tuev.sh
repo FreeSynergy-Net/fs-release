@@ -3,7 +3,7 @@
 # steps `test-<profile>` on the whole workspace, ONE block `tuev-maengel:` names every defect (stage, place, rc, art), a profile that is not defined is `nicht-gelaufen` (never green), rc 1 on any entry.
 # Two mutants (stop at the first red, a missing profile counted as green) must each turn a case red.
 TU="$T/tuev"; mkdir -p "$TU/scripts" "$TU/root/.config" "$TU/bin" "$TU/sysroot/lib/rustlib/x86_64-pc-windows-msvc" "$TU/configs"
-cp "$ROOT/scripts/gates.sh" "$ROOT/scripts/lib_gates_guard.sh" "$ROOT/scripts/lib_gates_list.sh" "$ROOT/scripts/identity-check" "$ROOT/scripts/test-gate.sh" "$ROOT/scripts/nextest.pin" "$TU/scripts/"
+cp "$ROOT/scripts/gates.sh" "$ROOT/scripts/lock-mode.sh" "$ROOT/scripts/lib_gates_guard.sh" "$ROOT/scripts/lib_gates_list.sh" "$ROOT/scripts/identity-check" "$ROOT/scripts/test-gate.sh" "$ROOT/scripts/nextest.pin" "$TU/scripts/"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TU/scripts/gates-lock.sh"; cp "$TU/scripts/gates-lock.sh" "$TU/scripts/gates-files.sh"; cp "$TU/scripts/gates-lock.sh" "$TU/scripts/licence-gate.sh"
 mkdir -p "$TU/root/src"; printf "#[cfg(windows)]\nfn w() {}\n" > "$TU/root/src/lib.rs"
 : > "$TU/scripts/check_rust_rules.py"; echo 1.0.0 > "$TU/RUST_VERSION"; cp "$ROOT/configs/nextest.toml" "$TU/configs/"
@@ -21,7 +21,7 @@ tuev_run() { # <gates.sh> [env...]: output in $TU/out, cargo calls in $TU/cargo.
 G="$TU/scripts/gates.sh"
 # 1. green case: all five profiles defined, windows target installed, shellcheck there
 rc=$(tuev_run "$G")
-if [ "$rc" = 0 ] && grep -q '^tuev-maengel: keine$' "$TU/out" && [ "$(grep -c '^gate test-[a-z]*: rc=0' "$TU/out")" = 5 ] && grep -q '^gate clippy-windows: rc=0' "$TU/out"; then pass "tuev: green case: five test-<profile> steps rc=0, clippy-windows ran, block says keine, rc 0"; else fail "tuev: green case (rc $rc)"; fi
+if [ "$rc" = 0 ] && grep -q '^tuev-maengel: keine$' "$TU/out" && [ "$(grep -c '^gate test-[a-z]*: rc=0' "$TU/out")" = 5 ] && grep -q '^gate clippy-windows: rc=0' "$TU/out"; then pass "tuev: green case: five test-<profile> steps rc=0, clippy-windows ran, block says keine, rc 0"; else fail "tuev: green case (rc $rc)"; head -n 12 "$TU/out" | sed "s/^/    out: /"; fi
 if [ "$(grep -c 'cargo nextest run .*--profile' "$TU/cargo.log")" = 5 ] && ! grep 'cargo nextest run' "$TU/cargo.log" | grep -q -- '-p '; then pass "tuev: the profile steps run on the whole workspace (no -p)"; else fail "tuev: the profile steps must run on the whole workspace"; fi
 # 2. a red step shows in the list and the later steps still run
 rc=$(tuev_run "$G" RED_FMT=1)
@@ -75,3 +75,9 @@ sed -i "/^gates_tuev_block/,/^}/s|'\\^gates-skipped: '|'^gates-skippedX: '|" "$T
 cmp -s "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh" && fail "tuev: mutant M6 not applied"
 if skipped_ok "$G"; then fail "tuev: MUTANT (gates-skipped not in the block) SURVIVED"; else pass "tuev: mutant (gates-skipped not in the block) turns the skipped case red"; fi
 mv "$TU/scripts/lib.orig" "$TU/scripts/lib_gates_list.sh"
+# library mode (no tracked Cargo.lock, no binary target): the profile steps run WITHOUT --locked (test-gate.sh drops it, FS_GATES_LOCK_MODE), the locked mode keeps it
+tuev_run "$G" >/dev/null
+if grep 'cargo nextest run .*--profile' "$TU/cargo.log" | grep -q -- '--locked' && ! grep -q 'LIBRARY MODE' "$TU/out"; then pass "tuev: locked mode: the profile steps keep --locked"; else fail "tuev: locked mode must keep --locked on the profile steps"; fi
+printf '[package]\nname = "demo"\nversion = "0.1.0"\n' > "$TU/root/Cargo.toml"; git -C "$TU/root" add -A; git -C "$TU/root" -c user.name=t -c user.email=t@t commit -qm lib
+tuev_run "$G" >/dev/null
+if grep -q 'LIBRARY MODE' "$TU/out" && [ "$(grep -c 'cargo nextest run .*--profile' "$TU/cargo.log")" -ge 4 ] && ! grep 'cargo nextest run' "$TU/cargo.log" | grep -q -- '--locked'; then pass "tuev: library mode: the test-<profile> steps run without --locked"; else fail "tuev: library mode must run the profile steps without --locked"; fi
