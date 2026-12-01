@@ -9,15 +9,21 @@ mod all_green;
 mod catalog;
 mod ci;
 mod head_ff;
+mod identity;
 mod local;
+mod proof;
 mod publish;
+mod version;
 
 pub use all_green::AllGreen;
 pub use catalog::{Bump, Check, Sign, PROJECT_KEY_FPR};
 pub use ci::{Release, WaitCi};
 pub use head_ff::HeadFf;
+pub use identity::Identity;
 pub use local::{Approval, Gates, Report};
+pub use proof::LsRemoteProof;
 pub use publish::{MergeFf, Push, Tag};
+pub use version::Version;
 
 /// What a command sees: the run context, the log, and the commit the branch head is at right now.
 pub struct Frame<'a> {

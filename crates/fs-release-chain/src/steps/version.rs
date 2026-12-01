@@ -1,0 +1,113 @@
+//! Pattern: Specification – one fact, three places: the release version (`--version`, tag `v<version>`) is the version in
+//! `Cargo.toml`, in the `Cargo.lock` entry of that crate (where a lock is committed) and in the first `CHANGELOG.md` heading.
+//! Everything is read from the checked commit, never from the working tree.
+
+use crate::git::{self, short};
+use crate::meta::{Meta, Reach, Risk};
+use crate::outcome::{Note, StepResult, Stop};
+use crate::steps::{Frame, Step};
+
+/// Version of the crate = tag without `v`.
+pub struct Version;
+
+/// The file at the commit, or `None` when it is not there.
+fn at(f: &Frame, path: &str) -> Result<Option<String>, Stop> {
+    let t = &f.ctx.target;
+    let o = git::raw(f.ctx, &t.repo_dir, &["show", &format!("{}:{path}", f.head)])?;
+    Ok(o.ok().then_some(o.stdout))
+}
+
+/// `(name, version)` of the root crate of a `Cargo.toml`; `version.workspace = true` takes `[workspace.package]`.
+fn root_crate(text: &str) -> Result<(Option<String>, String), String> {
+    let doc: toml::Table = text.parse().map_err(|e| format!("Cargo.toml: {e}"))?;
+    let pkg = doc.get("package").and_then(toml::Value::as_table);
+    let ws = doc
+        .get("workspace")
+        .and_then(|w| w.get("package"))
+        .and_then(|p| p.get("version"))
+        .and_then(toml::Value::as_str);
+    let own = pkg
+        .and_then(|p| p.get("version"))
+        .and_then(toml::Value::as_str);
+    let name = pkg
+        .and_then(|p| p.get("name"))
+        .and_then(toml::Value::as_str);
+    own.or(ws)
+        .map(|v| (name.map(str::to_string), v.to_string()))
+        .ok_or_else(|| {
+            "Cargo.toml has no [package] version and no [workspace.package] version".into()
+        })
+}
+
+/// The version in the first `## ` heading of a changelog (`## [0.0.9] - date`, `## v0.0.9`, `## 0.0.9`).
+fn first_heading(text: &str) -> Option<String> {
+    let h = text.lines().find_map(|l| l.strip_prefix("## "))?;
+    let h = h.trim_start_matches('[').trim_start_matches('v');
+    Some(
+        h.split(|c: char| c.is_whitespace() || c == ']')
+            .next()?
+            .to_string(),
+    )
+}
+
+/// The version of `name` in a `Cargo.lock`.
+fn lock_version(text: &str, name: &str) -> Option<String> {
+    let doc: toml::Table = text.parse().ok()?;
+    let pkgs = doc.get("package")?.as_array()?;
+    pkgs.iter().find_map(|p| {
+        (p.get("name")?.as_str()? == name)
+            .then(|| p.get("version")?.as_str().map(str::to_string))
+            .flatten()
+    })
+}
+
+impl Step for Version {
+    fn meta(&self) -> Meta {
+        Meta {
+            name: "version",
+            risk: Risk::View,
+            reach: Reach::Local,
+            preview: "It is checked that the version in Cargo.toml, Cargo.lock and the CHANGELOG heading of {{sha}} is {{version}}, the tag without v.",
+            undo: "none",
+        }
+    }
+
+    fn run(&self, f: &Frame) -> StepResult {
+        let want = &f.ctx.target.version;
+        if want.is_empty() || want.starts_with('v') {
+            return Err(Stop::red(format!(
+                "version: {want:?} is not a version without v"
+            )));
+        }
+        let red = |m: String| Stop::red(format!("version: {m}"));
+        let Some(cargo) = at(f, "Cargo.toml")? else {
+            return Err(red(format!("no Cargo.toml at {}", short(f.head))));
+        };
+        let (name, have) = root_crate(&cargo).map_err(red)?;
+        if &have != want {
+            return Err(red(format!("Cargo.toml says {have}, the tag is v{want}")));
+        }
+        if let (Some(lock), Some(n)) = (at(f, "Cargo.lock")?, name.as_deref()) {
+            let l = lock_version(&lock, n);
+            if l.as_deref() != Some(want.as_str()) {
+                return Err(red(format!(
+                    "Cargo.lock has {n} {}, the tag is v{want}",
+                    l.as_deref().unwrap_or("not at all")
+                )));
+            }
+        }
+        if let Some(log) = at(f, "CHANGELOG.md")? {
+            let h = first_heading(&log);
+            if h.as_deref() != Some(want.as_str()) {
+                return Err(red(format!(
+                    "first CHANGELOG heading is {}, the tag is v{want}",
+                    h.as_deref().unwrap_or("missing")
+                )));
+            }
+        }
+        Ok(Note::text(format!(
+            "version {want} = tag v{want} at {}",
+            short(f.head)
+        )))
+    }
+}
