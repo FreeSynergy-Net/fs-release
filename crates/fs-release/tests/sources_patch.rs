@@ -81,7 +81,9 @@ fn the_command_warns_by_default_blocks_on_request_and_is_off_when_off() {
     assert_eq!(cmd(d.path(), &[]), 0, "default mode is warn: rc 0");
     assert_eq!(cmd(d.path(), &["--mode", "block"]), 1);
     assert_eq!(cmd(d.path(), &["--mode", "off"]), 0);
-    let good = tree(&[("Cargo.toml", &manifest("[dependencies]\nserde = \"1\""))]);
+    // a library is also checked by gate 4 (`publish`), so the clean one carries the field and a target
+    let body = "publish = [\"freesynergy\"]\n\n[dependencies]\nserde = \"1\"";
+    let good = tree(&[("Cargo.toml", &manifest(body)), ("src/lib.rs", "")]);
     assert_eq!(cmd(good.path(), &["--mode", "block"]), 0);
 }
 

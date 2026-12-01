@@ -112,6 +112,9 @@ fn the_command_takes_the_list_by_option_and_refuses_a_bad_one() {
     ]);
     let d = tree(&[
         ("Cargo.lock", &lock_text),
+        // gate 4 also looks at the workspace: a clean one
+        ("Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = [\"freesynergy\"]\n"),
+        ("src/lib.rs", ""),
         ("allow.txt", ALLOW),
         ("bad.txt", "oops"),
     ]);

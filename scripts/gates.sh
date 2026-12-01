@@ -132,6 +132,7 @@ nachpruefung_raw() {
     rust-rules) echo "python3 -I {SCRIPTS}/check_rust_rules.py {ROOT}" ;;
     lock) echo "bash {SCRIPTS}/gates-lock.sh {ROOT}" ;;
     sources) echo "bash {SCRIPTS}/sources-gate.sh {ROOT}" ;;
+    package-line) echo "bash {SCRIPTS}/package-line.sh {ROOT}" ;;
     files) echo "bash {SCRIPTS}/gates-files.sh {ROOT}" ;;
     licence) echo "bash {SCRIPTS}/licence-gate.sh {ROOT}" ;;
     identity) echo "bash {SCRIPTS}/identity-check {ROOT}" ;;
@@ -245,7 +246,7 @@ else
   step rust-rules rule python3 -I "$rules" "$root"
   # lock check: one source per shared library in every Cargo.lock (warning first, error later: switch `strict`); own file, so it has a test.
   step lock error bash "$here/gates-lock.sh" "$root"
-  if [ "$FS_GATES_LOCK_MODE" = library ]; then step sources error bash "$here/sources-gate.sh" "$root"; fi
+  if [ "$FS_GATES_LOCK_MODE" = library ]; then step sources error bash "$here/sources-gate.sh" "$root"; step package-line error bash "$here/package-line.sh" "$root"; fi
   # yaml-check and the workflows/ schema check: own file, so the evaluation of their exit codes has a test.
   step files error bash "$here/gates-files.sh" "$root"
   if [ -z "$data_mode" ]; then

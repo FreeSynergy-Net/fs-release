@@ -1,0 +1,78 @@
+//! Pattern: Specification (gate 4: every publishable package of the workspace names the registry `freesynergy` and no other: `publish = ["freesynergy"]`; the packages are read from `cargo metadata --no-deps`).
+//!
+//! Cause: without the field cargo builds no local overlay for `cargo package -p a -p b` ("no matching package named `a` found"), so fs-components v0.1.1 failed only at the TAG (fs-crates run 46664472510).
+//! `publish = false` (metadata: `[]`) is not publishable and not asked for; no field (metadata: `null`, any registry) and any other registry (`["crates-io"]`) are red.
+
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::Value;
+
+use super::model::{Finding, Gate};
+
+/// The registry every publishable package of a library must name.
+pub(crate) const REGISTRY_NAME: &str = "freesynergy";
+
+/// Findings of gate 4 for the workspace at `dir`. A `cargo metadata` that cannot be run or read is ONE finding (red), never "no packages".
+pub(crate) fn check_publish(dir: &Path) -> Vec<Finding> {
+    let out = Command::new("cargo")
+        .args(["metadata", "--no-deps", "--format-version", "1"])
+        .current_dir(dir)
+        .output();
+    match out {
+        Ok(o) if o.status.success() => findings_of(&String::from_utf8_lossy(&o.stdout), dir),
+        Ok(o) => vec![unreadable(&format!(
+            "`cargo metadata` failed ({}): {}",
+            o.status,
+            String::from_utf8_lossy(&o.stderr).trim()
+        ))],
+        Err(e) => vec![unreadable(&format!(
+            "`cargo metadata` cannot be started: {e}"
+        ))],
+    }
+}
+
+fn unreadable(why: &str) -> Finding {
+    Finding::new(
+        Gate::Publish,
+        "Cargo.toml",
+        format!("the packages cannot be listed, so `publish` is not checked: {why}"),
+    )
+}
+
+/// Findings from the JSON text of `cargo metadata --no-deps --format-version 1` (`root` is stripped from the manifest paths).
+#[must_use]
+pub fn findings_of(json: &str, root: &Path) -> Vec<Finding> {
+    let doc: Value = match serde_json::from_str(json) {
+        Ok(d) => d,
+        Err(e) => return vec![unreadable(&format!("the metadata is no JSON: {e}"))],
+    };
+    let Some(pkgs) = doc.get("packages").and_then(Value::as_array) else {
+        return vec![unreadable("the metadata has no `packages` list")];
+    };
+    pkgs.iter().filter_map(|p| one(p, root)).collect()
+}
+
+fn one(pkg: &Value, root: &Path) -> Option<Finding> {
+    let name = pkg.get("name")?.as_str()?;
+    let manifest = pkg.get("manifest_path").and_then(Value::as_str)?;
+    let rel = Path::new(manifest)
+        .strip_prefix(root)
+        .map_or_else(|_| manifest.to_string(), |r| r.display().to_string());
+    let want = format!("publish = [\"{REGISTRY_NAME}\"]");
+    match pkg.get("publish") {
+        // `publish = false` is `[]`: not publishable, nothing to ask for
+        Some(Value::Array(a)) if a.is_empty() => None,
+        Some(Value::Array(a)) if a.len() == 1 && a[0].as_str() == Some(REGISTRY_NAME) => None,
+        Some(Value::Array(a)) => Some(Finding::new(
+            Gate::Publish,
+            &rel,
+            format!("package `{name}` has `publish = {}`: put `{want}` under [package] in {rel}", Value::Array(a.clone())),
+        )),
+        _ => Some(Finding::new(
+            Gate::Publish,
+            &rel,
+            format!("package `{name}` has no `publish` field (any registry): put `{want}` under [package] in {rel}; without it `cargo package -p ...` builds no local overlay (\"no matching package named `{name}` found\")"),
+        )),
+    }
+}
