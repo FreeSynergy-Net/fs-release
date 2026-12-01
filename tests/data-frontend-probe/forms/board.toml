@@ -1,0 +1,23 @@
+# the forms description of the demo program: the head of the exchange form, the contract it needs and the title in both languages
+schema = 3
+kind = "frontend"
+id = "board"
+extends = "net.freesynergy.Probe"
+exec = "fs-forms-run"
+title = "probe-title"
+
+[[requires]]
+elem = "requires:1"
+contract = "people@>=0.1, <0.2"
+
+[[message]]
+elem = "message:probe-title/en"
+key = "probe-title"
+lang = "en"
+text = "Probe"
+
+[[message]]
+elem = "message:probe-title/de"
+key = "probe-title"
+lang = "de"
+text = "Probe"

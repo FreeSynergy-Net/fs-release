@@ -1,0 +1,42 @@
+schema = 2
+
+[program]
+name = "probe"
+version = "0.1.1"
+skeleton = "0.1.0"
+capability = "people"
+summary = { en = "A probe program", de = "Ein Probe-Programm" }
+description = { en = "Only here to prove the release path of a data package with a frontend.", de = "Nur da, um den Release-Weg eines data-Pakets mit frontend zu belegen." }
+categories = ["Office"]
+
+[contract]
+version = "0.1"
+id = "0xc04d258971543411"
+provides = [{ contract = "people.persons", version = "0.1" }]
+
+[ci]
+release = "6d7cf265e6ed5cc94e529a17d4bec5b60afcb494"
+
+[[module]]
+name = "board"
+kind = "component"
+version = "0.0.29"
+
+[[type]]
+name = "Thing"
+standard = "https://www.rfc-editor.org/rfc/rfc9553#section-2"
+envelope = "Profile"
+media_type = "application/jscontact+json"
+label = { en = "Thing", de = "Ding" }
+
+[[type.field]]
+name = "uid"
+basic = "text"
+standard = "https://www.rfc-editor.org/rfc/rfc9553#section-2.1.9"
+label = { en = "Identifier", de = "Kennung" }
+
+[[frontend]]
+standard = "board"
+layout = "forms/board.toml"
+covers = "all"
+recommended = true

@@ -167,6 +167,28 @@ jobs:
           cache-key: requires-from-pin
       - run: bash tests/module-probe/requires-from-pin.sh
 
+  # The release path of kind `data` WITH a frontend BEFORE the tag (N1b, review r3 "caller probe"): the REAL plan.py, package.sh and fs-blueprint of THIS branch on tests/data-frontend-probe;
+  # two RPM (program + frontend), read back with rpm -qp, then unowned-dirs.sh of FreeSynergy-Net/Repository on exactly these two RPM + freesynergy-filesystem. The dnf part is tests/data-frontend-probe/container.sh (local, podman).
+  data-frontend-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: FreeSynergy-Net/fs-release/actions/setup-rust@0e9fbb1bae70d70123a21825c6fd0b9e4146498d
+        with:
+          toolchain: pinned
+          cache-key: data-frontend-probe
+      - name: rpm tool, fs-blueprint of this branch, the Repository scripts (read only, no secrets)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm
+          cargo build -p fs-blueprint --locked --bin fs-blueprint
+          echo "$PWD/target/debug" >> "$GITHUB_PATH"
+          git clone --depth 1 https://github.com/FreeSynergy-Net/Repository.git "$RUNNER_TEMP/repository"
+      - name: kind data with a recommended frontend for real (plan.py, package.sh, fs-blueprint, rpm -qp, unowned-dirs.sh)
+        run: REPOSITORY_DIR="$RUNNER_TEMP/repository" bash tests/data-frontend-probe/run.sh
+
   # The commands of the README run WORD FOR WORD (scripts/readme-run.sh reads the block after `<!-- readme-run -->`): install from the tag into a work
   # folder, copy examples/leer, `new` with the catalog that comes with the command (no --catalog), `check --repo`. A wrong README line or an invalid example is red.
   # On a BRANCH the README commands run against the checkout (READMERUN_INSTALL=path: `cargo install --locked --path crates/fs-blueprint` instead of the tag):
