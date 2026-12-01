@@ -100,9 +100,8 @@ jobs:
             exit 1
           fi
           echo "identity ok: $(grep -c . <<<"$hits") commit(s) in ${range_base:-(root of the branch)..}$tip, author and committer = FS_ALLOWED_IDENTITY"
-  # Gate `program-code` (a program repo holds no code, CLAUDE.md section 12), its OWN job like `identity`: only the checkout and the call, NO input of the caller (no mode to loosen: a repo that is not in the
-  # list of fs-release is blocked at once, a listed one is held to its numbers and its end date), no setup-rust, no cache, no apt, so no code of the caller has run when it looks. The command is built from the revision
-  # of THIS workflow file (`job.workflow_sha`), and so is the list (embedded in that revision, never read from the caller). A repo that is no program is green with the line `not a program`.
+  # Gate `program-code` (a program repo holds no code, CLAUDE.md section 12), its OWN job like `identity`: no input of the caller can loosen it (a repo that is not in the list of fs-release is blocked at once, a listed one is held to its numbers).
+  # The command and the list come from the revision of THIS workflow file (`job.workflow_sha`), never from the caller; the install runs before the checkout. A repo that is no program is green with the line `not a program`.
   # Self test: crates/fs-release/tests/workflows_program_code.rs.
   program-code:
     runs-on: ${{ inputs.runs-on }}

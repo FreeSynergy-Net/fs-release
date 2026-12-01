@@ -5,12 +5,10 @@
 
 mod content;
 mod forbidden;
-mod known;
 mod name;
 #[cfg(test)]
 mod tests_rule;
 
 pub use content::looks_like_rust;
-pub use forbidden::{forbidden, forbidden_by_path, Forbidden};
-pub use known::is_known_data;
+pub use forbidden::{forbidden, forbidden_by_bytes, forbidden_by_path, Forbidden};
 pub use name::is_bare_program_name;

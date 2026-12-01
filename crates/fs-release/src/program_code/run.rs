@@ -1,17 +1,17 @@
 //! Pattern: Facade (`fs-release check-program-code [dir] --repo-id N --repo NAME [--list FILE] [--list-ratchet]`: the gate "a program repo holds no code" over a checkout, one line per finding; rc 0 clean or within the list, rc 1 a finding, rc 2 bad input).
 //!
-//! The mode is not an input: a repo that is not in the list is blocked at once, a listed one is held to its numbers (a passed end date is only a note, the old stock is replaced). The rule itself is `fs-program-rule`
+//! The mode is not an input: a repo that is not in the list is blocked at once, a listed one is held to its numbers. The rule itself is `fs-program-rule`
 //! (the same predicate as `fs-blueprint check`, rule `code-in-program`); no `[[exception]]` is read here, because none counts (CLAUDE.md section 12).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Args;
 use fs_program_rule::is_bare_program_name;
 
-use super::legacy::{date_of, ratchet, List};
+use super::kinds::Kinds;
+use super::legacy::{ratchet, List};
 use super::model::{Finding, Level, Signal};
 use super::scan::scan;
 
@@ -33,15 +33,12 @@ pub struct ProgramCodeArgs {
     /// The list file (default: the list embedded in this fs-release revision, never one of the caller).
     #[arg(long)]
     list: Option<PathBuf>,
-    /// Compare the list with the one of `origin/main` (or `--baseline`): an entry may only shrink, end earlier or vanish; rc 1 when it grew.
+    /// Compare the list with the one of `origin/main` (or `--baseline`): an entry may only shrink or vanish; rc 1 when it grew.
     #[arg(long)]
     list_ratchet: bool,
     /// The list to compare with, instead of `git show origin/main:data/program-code-legacy.toml` in `dir`.
     #[arg(long, hide = true)]
     baseline: Option<PathBuf>,
-    /// Day for the end date (`YYYY-MM-DD`), default today (UTC); for tests.
-    #[arg(long, hide = true)]
-    today: Option<String>,
 }
 
 /// The result of one check: the findings, the signals that make the repo a program, and the closing line.
@@ -51,19 +48,26 @@ pub fn check(
     repo_id: u64,
     repo: &str,
     list: &List,
-    today: &str,
 ) -> (Vec<Finding>, Vec<Signal>, String) {
     let signals = signals_of(dir, repo_id, repo, list);
     if signals.is_empty() {
         let line = format!("program-code: {repo} not a program (no scaffold.toml [program], not listed, name is no bare fs-<x>)");
         return (Vec::new(), signals, line);
     }
-    let counts = scan(dir);
-    let mut out: Vec<Finding> = counts
-        .unknown
-        .iter()
-        .map(|f| Finding::warn(f, "file-unknown: neither data of a program nor code"))
-        .collect();
+    let counts = scan(dir, &Kinds::embedded());
+    let mut out: Vec<Finding> = Vec::new();
+    if !counts.unknown.is_empty() {
+        let shown: Vec<&str> = counts.unknown.iter().take(30).map(String::as_str).collect();
+        out.push(Finding::warn(
+            "(repo)",
+            format!(
+                "file-unknown (a hint, not red): {} file(s) are neither a known kind of data nor code: {}{}",
+                counts.unknown.len(),
+                shown.join(", "),
+                if counts.unknown.len() > shown.len() { ", ..." } else { "" }
+            ),
+        ));
+    }
     out.extend(
         counts
             .unreadable
@@ -101,17 +105,6 @@ pub fn check(
             ),
         ));
     }
-    let end = date_of(e).unwrap_or_default();
-    // the old stock is replaced, not ended by date: a passed end is only a note (user decision 01.12.)
-    if !end.is_empty() && today > end.as_str() {
-        out.push(Finding::warn(
-            "(repo)",
-            format!(
-                "the end date {end} has passed (today {today}); replaced_by = \"{}\"; the code is still held to its numbers",
-                e.replaced_by
-            ),
-        ));
-    }
     let line = if files == 0 {
         out.push(Finding::warn(
             "(repo)",
@@ -120,7 +113,7 @@ pub fn check(
         format!("program-code: {repo} clean")
     } else {
         format!(
-            "program-code: {repo} legacy files {files}/{} lines {lines}/{} end {end}",
+            "program-code: {repo} legacy files {files}/{} lines {lines}/{}",
             e.max_files, e.max_lines
         )
     };
@@ -170,11 +163,7 @@ fn go(a: &ProgramCodeArgs) -> Result<i32, String> {
     let (Some(id), Some(repo)) = (a.repo_id, a.repo.as_deref()) else {
         return Err("--repo-id and --repo are required".into());
     };
-    let today = match &a.today {
-        Some(t) => t.clone(),
-        None => today_utc(),
-    };
-    let (findings, signals, line) = check(&a.dir, id, repo, &list, &today);
+    let (findings, signals, line) = check(&a.dir, id, repo, &list);
     if !signals.is_empty() {
         let names: Vec<&str> = signals.iter().map(Signal::name).collect();
         println!(
@@ -255,24 +244,4 @@ fn git_show(dir: &Path) -> Result<Option<String>, String> {
             String::from_utf8_lossy(&o.stderr).trim()
         ))
     }
-}
-
-/// Today in UTC as `YYYY-MM-DD` (civil date from days since 1970, no date crate).
-fn today_utc() -> String {
-    let days = i64::try_from(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() / 86_400),
-    )
-    .unwrap_or(0);
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
 }

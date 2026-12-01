@@ -8,23 +8,22 @@ use fs_release::program_code::{check, ratchet, Level, List};
 use pcode::*;
 
 #[test]
-fn ratchet_lets_it_shrink_and_end_earlier_and_vanish() {
+fn ratchet_lets_it_shrink_and_vanish() {
     let base = list();
     let better = changed(|t| {
         t.replace("max_files = 3", "max_files = 2")
             .replace("max_lines = 10", "max_lines = 5")
-            .replace("2027-01-31", "2026-12-31")
     });
-    assert!(ratchet(&base, &better).is_empty());
+    assert_eq!(ratchet(&base, &better), Vec::<String>::new());
     let gone = changed(|t| t.split("[[legacy]]").next().unwrap().to_string());
-    assert!(ratchet(&base, &gone).is_empty());
-    assert!(ratchet(&base, &base).is_empty());
+    assert_eq!(ratchet(&base, &gone), Vec::<String>::new());
+    assert_eq!(ratchet(&base, &base), Vec::<String>::new());
 }
 
 #[test]
 fn mutant_ratchet_is_red_for_higher_later_new_and_loosened() {
     let base = list();
-    let cases: [(&str, List); 6] = [
+    let cases: [(&str, List); 5] = [
         (
             "files",
             changed(|t| t.replace("max_files = 3", "max_files = 4")),
@@ -33,11 +32,10 @@ fn mutant_ratchet_is_red_for_higher_later_new_and_loosened() {
             "lines",
             changed(|t| t.replace("max_lines = 10", "max_lines = 11")),
         ),
-        ("end", changed(|t| t.replace("2027-01-31", "2027-02-01"))),
         (
             "new legacy",
             changed(|t| {
-                format!("{t}\n[[legacy]]\nrepo = \"o/n\"\nrepository_id = 5\nmax_files = 1\nmax_lines = 1\nend = 2026-12-31\n")
+                format!("{t}\n[[legacy]]\nrepo = \"o/n\"\nrepository_id = 5\nmax_files = 1\nmax_lines = 1\n")
             }),
         ),
         (
@@ -56,19 +54,42 @@ fn mutant_ratchet_is_red_for_higher_later_new_and_loosened() {
 }
 
 #[test]
-fn the_shipped_list_parses_every_end_is_a_plain_date_and_ratchets_against_itself() {
+fn the_shipped_list_parses_has_no_end_field_and_ratchets_against_itself() {
     let text = include_str!("../../../data/program-code-legacy.toml");
     let l = List::parse(text).unwrap();
-    assert!(!l.legacy.is_empty());
-    assert!(ratchet(&l, &l).is_empty());
-    for e in &l.legacy {
-        assert!(e.repository_id > 0, "{}", e.repo);
-    }
-    // the end dates are placeholders set by 8e / the user, not by the worker
-    assert_eq!(
-        text.matches("end = 2027-01-31 # VORLÄUFIG").count(),
-        l.legacy.len()
+    assert_eq!(l.legacy.len(), 29);
+    assert_eq!(ratchet(&l, &l), Vec::<String>::new());
+    assert!(
+        !text.contains("end =") && !text.contains("VORLÄUFIG"),
+        "no end date, no placeholder"
     );
+    let open: Vec<&str> = l
+        .legacy
+        .iter()
+        .filter(|e| e.repository_id == 0)
+        .map(|e| e.repo.as_str())
+        .collect();
+    assert_eq!(
+        open.len(),
+        9,
+        "ids still open (no such repository on GitHub): {open:?}"
+    );
+    // id 0 never matches a CI run
+    assert!(l.legacy_of(0).is_none());
+    for e in l.legacy.iter().filter(|e| e.repository_id != 0) {
+        assert!(l.legacy_of(e.repository_id).is_some(), "{}", e.repo);
+    }
+}
+
+#[test]
+fn ratchet_matches_an_entry_without_an_id_by_its_name() {
+    let base = changed(|t| t.replace("repository_id = 777", "repository_id = 0"));
+    assert_eq!(ratchet(&base, &base), Vec::<String>::new());
+    let grown = changed(|t| {
+        t.replace("repository_id = 777", "repository_id = 0")
+            .replace("max_files = 3", "max_files = 4")
+    });
+    assert_eq!(ratchet(&base, &grown).len(), 1);
 }
 
 #[test]
@@ -116,7 +137,7 @@ fn an_unreadable_folder_or_file_is_never_green_rc_2() {
     )
     .unwrap();
     let readable = fs::read_dir(d.path().join("sealed")).is_ok();
-    let (f, _, _) = check(d.path(), ID, "FreeSynergy-Net/fs-clean", &list(), TODAY);
+    let (f, _, _) = check(d.path(), ID, "FreeSynergy-Net/fs-clean", &list());
     let (code, out) = cli(&[
         &d.path().to_string_lossy(),
         "--repo-id",
