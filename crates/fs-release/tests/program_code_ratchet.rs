@@ -1,11 +1,11 @@
 //! Pattern: none (test). Gate `program-code`, the list and its ratchet, the command with its rc, the `git show` branch, unreadable files.
 
-mod support;
+mod pcode;
 
 use std::fs;
 
 use fs_release::program_code::{check, ratchet, Level, List};
-use support::pcode::*;
+use pcode::*;
 
 #[test]
 fn ratchet_lets_it_shrink_and_end_earlier_and_vanish() {

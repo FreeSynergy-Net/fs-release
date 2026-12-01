@@ -198,15 +198,13 @@ fn go(a: &ProgramCodeArgs) -> Result<i32, String> {
 }
 
 fn ratchet_run(a: &ProgramCodeArgs, new: &List) -> Result<i32, String> {
-    let base_text = match &a.baseline {
-        Some(p) => fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?,
-        None => match git_show(&a.dir)? {
-            Some(t) => t,
-            None => {
-                println!("program-code: ratchet: no {LIST_PATH} on origin/main yet, first list");
-                return Ok(0);
-            }
-        },
+    let base_text = if let Some(p) = &a.baseline {
+        fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?
+    } else if let Some(t) = git_show(&a.dir)? {
+        t
+    } else {
+        println!("program-code: ratchet: no {LIST_PATH} on origin/main yet, first list");
+        return Ok(0);
     };
     let base = List::parse(&base_text).map_err(|e| format!("baseline: {e}"))?;
     let rows = ratchet(&base, new);
@@ -261,9 +259,12 @@ fn git_show(dir: &Path) -> Result<Option<String>, String> {
 
 /// Today in UTC as `YYYY-MM-DD` (civil date from days since 1970, no date crate).
 fn today_utc() -> String {
-    let days = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() / 86_400) as i64;
+    let days = i64::try_from(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() / 86_400),
+    )
+    .unwrap_or(0);
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
