@@ -12,7 +12,9 @@ a=("$@")
 for ((i = 0; i < ${#a[@]}; i++)); do
   case "${a[i]}" in --out) out=${a[i+1]} ;; --pkg-version) ver=${a[i+1]} ;; --arch) arch=${a[i+1]} ;; --name) name=${a[i+1]} ;; --binary) bin=${a[i+1]} ;; esac
 done
-if [[ "$2" == module ]]; then : > "$out/fs-module-$name-${ver/\~/-}-1.$arch.rpm"; else : > "$out/fs-tasks-${STUB_BPVER:-0.0.4}-1.noarch.rpm"; fi
+if [[ "$2" == module ]]; then : > "$out/fs-module-$name-${ver/\~/-}-1.$arch.rpm"
+elif [[ "$2" == frontend ]]; then : > "$out/fs-frontend-tasks-board-${STUB_FVER:-${STUB_BPVER:-0.0.4}}-1.noarch.rpm"
+else : > "$out/fs-tasks-${STUB_BPVER:-0.0.4}-1.noarch.rpm"; fi
 STUB
 chmod +x "$T/bin/fs-blueprint"
 
@@ -68,6 +70,43 @@ check_has "kinds: data uses package rpm" "$out" "fs-blueprint package rpm scaffo
 check_lacks "kinds: data never calls cargo" "$out" "cargo "
 check_has "kinds: data RPM in dist" "$out" "fs-tasks-0.1.1-1.noarch.rpm"
 out=$(STUB_BPVER=9.9.9 run_kind "$T/none" "$dplan"); KRC=$(cat "$T/krc"); [[ $KRC -ne 0 ]] && pass "kinds: data RPM of another version than the tag fails" || fail "kinds: version mismatch must fail"
+
+# N1b: more than one package per repo. scaffold.toml with [[frontend]] -> `package frontend` runs AFTER `package rpm`, both RPMs stay in dist, ALL of the tag version
+mkdir -p "$T/fe"; printf '[[frontend]]\nstandard = "board"\n' > "$T/fe/scaffold.toml"
+out=$(STUB_BPVER=0.1.1 run_kind "$T/fe" "$dplan"); KRC=$(cat "$T/krc")
+[[ $KRC -eq 0 ]] && pass "kinds: data with [[frontend]] packaging succeeds" || fail "kinds: data with frontend rc=$KRC"
+check_has "kinds: frontend RPM from the same blueprint" "$out" "fs-blueprint package frontend scaffold.toml --out @R@/dist"
+check_has "kinds: the program RPM and the frontend RPM both in dist" "$out" "fs-frontend-tasks-board-0.1.1-1.noarch.rpm"
+check_has "kinds: ... the program RPM is still there" "$out" "fs-tasks-0.1.1-1.noarch.rpm"
+check_in "kinds: the program RPM is made BEFORE the frontend RPM" "$(grep -n '^fs-blueprint package' "$T/log" | sed 's/^[0-9]*://;s/ scaffold.*//' | paste -sd,)" "fs-blueprint package rpm,fs-blueprint package frontend"
+out=$(STUB_BPVER=0.1.1 STUB_FVER=0.2.0 run_kind "$T/fe" "$dplan"); KRC=$(cat "$T/krc"); [[ $KRC -ne 0 ]] && pass "kinds: a frontend RPM of another version than the tag fails" || fail "kinds: frontend version mismatch must fail"
+out=$(STUB_BPVER=0.1.1 run_kind "$T/none" "$dplan"); check_lacks "kinds: no [[frontend]] -> no package frontend" "$out" "package frontend"
+# mutants of package_blueprint.sh: call removed (frontend RPM missing), version check back to "one RPM of the version" (a frontend of another version passes)
+mkdir -p "$T/mut/actions/package-linux" "$T/mut/scripts"; cp -r "$ROOT/scripts/." "$T/mut/scripts/"; cp "$ROOT"/actions/package-linux/*.sh "$ROOT"/actions/package-linux/*.py "$T/mut/actions/package-linux/"
+run_mut() { rm -rf "$T/fe/dist"; : > "$T/log"; local rc=0; (cd "$T/fe" && PATH="$T/bin:$PATH" PLAN="$dplan" ARCH=x86_64 TRIPLE=$X RUNNER_TEMP="$T" GITHUB_WORKSPACE="$T/fe" STUB_LOG="$T/log" env "$@" \
+  bash "$T/mut/actions/package-linux/package.sh" >/dev/null 2>&1) || rc=$?; echo $rc; }
+sed 's/^  frontend_packages "\$dist"$/  true/' "$ROOT/actions/package-linux/package_blueprint.sh" > "$T/mut/actions/package-linux/package_blueprint.sh"; cmp -s "$T/mut/actions/package-linux/package_blueprint.sh" "$ROOT/actions/package-linux/package_blueprint.sh" && fail "kinds: mutant N1b-1 changed nothing"
+run_mut STUB_BPVER=0.1.1 >/dev/null; if grep -q 'package frontend' "$T/log"; then fail "kinds: mutant (frontend call removed) still calls it"; else pass "kinds: mutant (frontend call removed) loses the frontend RPM = the test sees it (check_has above is red on it)"; fi
+python3 - "$ROOT/actions/package-linux/package_blueprint.sh" "$T/mut/actions/package-linux/package_blueprint.sh" <<'PY'
+import sys,re
+s=open(sys.argv[1]).read()
+a=s.index("  local r\n  while"); b=s.index("done < <(find")
+b=s.index("\n",b)+1
+s=s[:a]+'  [[ -n "$(find "$dist" -maxdepth 1 -name "*-$v-*.rpm" -print -quit)" ]] || die "no RPM of version $v"\n'+s[b:]
+open(sys.argv[2],"w").write(s)
+PY
+rc=$(run_mut STUB_BPVER=0.1.1 STUB_FVER=0.2.0); [[ $rc -eq 0 ]] && pass "kinds: mutant (only one RPM checked for the version) lets the frontend of another version pass = the test sees it" || fail "kinds: mutant N1b-2 stays red (rc=$rc)"
+# mutant 3: the order swapped (frontend before the program RPM): the order check above must see it
+python3 - "$ROOT/actions/package-linux/package_blueprint.sh" "$T/mut/actions/package-linux/package_blueprint.sh" <<'PY'
+import sys
+s=open(sys.argv[1]).read()
+s=s.replace("  frontend_packages \"$dist\"\n","  true\n",1)
+s=s.replace("  case \"$kind\" in\n","  case \"$kind\" in\n",1)
+s=s.replace("blueprint_package() {\n","blueprint_package() {\n  frontend_packages \"$(dist_dir)\"\n",1)
+open(sys.argv[2],"w").write(s)
+PY
+rc=$(run_mut STUB_BPVER=0.1.1); order=$(grep -n '^fs-blueprint package' "$T/log" | sed 's/^[0-9]*://;s/ scaffold.*//' | paste -sd,)
+[[ "$order" != "fs-blueprint package rpm,fs-blueprint package frontend" ]] && pass "kinds: mutant (frontend first) changes the order = the test sees it" || fail "kinds: mutant N1b-3 kept the order"
 
 # K-T1: the ELF magic is checked on its own: a file that is NOT an ELF but has the e_machine bytes 3e 00 at byte 18 must be refused
 out=$(STUB_MAGIC=XYZ STUB_ELF=3e run_kind "$TK/mod" "$plan"); KRC=$(cat "$T/krc")

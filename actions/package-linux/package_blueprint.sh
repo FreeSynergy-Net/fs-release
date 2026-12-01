@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pattern: Strategy - the Linux packager for kind module and data: ONE RPM made by `fs-blueprint package module|rpm` (INST-4b), no tar.gz/deb/AppImage.
+# Pattern: Strategy - the Linux packager for kind module and data: the program RPM made by `fs-blueprint package module|rpm` (INST-4b) plus, when scaffold.toml has `[[frontend]]`, one RPM per frontend (`package frontend`, N1b); no tar.gz/deb/AppImage.
 # Sourced by package.sh after lib.sh, with $PLAN, $ARCH, $TRIPLE and `fs-blueprint` on PATH (the workflow installs it from its own commit).
 set -euo pipefail
 
@@ -13,6 +13,14 @@ elf_machine_ok() {
   [[ "$(head -c 4 "$1" | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]] || return 1
   m=$(dd if="$1" bs=1 skip=18 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')
   [[ "$m" == "$want" ]]
+}
+
+# frontend_packages DIST -> one RPM fs-frontend-<program>-<id> per [[frontend]] of scaffold.toml (nothing when it has none; a repo without scaffold.toml has no frontend)
+frontend_packages() {
+  [[ -f scaffold.toml ]] && grep -q '^\[\[frontend\]\]' scaffold.toml || return 0
+  group "package frontend"
+  fs-blueprint package frontend scaffold.toml --out "$1"
+  endgroup
 }
 
 blueprint_package() {
@@ -39,10 +47,16 @@ blueprint_package() {
       endgroup ;;
     *) die "package_blueprint: kind $kind" ;;
   esac
+  # the program RPM is made FIRST (a frontend RPM requires `fs-<program> >= version`); then one RPM per [[frontend]] of the blueprint
+  frontend_packages "$dist"
   out=$(find "$dist" -maxdepth 1 -name '*.rpm' | wc -l)
   [[ "$out" -ge 1 ]] || die "no RPM in $dist after fs-blueprint"
-  # the version of a data RPM is the blueprint's: the tag must name the same one, else a wrong tag would publish an RPM of another version
-  [[ -n "$(find "$dist" -maxdepth 1 -name "*-$v-*.rpm" -print -quit)" ]] || die "no RPM of version $v in $dist (the tag and the version of the blueprint differ)"
+  # the version of a data RPM is the blueprint's: the tag must name the same one, else a wrong tag would publish an RPM of another version.
+  # ALL packages of the repo carry the one tag version: every RPM is checked, not one of them.
+  local r
+  while IFS= read -r r; do
+    [[ "${r##*/}" == *-$v-*.rpm ]] || die "the RPM ${r##*/} is not of version $v (the tag and the version of the blueprint differ)"
+  done < <(find "$dist" -maxdepth 1 -name '*.rpm' | sort)
   dist_normalise "$dist"
   ls -l "$dist"
 }

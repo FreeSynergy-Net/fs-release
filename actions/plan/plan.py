@@ -85,7 +85,7 @@ def main():
         fail("kind must be cli, daemon, app, module, data or library")
     binaries = csv(env("BINARIES"))
     if kind == "data":
-        # Data package (noarch RPM of `fs-blueprint package rpm scaffold.toml`): no binary, no cargo build.
+        # Data package (noarch RPM of `fs-blueprint package rpm scaffold.toml`, plus one noarch RPM per [[frontend]] from `package frontend`; the plan holds no RPM count): no binary, no cargo build.
         if binaries:
             fail("kind 'data' with a non-empty 'binaries': a data package has no binary (use kind 'module' for a module with a service)")
         name = env("NAME") or env("GITHUB_REPOSITORY").rsplit("/", 1)[-1]
