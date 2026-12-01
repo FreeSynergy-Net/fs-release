@@ -7,13 +7,19 @@ use crate::outcome::StepResult;
 
 mod catalog;
 mod ci;
+mod identity;
 mod local;
+mod proof;
 mod publish;
+mod version;
 
 pub use catalog::{Bump, Check, Sign, PROJECT_KEY_FPR};
 pub use ci::{Release, WaitCi};
+pub use identity::Identity;
 pub use local::{Gates, Report, Review};
+pub use proof::LsRemoteProof;
 pub use publish::{MergeFf, Push, Tag};
+pub use version::Version;
 
 /// What a command sees: the run context, the log, and the commit the branch head is at right now.
 pub struct Frame<'a> {
