@@ -68,6 +68,7 @@ fn target(slug: &str, dir: &std::path::Path) -> Target {
         run_id: None,
         runner_dir: PathBuf::new(),
         head: None,
+        first_chain_ok: false,
         now_secs: 0,
         audit_log: PathBuf::new(),
         fake: false,

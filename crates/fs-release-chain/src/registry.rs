@@ -1,10 +1,11 @@
 //! Pattern: Registry (command name to command; the one place that fixes the order of the chain).
 
 use crate::steps::{
-    Approval, Bump, Check, Gates, MergeFf, Push, Release, Report, Sign, Step, Tag, WaitCi,
+    AllGreen, Approval, Bump, Check, FirstTag, Gates, HeadFf, Identity, LsRemoteProof, MergeFf,
+    Push, Release, Report, Sign, Step, Tag, Version, WaitCi,
 };
 
-/// The commands in chain order. The chain file has to list exactly these (a test keeps both equal).
+/// The commands of the release chain in order. `release.chain.yaml` has to list exactly these (a test keeps both equal).
 #[must_use]
 pub fn all() -> Vec<Box<dyn Step>> {
     vec![
@@ -22,8 +23,29 @@ pub fn all() -> Vec<Box<dyn Step>> {
     ]
 }
 
+/// The commands only the landing chains (`ff`, `ff-und-tag`) use; `merge-ff` and `tag` are shared with [`all`].
+#[must_use]
+pub fn landing() -> Vec<Box<dyn Step>> {
+    vec![
+        Box::new(HeadFf),
+        Box::new(Identity),
+        Box::new(Version),
+        Box::new(AllGreen),
+        Box::new(FirstTag),
+        Box::new(LsRemoteProof),
+    ]
+}
+
+/// Every command the program has.
+#[must_use]
+pub fn every() -> Vec<Box<dyn Step>> {
+    let mut v = all();
+    v.extend(landing());
+    v
+}
+
 /// One command by name.
 #[must_use]
 pub fn find(name: &str) -> Option<Box<dyn Step>> {
-    all().into_iter().find(|s| s.meta().name == name)
+    every().into_iter().find(|s| s.meta().name == name)
 }
