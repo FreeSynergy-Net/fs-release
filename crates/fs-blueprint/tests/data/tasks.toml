@@ -14,6 +14,9 @@ version = "0.1"
 id = "0xc04d258971543476"
 provides = [{ contract = "dependency.evaluate", version = "0.1" }, { contract = "dependency.cycle-check", version = "0.1" }]
 
+[ci]
+release = "6d7cf265e6ed5cc94e529a17d4bec5b60afcb494"
+
 [[module]]
 name = "fs-todo"
 kind = "standard"

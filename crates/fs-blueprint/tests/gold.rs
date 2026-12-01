@@ -7,7 +7,7 @@ use fs_blueprint::Blueprint;
 use std::path::Path;
 use support::{generate, FakeCatalog, TASKS};
 
-const HASH: &str = "d6ddcce6a8ee5dbb7a40f139aa55829c2ef1eefde37a718fa81e971c1fe29de8";
+const HASH: &str = "60c130e179f128c71f88b043ca0af1289ae94ac8bd028f209899646e61a34330";
 
 /// The frontend files and the contract text are compared in their own tests (`frontend.rs`, `contract.rs`) with the head line masked.
 fn is_frontend_file(path: &str) -> bool {
