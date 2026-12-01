@@ -38,7 +38,7 @@ do:
         freesynergy.net:bot-seat: feature-liste.bestand
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Haiku (research, read only, GET only, never code; no new script, the `@fs` call is a hand run of git/gh read commands) - the STATE of the program is read from the repo heads, never from plans (a sample found 3 of 5 sheets wrong when the state was taken from plans; rewritten from the repo head still 2 of 5 needed small corrections). (1) Org repo list once: `gh api orgs/FreeSynergy-Net/repos --paginate -q '.[].name'` (only this org); look for predecessor and new names (`fs-module-x`, `fs-modules-x`, `fs-x`). (2) Per repo: default branch, main SHA with date, tags, licence (LICENSE file, Cargo.toml and the GitHub field, listed SEPARATELY), workspace crates, `schema/*.capnp`, number of `unreviewed/*` branches without a request (CLAUDE.md section 11). (3) fs-forms: `forms/<programm>/`; fs-interfaces: `forms.txt` (`planned` or landed). (4) Components: only against the CURRENT main SHA of fs-components, searched by module path `src/<name>`, not by crate name (e.g. not `fs-components-widgets`). (5) Plans only as `Plan, nicht gebaut` with the plan source, never as state. Result `bestand`: one line per fact with the place found (repo, SHA, path); `nicht belegt` is allowed, a number without a place is not. The check against the finished sheet is the step `bestand-pruefen` behind `bruecke`. Runs BEFORE `dossier-lage`; `liste` reads the result."
+        freesynergy.net:summary: "Haiku (research, read only, GET only, never code; no new script, the `@fs` call is a hand run of git/gh read commands) - the STATE of the program is read from the repo heads, never from plans (a sample found 3 of 5 sheets wrong when the state was taken from plans; rewritten from the repo head still 2 of 5 needed small corrections). (1) Org repo list once: `gh api orgs/FreeSynergy-Net/repos --paginate -q '.[].name'` (only this org); look for predecessor and new names (`fs-module-x`, `fs-modules-x`, `fs-x`). (2) Per repo: default branch, main SHA with date, tags, licence (LICENSE file, Cargo.toml and the GitHub field, listed SEPARATELY), workspace crates, `schema/*.capnp`, number of `unreviewed/*` branches without a request (CLAUDE.md section 11). (3) fs-forms: `forms/<programm>/`; fs-interfaces: `forms.txt` (`planned` or landed). (4) Components: only against the CURRENT main SHA of fs-components, searched by module path `src/<name>`, not by crate name (e.g. not `fs-components-widgets`). (5) Plans only as `Plan, nicht gebaut` with the plan source, never as state. Result `bestand`: one line per fact with the place found (repo, SHA, path); `nicht belegt` is allowed, a number without a place is not. (6) MASS RULE (also binds `bauplan.yaml`, step `bestand`, which makes the same call for many programs): NEVER one `gh api` call per branch or per file; ONE local bare mirror per repo, `git clone --bare --filter=blob:none`, in a folder under /srv/FreeSynergy/.scratch (NEVER inside a repo folder), then read with `git ls-tree`, `git show`, `git for-each-ref`; only the org repo list and tags need the API; before EVERY API loop read `gh api rate_limit` and stop below a safe rest; a long run has ONE monitor and asks at most every 180 seconds. The check against the finished sheet is the step `bestand-pruefen` behind `bruecke`. Runs BEFORE `dossier-lage`; `liste` reads the result."
   - dossier-lage:
       call: dossier-present:0.0.18@fs
       with:
@@ -121,9 +121,12 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Script (grep over `todo/features/<x>.md` and `bestand`) - rule: every `[x]` line and every `Vertrag` row of the bridge table needs a place found (repo@SHA:path) from `bestand`. A `[x]` line or `Vertrag` row without a place, or one that contradicts `bestand`, gives `red` true with the list of lines; no result is never green."
+        freesynergy.net:summary: "Script (grep over `todo/features/<x>.md` and `bestand`) - rule: every `[x]` line and every `Vertrag` row of the bridge table needs a place found (repo@SHA:path) from `bestand`. A `[x]` line or `Vertrag` row without a place, or one that contradicts `bestand`, gives `red` true with the list of lines; `runde` counts the red rounds (+1 on red, reset on green); no result is never green."
   - bestand-pruefen-again:
       switch:
+        - runden:
+            when: '${ $context.bestand_pruefung.red and ($context.bestand_pruefung.runde // 0) >= 3 }'
+            then: eingabe-fehler
         - red:
             when: '${ $context.bestand_pruefung.red }'
             then: liste
@@ -134,7 +137,7 @@ do:
         freesynergy.net:actor-type: Service
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Control flow - a red check goes back to `liste` (the agent adds the place found or corrects the line), green goes on."
+        freesynergy.net:summary: "Control flow - from a third red round (`runde` >= 3, counted +1 on red, reset on green) the person decides (`eingabe-fehler`: a line that `bestand` can never prove would loop `liste` forever); a red check goes back to `liste` (the agent adds the place found or corrects the line), green goes on."
   - index:
       call: index-ai:0.0.18@fs
       with:
