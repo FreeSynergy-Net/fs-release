@@ -68,8 +68,7 @@ pub fn settings(s: &mut Sink, bp: &Blueprint) {
         let ids = s
             .view
             .read(&format!("texts/{lang}.mf2"))
-            .map(|t| fs_texts_pack::ids(&t))
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |t| fs_texts_pack::ids(&t));
         for d in &list {
             let id = d.label_key();
             if !ids.contains(&id) {

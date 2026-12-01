@@ -47,7 +47,10 @@ fn a_missing_declaration_is_settings_missing() {
 
 #[test]
 fn a_declaration_of_the_program_with_both_words_is_valid() {
-    assert!(codes(view(Some(ONE), Some(LABEL_EN), Some(LABEL_DE))).is_empty());
+    assert_eq!(
+        codes(view(Some(ONE), Some(LABEL_EN), Some(LABEL_DE))),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
