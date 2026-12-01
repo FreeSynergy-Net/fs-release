@@ -5,11 +5,13 @@ use crate::ledger::Ledger;
 use crate::meta::Meta;
 use crate::outcome::StepResult;
 
+mod all_green;
 mod catalog;
 mod ci;
 mod local;
 mod publish;
 
+pub use all_green::AllGreen;
 pub use catalog::{Bump, Check, Sign, PROJECT_KEY_FPR};
 pub use ci::{Release, WaitCi};
 pub use local::{Gates, Report, Review};
