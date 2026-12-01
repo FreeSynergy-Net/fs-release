@@ -8,7 +8,8 @@ ANDs them plus "one source per key" (CORE: one source per lock; EXTRA: one sourc
 (checker; called by check_rust_rules.py, so every repo's `check` gate runs it.)
 A package counts as Blinc when its name starts with `blinc` or its source mentions blinc (any case, any fork such as
 blinc-app-fix / blinc-layout-fix). Each one must have exactly
-`source = "git+https://github.com/FreeSynergy/Blinc?tag=<tag>#<sha>"` with `<tag> <sha>` a line of scripts/blinc-approved.txt
+`source = "git+https://github.com/FreeSynergy-Net/Blinc?tag=<tag>#<sha>"` (the unchanged mirror of project-blinc/Blinc; the old
+URL github.com/FreeSynergy/Blinc is still accepted until OLD_URL_EXPIRES = 2026-12-31, red afterwards) with `<tag> <sha>` a line of scripts/blinc-approved.txt
 (full sha, so a moved tag is caught). crates.io, path, rev/branch sources and forks are errors, and so is a lock that
 mixes two Blinc sources, even when both are approved (during a transition two tags are approved, a lock still holds ONE).
 Class EXTRA: exactly the four names in EXTRA_NAMES (fixed in this file, a fifth needs a code change with review) may instead
@@ -34,7 +35,9 @@ import datetime, os, re, subprocess, sys, tempfile, time, tomllib, urllib.reques
 from pathlib import Path
 
 APPROVED = Path(__file__).resolve().parent / "blinc-approved.txt"
-URL = "https://github.com/FreeSynergy/Blinc"
+URL = "https://github.com/FreeSynergy-Net/Blinc"          # unchanged mirror (fork) of project-blinc/Blinc
+OLD_URL = "https://github.com/FreeSynergy/Blinc"          # dead org (redirect only): transitional, see OLD_URL_EXPIRES
+OLD_URL_EXPIRES = datetime.date(2026, 12, 31)             # from the day AFTER this date the old URL is red
 RELEASE_GIT = "https://github.com/FreeSynergy-Net/fs-release.git"
 RAW_BASE = "https://raw.githubusercontent.com/FreeSynergy-Net/fs-release"
 APPROVED_REL = "scripts/blinc-approved.txt"
@@ -156,10 +159,15 @@ def extra_ok(pkg: dict, extra: dict):
     t = re.fullmatch(EXTRA_TAG_RE, m.group(1))
     return bool(t and t.group(1) == name and t.group(2) == pkg.get("version") and extra.get((name, m.group(1)), ("",))[0] == m.group(2))
 
+def core_match(src: str | None):
+    """Pattern: Specification helper - (url, tag, sha) when src is a tag source of the mirror URL or of the (transitional) old URL, else None."""
+    m = re.fullmatch(r"git\+(" + re.escape(URL) + "|" + re.escape(OLD_URL) + r")\?tag=([^#&]+)#([0-9a-f]{40})", src or "")
+    return m.groups() if m else None
+
 def core_ok(pkg: dict, core: dict):
-    """Class CORE: the FreeSynergy/Blinc tag URL with an approved `<tag> <sha>`."""
-    m = re.fullmatch(re.escape("git+" + URL) + r"\?tag=([^#&]+)#([0-9a-f]{40})", pkg.get("source") or "")
-    return bool(m and core.get(m.group(1)) == m.group(2))
+    """Class CORE: the FreeSynergy-Net/Blinc tag URL (old URL only until OLD_URL_EXPIRES) with an approved `<tag> <sha>`."""
+    m = core_match(pkg.get("source"))
+    return bool(m and (m[0] != OLD_URL or today() <= OLD_URL_EXPIRES) and core.get(m[1]) == m[2])
 
 def lock_errors(text: str, approved, label: str = "Cargo.lock"):
     try: doc = tomllib.loads(text)
@@ -187,9 +195,10 @@ def lock_errors(text: str, approved, label: str = "Cargo.lock"):
             bad += 1
             continue
         if core_ok(pkg, core): used.add(src); continue
-        m = re.fullmatch(re.escape("git+" + URL) + r"\?tag=([^#&]+)#([0-9a-f]{40})", src or "")
+        m = core_match(src)
         why = ("no source (a path dependency)" if src is None else
-               f"tag {m.group(1)} is at {m.group(2)[:12]}, approved is {core.get(m.group(1), 'not approved')}" if m else
+               f"old URL {OLD_URL} expired on {OLD_URL_EXPIRES}: use {URL}" if m and m[0] == OLD_URL and today() > OLD_URL_EXPIRES else
+               f"tag {m[1]} is at {m[2][:12]}, approved is {core.get(m[1], 'not approved')}" if m else
                f"source {src}")
         errors.append(f"{label}: package `{name}` {pkg.get('version', '')}: {why}")
         bad += 1

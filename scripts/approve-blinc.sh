@@ -9,7 +9,8 @@
 # add-extra checks against the fork ($FS_BLINC_EXTRA_URL/<name>, default https://github.com/FreeSynergy-Net): tag <tag> peels to <sha>,
 # and <sha> is <base-sha> or has <base-sha> as its ONLY parent; the new file must load with the gate (names, shapes, duplicates).
 # Only after the owner (Opus) approved the tag. The full sha is the commit the tag peels to (annotated tag ^{}), read with
-# `git ls-remote` from $FS_BLINC_URL (default https://github.com/FreeSynergy/Blinc); a missing tag is an error. The file
+# `git ls-remote` from $FS_BLINC_URL (default https://github.com/FreeSynergy-Net/Blinc, the unchanged mirror); a missing tag is an error.
+# The sha must also be reachable from upstream main ($FS_UPSTREAM_URL, default https://github.com/project-blinc/Blinc): an own commit is refused. The file
 # is rewritten atomically (temp file + mv); comment lines stay. An entry with `--expires` gets `# expires YYYY-MM-DD`;
 # the gate is red for everyone once that day has passed. Programs then move with scripts/bump-components.sh and `cargo update`.
 set -euo pipefail
@@ -18,11 +19,24 @@ file="$here/blinc-approved.txt"
 usage() { echo "usage: approve-blinc.sh list | add <tag> [--expires YYYY-MM-DD] | remove <tag> | replace <tag> | add-extra <name> <tag> <sha> <base-sha> [--expires YYYY-MM-DD] | remove-extra <name> <tag>" >&2; exit 2; }
 check_tag() { [[ "$1" =~ ^fs-blinc-[0-9]+(\.[0-9]+)?$ ]] || { echo "not an fs-blinc tag: $1" >&2; exit 2; }; }
 sha_of() {
-  local url="${FS_BLINC_URL:-https://github.com/FreeSynergy/Blinc}" sha
+  local url="${FS_BLINC_URL:-https://github.com/FreeSynergy-Net/Blinc}" sha
   sha="$(git ls-remote --tags "$url" "refs/tags/$1^{}" | awk '{print $1}')"
   [ -n "$sha" ] || sha="$(git ls-remote --tags "$url" "refs/tags/$1" | awk '{print $1}')"   # lightweight tag
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "tag $1 not found in $url" >&2; exit 1; }
+  upstream_has "$1" "$sha"
   printf '%s' "$sha"
+}
+# upstream_has TAG SHA: Pattern: Guard - proves SHA (fetched through TAG) is an ancestor of (or is) upstream main, else exit 1 (only the unchanged mirror may be approved)
+upstream_has() {
+  local up="${FS_UPSTREAM_URL:-https://github.com/project-blinc/Blinc}" t
+  t="$(mktemp -d)"
+  git init -q --bare "$t/r"
+  git -C "$t/r" fetch -q --filter=blob:none "$up" "refs/heads/main:refs/heads/up" 2>/dev/null \
+    || { rm -rf "$t"; echo "cannot read main of upstream $up" >&2; exit 1; }
+  git -C "$t/r" fetch -q --filter=blob:none "${FS_BLINC_URL:-https://github.com/FreeSynergy-Net/Blinc}" "refs/tags/$1:refs/tags/m" 2>/dev/null || true
+  git -C "$t/r" merge-base --is-ancestor "$2" refs/heads/up 2>/dev/null \
+    || { rm -rf "$t"; echo "refused: $2 is not reachable from upstream main ($up): own commit, not an unchanged mirror" >&2; exit 1; }
+  rm -rf "$t"
 }
 # entries_without TAG: the file without the entry of TAG (comments and other entries stay)
 entries_without() { awk -v t="$1" '$1 != t' "$file"; }

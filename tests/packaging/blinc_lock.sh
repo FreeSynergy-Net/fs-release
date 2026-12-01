@@ -39,7 +39,7 @@ printf '//! Entry.\n//! Pattern: none\nfn main() {}\n' > "$TB/repo/src/main.rs"
 # the checked repo is a copy of the scripts themselves (own checkout: reads its own approved file, no network); the main source has its own cases below
 mkdir -p "$TB/repo/scripts"; cp "$ROOT/scripts/check_rust_rules.py" "$ROOT/scripts/check_blinc_lock.py" "$ROOT/scripts/blinc-approved.txt" "$TB/repo/scripts/"
 RRL() { python3 -I "$TB/repo/scripts/check_rust_rules.py" "$TB/repo" >/dev/null 2>&1; }
-APPROVED_REAL=$(grep -v '^#' "$ROOT/scripts/blinc-approved.txt" | head -1)
+APPROVED_REAL=$(grep -E '^fs-blinc-[0-9.]+ [0-9a-f]{40}$' "$ROOT/scripts/blinc-approved.txt" | head -1)   # a line without expiry comment
 tag=${APPROVED_REAL% *}; sha=${APPROVED_REAL#* }
 lock "blinc_app=$B?tag=$tag#$sha" > "$TB/repo/Cargo.lock"; RRL && pass "rules: lock with the approved Blinc passes the gate" || fail "rules: approved lock must pass"
 lock "blinc_app=git+https://github.com/FreeSynergy/blinc-app-fix#$SX" > "$TB/repo/Cargo.lock"; RRL && fail "rules: blinc-app-fix in Cargo.lock must fail the gate" || pass "rules: blinc-app-fix in Cargo.lock fails the gate"
@@ -54,7 +54,8 @@ lock > "$TB/repo/Cargo.lock"; printf 'paths = ["../x"]\n' > "$TB/repo/.cargo/con
 rm -rf "$TB/repo/.cargo"
 rm -f "$TB/repo/Cargo.lock"; RRL && pass "rules: no Cargo.lock passes" || fail "rules: no Cargo.lock must pass"
 # approve-blinc.sh against a local Blinc repo
-git init -q "$TB/bl"; git -C "$TB/bl" -c user.name=t -c user.email=t@example.org commit -q --allow-empty -m x; git -C "$TB/bl" tag fs-blinc-9
+git init -q -b main "$TB/bl"; git -C "$TB/bl" -c user.name=t -c user.email=t@example.org commit -q --allow-empty -m x; git -C "$TB/bl" tag fs-blinc-9
+export FS_UPSTREAM_URL="$TB/bl"      # no network: the local Blinc repo is its own "upstream"
 mkdir -p "$TB/s"; cp "$ROOT/scripts/approve-blinc.sh" "$TB/s/"; cp "$ROOT/scripts/blinc-approved.txt" "$TB/s/"
 FS_BLINC_URL="$TB/bl" bash "$TB/s/approve-blinc.sh" fs-blinc-9 >/dev/null; want="fs-blinc-9 $(git -C "$TB/bl" rev-parse HEAD)"
 check_has "approve-blinc.sh writes tag and full sha" "$(cat "$TB/s/blinc-approved.txt")" "$want"
@@ -264,3 +265,27 @@ if cmp -s "$TB/mutant.py" "$ROOT/scripts/check_blinc_lock.py"; then fail "main-d
   printf '%s\n' "$LOCKOK" | python3 -I "$TB/mutant.py" --approved-from "$TB/does-not-exist" - >"$TB/out" 2>&1 || true
   if grep -q "cannot read the head" "$TB/out"; then fail "main-data mutant: the mutant still reports the cause; the red cases above prove nothing: $(cat "$TB/out")"; else pass "main-data mutant: error -> empty-and-go-on loses the cause (the red cases above fail on it; only the empty-file check still holds it red): $(head -c 120 "$TB/out")"; fi
 fi
+
+# S0 mirror: FreeSynergy-Net/Blinc is the source; the old URL is accepted only until its expiry; no mix, no other host
+printf 'fs-blinc-3 %s\n' "$S3" > "$TB/approved.txt"
+NB="git+https://github.com/FreeSynergy-Net/Blinc"
+lk_ok  "mirror URL FreeSynergy-Net/Blinc is green" "blinc_app=$NB?tag=fs-blinc-3#$S3" "blinc_layout=$NB?tag=fs-blinc-3#$S3"
+lk_ok  "old URL is green before its expiry" "blinc_app=$B?tag=fs-blinc-3#$S3"
+lk_bad "foreign host is red" "blinc_app=git+https://github.com/someone/Blinc?tag=fs-blinc-3#$S3"
+lk_bad "foreign org on gitlab is red" "blinc_app=git+https://gitlab.com/FreeSynergy-Net/Blinc?tag=fs-blinc-3#$S3"
+lk_bad "mirror URL by rev is red" "blinc_app=$NB?rev=$S3#$S3"
+lk_bad "mirror and old URL in one lock are red" "blinc_app=$NB?tag=fs-blinc-3#$S3" "blinc_layout=$B?tag=fs-blinc-3#$S3"
+if lock "blinc_app=$B?tag=fs-blinc-3#$S3" | BLINC_TODAY=2027-01-01 LK; then fail "blinc-lock: old URL after 2026-12-31 must be red"; else pass "blinc-lock: old URL after 2026-12-31 is red"; fi
+check_in "blinc-lock: expired old URL error names the mirror" "$(cat "$TB/out")" "FreeSynergy-Net/Blinc"
+lock "blinc_app=$B?tag=fs-blinc-3#$S3" | BLINC_TODAY=2026-12-31 LK && pass "blinc-lock: old URL on its last day is green" || fail "blinc-lock: old URL on 2026-12-31 must be green"
+lock "blinc_app=$NB?tag=fs-blinc-3#$S3" | BLINC_TODAY=2027-01-01 LK && pass "blinc-lock: mirror URL after 2026-12-31 is green" || fail "blinc-lock: mirror URL stays green: $(cat "$TB/out")"
+# approve-blinc.sh: the sha must come from upstream main (local repos, no network)
+git init -q -b main "$TB/up"; git -C "$TB/up" -c user.name=t -c user.email=t@example.org commit -q --allow-empty -m u
+git clone -q "$TB/up" "$TB/mir"; git -C "$TB/mir" tag fs-blinc-7
+git -C "$TB/mir" -c user.name=t -c user.email=t@example.org commit -q --allow-empty -m own; git -C "$TB/mir" tag fs-blinc-8
+AM() { FS_UPSTREAM_URL="$TB/up" FS_BLINC_URL="$TB/mir" bash "$TB/s/approve-blinc.sh" "$@"; }
+AM add fs-blinc-7 >/dev/null 2>&1 && pass "approve-blinc.sh: an upstream sha is accepted" || fail "approve-blinc.sh: upstream sha must be accepted"
+if AM add fs-blinc-8 >"$TB/out" 2>&1; then fail "approve-blinc.sh: an own (non-upstream) commit must be refused"; else pass "approve-blinc.sh: an own (non-upstream) commit is refused"; fi
+check_in "approve-blinc.sh: the refusal names upstream" "$(cat "$TB/out")" "not reachable from upstream main"
+check_lacks "approve-blinc.sh: the refused tag is not written" "$(cat "$TB/s/blinc-approved.txt")" "fs-blinc-8 "
+if FS_UPSTREAM_URL="$TB/none" FS_BLINC_URL="$TB/mir" bash "$TB/s/approve-blinc.sh" add fs-blinc-7 >/dev/null 2>&1; then fail "approve-blinc.sh: unreadable upstream must be refused"; else pass "approve-blinc.sh: unreadable upstream is refused"; fi
