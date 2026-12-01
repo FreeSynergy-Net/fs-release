@@ -232,3 +232,20 @@ pub fn text_faults(t: &Text2) -> Vec<TextFault> {
     }
     out
 }
+
+/// Desktop main categories (freedesktop Desktop Menu Specification): at least one must be there.
+pub const MAIN_CATEGORIES: &[&str] = &[
+    "AudioVideo",
+    "Audio",
+    "Video",
+    "Development",
+    "Education",
+    "Game",
+    "Graphics",
+    "Network",
+    "Office",
+    "Science",
+    "Settings",
+    "System",
+    "Utility",
+];

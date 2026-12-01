@@ -1,35 +1,18 @@
 //! Pattern: Template method (the check runs the parts in a fixed order; program, contract, modules, bundles here, types and the rest in the siblings).
 
+use crate::check_ci::ci;
 use crate::check_data::{help, settings};
 use crate::check_exc::exceptions;
 use crate::check_front::{frontend, rulesets};
 use crate::check_types::types;
 use crate::error::{Coded, Report};
-use crate::form::{is_file_id, is_kebab, is_major_minor, is_semver};
+use crate::form::{is_file_id, is_kebab, is_major_minor, is_semver, MAIN_CATEGORIES};
 use crate::kit::{Kind, KitCatalog, RepoView};
 use crate::model::{Blueprint, Bundle, Module, Program};
 use crate::package_rpm::STARTER_WITH_PROGRAM;
 use crate::rules::{Rule, Rules};
 use crate::sink::Sink;
 
-/// Desktop main categories (freedesktop Desktop Menu Specification): at least one must be there.
-const MAIN_CATEGORIES: &[&str] = &[
-    "AudioVideo",
-    "Audio",
-    "Video",
-    "Development",
-    "Education",
-    "Game",
-    "Graphics",
-    "Network",
-    "Office",
-    "Science",
-    "Settings",
-    "System",
-    "Utility",
-];
-
-/// Checks a parsed blueprint against the catalog and the repo. Findings come in a fixed order (the order of the tables).
 #[must_use]
 pub fn check(
     bp: &Blueprint,
@@ -298,15 +281,4 @@ fn bundle(s: &mut Sink, bp: &Blueprint, b: &Bundle) {
         );
     }
     version_ok(s, &b.name, &b.version, &info.tags);
-}
-
-/// `[ci] release` is mandatory (`ci-release-missing`) and is a full commit SHA: exactly 40 lower case hex digits (`ci-release-invalid`).
-fn ci(s: &mut Sink, bp: &Blueprint) {
-    match &bp.ci {
-        None => s.err(Coded::new("ci-release-missing")),
-        Some(c) if !crate::emit::skeleton::is_release_sha(&c.release) => {
-            s.err(Coded::new("ci-release-invalid").with("found", c.release.as_str()));
-        }
-        Some(_) => {}
-    }
 }
