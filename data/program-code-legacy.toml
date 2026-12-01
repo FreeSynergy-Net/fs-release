@@ -7,6 +7,8 @@
 # Naming: repos listed here are held to their numbers; every other program repo is red on its first forbidden file.
 # SCHARF je repo erst mit der Pin-Runde nach W1 (the gate runs in a caller only when that caller pins check.yml of a revision with this job).
 # UNVOLLSTAENDIG: programs without an fs- name and repos created later are not known.
+# fs-tasks is NOT listed: origin/main is data-only (C2, 6975d7f), the gate checks origin/main, a list entry would hide that.
+# Local clones with old names (fs-history, fs-hub, fs-messenger, fs-store, fs-streaming, fs-surveys, fs-whiteboard, fs-wiki) are the same repos as fs-activities, fs-registry, fs-messages, fs-packages, fs-broadcast, fs-forms (a library), fs-draw, fs-texts (their git remote says so): they have no entry of their own.
 
 # Naming scheme of 30.11.: only programs are bare `fs-<x>`; these prefixes and names are not programs (data of the name signal).
 prefixes = ["lib-", "module-", "modules-", "tool-", "kernel-", "theme-", "icons-", "font-", "models-", "frontend-", "workflow-"]
@@ -118,7 +120,7 @@ max_lines = 18632
 replaced_by = []
 card = ""
 
-# fs-registry: measured on main of origin (C2 bare clone) a051a1f
+# fs-registry: measured on origin main d726581 (git clone --depth 1, 2026-12-01)
 # fs-registry is infrastructure and is taken down anyway; it is listed (not exempted) until then.
 [[legacy]]
 repo = "FreeSynergy-Net/fs-registry"
@@ -173,113 +175,22 @@ max_lines = 41
 replaced_by = []
 card = ""
 
-# fs-history: measured on local clone main 2c05fb2
-# no GitHub repository FreeSynergy-Net/fs-history found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-history"
-repository_id = 0
-max_files = 58
-max_lines = 6610
-replaced_by = []
-card = ""
-
-# fs-hub: measured on local clone main 0fbacf6
-# fs-hub has the same counts as fs-registry (146 files, 14707 lines): probably the same tree under a local name.
-# no GitHub repository FreeSynergy-Net/fs-hub found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-hub"
-repository_id = 0
-max_files = 146
-max_lines = 14707
-replaced_by = []
-card = ""
-
-# fs-icons: measured on local clone main 91a34d3
-# fs-icons: 785 of the files are icons with the execute bit set (mode 755); fixing the file modes would shrink the count.
+# fs-icons: measured on origin main ccea0f8 (git clone --depth 1, 2026-12-01)
+# fs-icons: 661 of the 670 files are resource files (SVG) with the execute bit set (mode 755): no code, mode 644 would be right (card); the gate counts them as executable files until the modes are fixed.
 [[legacy]]
 repo = "FreeSynergy-Net/fs-icons"
 repository_id = 1185381328
-max_files = 791
-max_lines = 28113
+max_files = 670
+max_lines = 2150
 replaced_by = []
 card = ""
 
-# fs-jscalendar: measured on local clone main 757d7a4
+# fs-jscalendar: measured on origin main a0a5f5d (git clone --depth 1, 2026-12-01)
 [[legacy]]
 repo = "FreeSynergy-Net/fs-jscalendar"
 repository_id = 1448337853
-max_files = 45
-max_lines = 4336
-replaced_by = []
-card = ""
-
-# fs-messenger: measured on local clone main ac80931
-# no GitHub repository FreeSynergy-Net/fs-messenger found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-messenger"
-repository_id = 0
-max_files = 427
-max_lines = 57574
-replaced_by = []
-card = ""
-
-# fs-store: measured on local clone main e4448a8
-# no GitHub repository FreeSynergy-Net/fs-store found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-store"
-repository_id = 0
-max_files = 243
-max_lines = 36950
-replaced_by = []
-card = ""
-
-# fs-streaming: measured on local clone main a5ab369
-# no GitHub repository FreeSynergy-Net/fs-streaming found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-streaming"
-repository_id = 0
-max_files = 122
-max_lines = 13576
-replaced_by = []
-card = ""
-
-# fs-surveys: measured on local clone main bd4ee3f
-# no GitHub repository FreeSynergy-Net/fs-surveys found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-surveys"
-repository_id = 0
-max_files = 122
-max_lines = 13318
-replaced_by = []
-card = ""
-
-# fs-tasks: measured on local clone main c3f4a87
-# fs-tasks: origin main is data-only (C2, 6975d7f); this local main still has code, so the entry holds the larger local stand.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-tasks"
-repository_id = 1448133038
-max_files = 393
-max_lines = 57307
-replaced_by = []
-card = ""
-
-# fs-whiteboard: measured on local clone main 652b06d
-# no GitHub repository FreeSynergy-Net/fs-whiteboard found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-whiteboard"
-repository_id = 0
-max_files = 111
-max_lines = 12704
-replaced_by = []
-card = ""
-
-# fs-wiki: measured on local clone main fde7bc5
-# no GitHub repository FreeSynergy-Net/fs-wiki found (gh api 404 on 2026-12-01): repository_id open.
-[[legacy]]
-repo = "FreeSynergy-Net/fs-wiki"
-repository_id = 0
-max_files = 411
-max_lines = 45438
+max_files = 46
+max_lines = 3547
 replaced_by = []
 card = ""
 
