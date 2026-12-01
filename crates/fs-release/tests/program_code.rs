@@ -195,11 +195,11 @@ fn mutant_a_listed_program_with_more_files_or_lines_is_red() {
 }
 
 #[test]
-fn mutant_a_listed_program_past_its_end_date_is_red() {
-    let (r, _) = listed(&old(1, 1), "2027-02-01");
-    assert_eq!(r.len(), 1, "{r:?}");
-    assert!(r[0].contains("end date"));
+fn a_listed_program_past_its_end_date_stays_green_but_not_above_its_numbers() {
+    // deviation from the schnitt (user decision 01.12.): the old stock is replaced, a passed date is only a note
+    assert!(listed(&old(1, 1), "2027-02-01").0.is_empty());
     assert!(listed(&old(1, 1), "2027-01-31").0.is_empty());
+    assert_eq!(listed(&old(4, 1), "2027-02-01").0.len(), 1);
 }
 
 #[test]
@@ -330,4 +330,22 @@ fn the_blueprint_hint_and_this_gate_use_the_one_rule() {
     assert!(!src.contains("fn is_rust_source"));
     let scan = include_str!("../src/program_code/scan.rs");
     assert!(scan.contains("fs_program_rule::{forbidden"));
+}
+
+#[test]
+fn the_shipped_list_names_the_known_replacements_and_has_no_successor_field() {
+    let text = include_str!("../../../data/program-code-legacy.toml");
+    assert!(!text.contains("successor"));
+    let l = List::parse(text).unwrap();
+    let rep = |n: &str| {
+        l.legacy
+            .iter()
+            .find(|e| e.repo.ends_with(n))
+            .unwrap()
+            .replaced_by
+            .clone()
+    };
+    assert_eq!(rep("/fs-packages"), "fs-installer");
+    assert_eq!(rep("/fs-people"), "fs-contacts");
+    assert_eq!(rep("/fs-texts"), "fs-documents");
 }
