@@ -19,8 +19,8 @@ fn new_commit_after_approval_voids_it() {
     git(&w.work(), &["commit", "--quiet", "-m", "one more"]);
     all_green(&w, &w.head());
     let o = w.run(Reach::Public);
-    assert_eq!(stopped_at(&o), "halt review approval-stale", "{}", o.line());
-    assert_eq!(o.code(), 10);
+    assert_eq!(stopped_at(&o), "red approval", "{}", o.line());
+    assert_eq!(o.code(), 1);
     assert!(
         git(&w.origin(), &["branch", "-l", "feat"]).is_empty(),
         "nothing was pushed"
@@ -30,27 +30,22 @@ fn new_commit_after_approval_voids_it() {
 #[test]
 fn approval_missing_or_no_halts_and_a_commit_in_the_middle_halts_the_next_publish() {
     let w = World::new();
-    assert_eq!(stopped_at(&w.run(Reach::Public)), "halt review review");
+    assert_eq!(stopped_at(&w.run(Reach::Public)), "halt approval review");
     w.approve(&w.head(), "NEIN");
-    assert_eq!(stopped_at(&w.run(Reach::Public)), "halt review review-no");
+    assert_eq!(stopped_at(&w.run(Reach::Public)), "halt approval review-no");
     let sha = w.head();
     w.approve(&sha, "JA");
     all_green(&w, &sha);
     let first = w.run_names(
         Reach::Public,
-        &["gates".into(), "review".into(), "push".into()],
+        &["gates".into(), "approval".into(), "push".into()],
     );
     assert!(matches!(first, Outcome::Done { .. }));
     fs::write(w.work().join("late"), "z\n").unwrap();
     git(&w.work(), &["add", "."]);
     git(&w.work(), &["commit", "--quiet", "-m", "late"]);
     let o = w.run_names(Reach::Public, &["merge-ff".into()]);
-    assert_eq!(
-        stopped_at(&o),
-        "halt merge-ff approval-stale",
-        "{}",
-        o.line()
-    );
+    assert_eq!(stopped_at(&o), "red merge-ff", "{}", o.line());
 }
 
 #[test]

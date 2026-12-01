@@ -1,4 +1,4 @@
-//! Pattern: Strategy, part of the chain commands (the three commands that stay on this machine: gates, review, report).
+//! Pattern: Strategy, part of the chain commands (the three commands that stay on this machine: gates, approval, report).
 
 use std::fs;
 
@@ -82,28 +82,28 @@ impl Step for Gates {
     }
 }
 
-/// The approval point: the chain goes on only with a JA for exactly this commit.
-pub struct Review;
+/// The approval point: the chain goes on only with a JA for exactly this commit AND the proof of the runner for it.
+pub struct Approval;
 
-impl Step for Review {
+impl Step for Approval {
     fn meta(&self) -> Meta {
         Meta {
-            name: "review",
+            name: "approval",
             risk: Risk::View,
             reach: Reach::Local,
-            preview: "The approval of {{sha}} is checked.",
+            preview: "The approval of {{sha}} is checked against the proof of the runner.",
             undo: "none",
         }
     }
 
     fn run(&self, f: &Frame) -> StepResult {
-        let a = approval::verify(f.ctx, f.head)?;
-        Ok(Note::text(format!(
-            "approved {} by {} on {}",
-            short(f.head),
-            a.by,
-            a.date
-        )))
+        let p = approval::verify(f.ctx, f.head)?;
+        let mut text = format!("approved {} by runner run {}", short(f.head), p.run_id);
+        if let Some(line) = p.tree_equal_line(f.head) {
+            text.push(' ');
+            text.push_str(&line);
+        }
+        Ok(Note::text(text))
     }
 }
 

@@ -41,7 +41,7 @@ fn repos_outside_the_list_halt_and_public_stays_locked_until_the_entry_exists() 
         "a local run needs no list"
     );
     w.set_preapproved(&["Org/fs-demo"], "");
-    let o = w.run_names(Reach::Public, &names(&["gates", "review", "push"]));
+    let o = w.run_names(Reach::Public, &names(&["gates", "approval", "push"]));
     assert_eq!(
         stopped_at(&o),
         "halt preflight public-locked",
@@ -51,7 +51,7 @@ fn repos_outside_the_list_halt_and_public_stays_locked_until_the_entry_exists() 
     assert_eq!(git(&w.origin(), &["branch", "-l", "feat"]), "");
     w.set_preapproved(&["Org/fs-demo"], "opus-ok-ref");
     assert!(matches!(
-        w.run_names(Reach::Public, &names(&["gates", "review", "push"])),
+        w.run_names(Reach::Public, &names(&["gates", "approval", "push"])),
         Outcome::Done { .. }
     ));
 }
@@ -61,7 +61,7 @@ fn the_list_comes_from_origin_not_from_a_local_commit_or_file() {
     let (w, _) = approved_world();
     w.set_preapproved(&["Org/fs-demo"], "");
     w.write_preapproved(&["Org/fs-demo"], &["Org/fs-catalog"], "forged", false);
-    let o = w.run_names(Reach::Public, &names(&["review"]));
+    let o = w.run_names(Reach::Public, &names(&["approval"]));
     assert_eq!(
         stopped_at(&o),
         "halt preflight public-locked",
@@ -75,7 +75,7 @@ fn the_list_comes_from_origin_not_from_a_local_commit_or_file() {
         "ok",
         false,
     );
-    let o = w.run_names(Reach::Shared, &names(&["review"]));
+    let o = w.run_names(Reach::Shared, &names(&["approval"]));
     assert_eq!(
         stopped_at(&o),
         "halt preflight not-preapproved",
@@ -96,7 +96,7 @@ fn a_release_dir_that_is_not_fs_release_is_red() {
             "https://github.com/Evil/fs-release.git",
         ],
     );
-    let o = w.run_names(Reach::Shared, &names(&["review"]));
+    let o = w.run_names(Reach::Shared, &names(&["approval"]));
     assert!(
         matches!(&o, Outcome::Red { line, .. } if line.contains("not fs-release of FreeSynergy-Net or FreeSynergy")),
         "{}",
@@ -118,7 +118,7 @@ fn a_release_dir_that_is_not_fs_release_is_red() {
             "https://github.com/Evil/fs-release.git",
         ],
     );
-    let o = w.run_names(Reach::Shared, &names(&["review"]));
+    let o = w.run_names(Reach::Shared, &names(&["approval"]));
     assert!(
         matches!(&o, Outcome::Red { line, .. } if line.contains("two repos")),
         "{}",
@@ -130,7 +130,7 @@ fn a_release_dir_that_is_not_fs_release_is_red() {
 fn the_catalog_repo_must_be_a_listed_target_and_the_checkout_its_origin() {
     let (w, _) = approved_world();
     w.write_preapproved(&["Org/fs-demo"], &["Org/not-the-catalog"], "ok", true);
-    let o = w.run_names(Reach::Public, &names(&["review"]));
+    let o = w.run_names(Reach::Public, &names(&["approval"]));
     assert_eq!(
         stopped_at(&o),
         "halt preflight catalog-not-preapproved",
@@ -148,7 +148,7 @@ fn the_catalog_repo_must_be_a_listed_target_and_the_checkout_its_origin() {
         ],
     );
     let up = [
-        "gates", "review", "push", "wait-ci", "merge-ff", "tag", "release", "bump",
+        "gates", "approval", "push", "wait-ci", "merge-ff", "tag", "release", "bump",
     ];
     let o = w.run_names(Reach::Public, &names(&up));
     assert!(
@@ -167,7 +167,7 @@ fn the_catalog_repo_must_be_a_listed_target_and_the_checkout_its_origin() {
 fn an_audit_log_that_cannot_be_written_stops_before_the_step() {
     let (w, _) = approved_world();
     fs::write(w.root().join("audit"), "a file where the folder should be").unwrap();
-    let o = w.run_names(Reach::Public, &names(&["gates", "review", "push"]));
+    let o = w.run_names(Reach::Public, &names(&["gates", "approval", "push"]));
     assert!(
         matches!(&o, Outcome::Red { step, line } if step == "push" && line.contains("audit")),
         "{}",
@@ -203,11 +203,11 @@ fn every_publication_leaves_an_audit_line_and_the_log_only_grows() {
             .find(|l| l.contains(&format!("step={step} ")))
             .unwrap_or_else(|| panic!("no result line for {step}"));
         assert!(
-            l.contains("by=opus")
+            l.contains("run=run1")
                 && l.contains(&format!("sha={sha}"))
                 && l.contains("reach=public")
                 && l.contains("result=ok")
-                && l.contains("findings="),
+                && l.contains(&format!("approved={sha}")),
             "{l}"
         );
         assert!(l.starts_with("2026-11-12T01:00:00Z "), "{l}");
@@ -228,7 +228,7 @@ fn a_failed_publication_is_audited_too() {
     );
     let o = w.run_names(
         Reach::Public,
-        &names(&["gates", "review", "push", "wait-ci", "merge-ff", "tag"]),
+        &names(&["gates", "approval", "push", "wait-ci", "merge-ff", "tag"]),
     );
     assert!(matches!(o, Outcome::Red { .. }), "{}", o.line());
     let text = fs::read_to_string(w.root().join("audit/AUDIT.log")).unwrap();
@@ -258,7 +258,7 @@ fn slug_with_dots_or_slashes_is_red_and_never_reaches_a_path() {
         [
             "fs-release-chain",
             "step",
-            "review",
+            "approval",
             "--version",
             "0.0.9",
             "--slug",
@@ -274,7 +274,7 @@ fn slug_with_dots_or_slashes_is_red_and_never_reaches_a_path() {
         [
             "fs-release-chain",
             "step",
-            "review",
+            "approval",
             "--version",
             "0.0.9",
             "--slug",

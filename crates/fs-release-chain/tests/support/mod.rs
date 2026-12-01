@@ -67,6 +67,10 @@ impl World {
         fs::create_dir_all(&d).unwrap();
         fs::create_dir_all(r.join("bin")).unwrap();
         script(&r.join("bin/gh"), GH);
+        script(
+            &r.join("bin/fs-release"),
+            include_str!("fake-fs-release.sh"),
+        );
         script(&r.join("bin/gpg"), include_str!("fake-gpg.sh"));
         script(&r.join("bin/fs-packages"), "#!/usr/bin/env bash\necho \"fs-packages $*\" >> \"$FAKE_DIR/calls.log\"\n[ -f \"$FAKE_DIR/store-red\" ] && { echo 'error: catalog not readable' >&2; exit 1; }\nexit 0\n");
         w.program_repo();
@@ -231,11 +235,11 @@ impl World {
             release_dir: self.root().join("rel"),
             catalog_dir: Some(self.root().join("catalog")),
             catalog_slug: CAT.into(),
-            approval_dir: self.root().join("freigaben"),
-            approval_days: 7,
-            today_days: fs_release_chain::approval::parse_date("2026-11-12").unwrap(),
-            now_secs: fs_release_chain::approval::parse_date("2026-11-12").unwrap() * 86_400
-                + 3_600,
+            verdict: Some(self.root().join("verdict.md")),
+            run_id: Some("run1".into()),
+            runner_dir: self.root().join("runner"),
+            head: None,
+            now_secs: fs_release_chain::origin::parse_date("2026-11-12").unwrap() * 86_400 + 3_600,
             audit_log: self.root().join("audit/AUDIT.log"),
             fake: false,
             state_dir: self.root().join("state"),
