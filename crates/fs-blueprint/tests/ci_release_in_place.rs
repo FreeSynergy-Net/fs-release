@@ -1,5 +1,6 @@
 //! `new` in the folder of the manifest never writes into it, and the tool `scripts/set-ci-release` writes the value where `fmt` wants it (second half of `ci_release.rs`).
 use fs_blueprint::cli::run;
+#[cfg(unix)]
 use fs_blueprint::Blueprint;
 use std::path::{Path, PathBuf};
 
@@ -80,6 +81,7 @@ fn new_in_place_needs_the_release_in_the_manifest_and_refuses_the_release_flag()
 
 /// The tool that writes the value into existing programs (`scripts/set-ci-release` of fs-release) puts the table where `fmt` wants it: `fmt --check` stays green on its result.
 #[test]
+#[cfg(unix)] // the tool is a bash script of the Linux side (its own self test runs in lint); on a Windows runner `bash` may be the WSL launcher, so the test does not exist there (it is not skipped green)
 fn the_tool_set_ci_release_writes_where_fmt_wants_the_table() {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/set-ci-release");
     if !script.is_file()
@@ -134,6 +136,7 @@ fn the_tool_set_ci_release_writes_where_fmt_wants_the_table() {
 }
 
 /// bash (Git for Windows) takes forward slashes only.
+#[cfg(unix)]
 fn unix(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
