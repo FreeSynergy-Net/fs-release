@@ -166,7 +166,7 @@ fn build_target(c: &Common, runner: &dyn Runner) -> Result<Target, String> {
         catalog_slug: c.catalog_slug.clone(),
         verdict: c.verdict.clone(),
         run_id: c.run_id.clone(),
-        runner_dir: c.runner_dir.clone(),
+        runner_dir: PathBuf::from(crate::approval::RUNNER_DIR),
         head: c.head.clone(),
         first_chain_ok: c.erstkette_ok,
         now_secs: now_secs(),

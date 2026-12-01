@@ -85,6 +85,12 @@ impl Chain {
             let step = registry::find(name)
                 .filter(|_| decl.call.starts_with("fs."))
                 .ok_or_else(|| format!("{}: unknown command {}", decl.id, decl.call))?;
+            if decl.id != name {
+                return Err(format!(
+                    "id {} must be the command name {name}: a free id could write the log entries of another command",
+                    decl.id
+                ));
+            }
             facts_equal(decl, &step.meta())?;
         }
         let commands: Vec<String> = self.calls().into_iter().map(|c| c.command).collect();

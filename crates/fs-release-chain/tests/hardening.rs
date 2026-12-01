@@ -83,8 +83,9 @@ fn a_missing_required_run_is_never_green() {
     );
     assert_eq!(stopped_at(&o), "halt wait-ci ci-missing", "{}", o.line());
     let o = w.run_names(Reach::Public, &names(&["merge-ff"]));
+    // Same rule as all-green: a run that did not happen yet is a HALT (it may still come), never green, never published.
     assert!(
-        matches!(&o, Outcome::Red { line, .. } if line.contains("lint")),
+        matches!(&o, Outcome::Halt { reason, needs, .. } if reason == "ci-missing" && needs.contains("lint")),
         "{}",
         o.line()
     );

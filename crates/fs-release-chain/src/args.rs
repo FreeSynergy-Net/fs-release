@@ -51,9 +51,6 @@ pub struct Common {
     /// The run id of the review run (last column of the runner's cost log).
     #[arg(long)]
     pub run_id: Option<String>,
-    /// The folder of the runner (`api-kosten.log`, `out-*.json`).
-    #[arg(long, default_value = "/srv/FreeSynergy/.scratch/api-runner")]
-    pub runner_dir: PathBuf,
     /// The full sha that is to be released; `head-ff` stops when the clone is somewhere else.
     #[arg(long)]
     pub head: Option<String>,

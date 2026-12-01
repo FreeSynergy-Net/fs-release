@@ -7,6 +7,7 @@ const NEEDS: &[(&str, &[&str])] = &[
     ("version", &["head-ff"]),
     ("approval", &["head-ff"]),
     ("all-green", &["approval"]),
+    ("all-green-main", &["merge-ff"]),
     (
         "merge-ff",
         &["head-ff", "identity", "approval", "all-green"],
@@ -28,7 +29,7 @@ const NEEDS: &[(&str, &[&str])] = &[
 
 /// Commands that have to stand between another pair: `(command, after, needs one of these between)`.
 /// The tag only goes on a `main` whose CI was looked at for the same commit again.
-const BETWEEN: &[(&str, &str, &str)] = &[("tag", "merge-ff", "all-green")];
+const BETWEEN: &[(&str, &str, &str)] = &[("tag", "merge-ff", "all-green-main")];
 
 /// Checks the commands (in plan order) against the rules.
 ///

@@ -1,8 +1,8 @@
 //! Pattern: Registry (command name to command; the one place that fixes the order of the chain).
 
 use crate::steps::{
-    AllGreen, Approval, Bump, Check, FirstTag, Gates, HeadFf, Identity, LsRemoteProof, MergeFf,
-    Push, Release, Report, Sign, Step, Tag, Version, WaitCi,
+    AllGreen, AllGreenMain, Approval, Bump, Check, FirstTag, Gates, HeadFf, Identity,
+    LsRemoteProof, MergeFf, Push, Release, Report, Sign, Step, Tag, Version, WaitCi,
 };
 
 /// The commands of the release chain in order. `release.chain.yaml` has to list exactly these (a test keeps both equal).
@@ -31,6 +31,7 @@ pub fn landing() -> Vec<Box<dyn Step>> {
         Box::new(Identity),
         Box::new(Version),
         Box::new(AllGreen),
+        Box::new(AllGreenMain),
         Box::new(FirstTag),
         Box::new(LsRemoteProof),
     ]

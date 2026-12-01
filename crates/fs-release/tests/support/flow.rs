@@ -88,7 +88,7 @@ impl World {
             run_id: Some("run1".into()),
             runner_dir: self.root().join("runner"),
             head: None,
-            first_chain_ok: false,
+            first_chain_ok: true,
             now_secs: today * 86_400 + 3_600,
             audit_log: self.root().join("audit/AUDIT.log"),
             fake: false,

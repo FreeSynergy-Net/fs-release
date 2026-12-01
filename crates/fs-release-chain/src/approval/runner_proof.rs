@@ -8,6 +8,10 @@ use crate::git::short;
 use crate::outcome::Stop;
 use crate::sys::Cmd;
 
+/// The folder of the runner (`api-kosten.log`, `out-*.json`) whose proof the approval needs. Fixed like the audit log: there is
+/// no command line option that points a run at another folder (a self-made log would make "only the runner counts" a formality).
+pub const RUNNER_DIR: &str = "/srv/FreeSynergy/.scratch/api-runner";
+
 /// A JA counts for exactly the head (or a commit with the same tree) and only with the runner's proof for that commit.
 pub struct RunnerProof;
 
