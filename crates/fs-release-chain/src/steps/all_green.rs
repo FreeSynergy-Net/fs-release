@@ -67,9 +67,9 @@ impl Step for AllGreen {
 
     fn run(&self, f: &Frame) -> StepResult {
         let slug = &f.ctx.target.slug;
-        if !owner::is_ours(slug) {
+        if !owner::is_current_org(slug) {
             return Err(Stop::red(format!(
-                "{slug} is not a repo of ours (owner check): nothing counts as green there"
+                "{slug} is not a repo of FreeSynergy-Net (owner check): nothing counts as green there"
             )));
         }
         let profile = Profile::load_optional(f.ctx, f.head)?;

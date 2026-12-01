@@ -22,6 +22,7 @@ impl Step for HeadFf {
     }
 
     fn run(&self, f: &Frame) -> StepResult {
+        super::require_current_org(f)?;
         let t = &f.ctx.target;
         let Some(want) = t.head.as_deref().filter(|h| is_full_sha(h)) else {
             return Err(Stop::red("--head <full 40-character sha> is required"));

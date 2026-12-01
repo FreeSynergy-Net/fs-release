@@ -97,7 +97,12 @@ fn nein_and_a_missing_verdict_halt() {
 }
 
 fn head_ff(w: &World, head: Option<String>) -> Result<String, String> {
+    head_ff_of(w, head, "FreeSynergy-Net/fs-demo")
+}
+
+fn head_ff_of(w: &World, head: Option<String>, slug: &str) -> Result<String, String> {
     let mut t = w.target();
+    t.slug = slug.into();
     t.head = head;
     let runner = w.runner();
     let ctx = Ctx::new(t, Reach::Shared, Timing::standard(), &runner, &w.clock);
@@ -141,4 +146,15 @@ fn head_ff_is_red_for_a_wrong_head_flag_a_foreign_verdict_or_a_moved_main() {
     git(&w.work(), &["checkout", "--quiet", "feat"]);
     let e = head_ff(&w, Some(sha)).unwrap_err();
     assert!(e.contains("not an ancestor"), "{e}");
+}
+
+#[test]
+fn head_ff_refuses_the_dead_organisation_and_strangers() {
+    let w = World::new();
+    let sha = w.head();
+    w.approve(&sha, "JA");
+    for slug in ["FreeSynergy/fs-demo", "Org/fs-demo"] {
+        let e = head_ff_of(&w, Some(sha.clone()), slug).unwrap_err();
+        assert!(e.contains("owner check"), "{slug}: {e}");
+    }
 }
