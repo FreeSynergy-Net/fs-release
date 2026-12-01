@@ -1,7 +1,6 @@
 //! Test support for the flow: release checkout with the pre-approved list, bare remote of the program, approvals, targets.
 
 use std::fs;
-use std::path::Path;
 
 use fs_release_chain::ctx::Target;
 use fs_release_chain::origin::parse_date;
@@ -85,8 +84,8 @@ impl World {
             release_dir: self.rel(),
             catalog_dir: None,
             catalog_slug: "FreeSynergy-Net/Catalog".into(),
-            verdict: None,
-            run_id: None,
+            verdict: Some(self.root().join("verdict.md")),
+            run_id: Some("run1".into()),
             runner_dir: self.root().join("runner"),
             head: None,
             first_chain_ok: false,
@@ -107,21 +106,49 @@ impl World {
             .collect();
         env.push(("GIT_CONFIG_GLOBAL".into(), "/dev/null".into()));
         env.push(("GIT_CONFIG_NOSYSTEM".into(), "1".into()));
+        let bin = self.root().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let fake = bin.join("fs-release");
+        fs::write(
+            &fake,
+            include_str!("../../../fs-release-chain/tests/support/fake-fs-release.sh"),
+        )
+        .unwrap();
+        fs::set_permissions(&fake, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        env.push((
+            "PATH".into(),
+            format!(
+                "{}:{}",
+                bin.display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        ));
+        env.push((
+            "FAKE_DIR".into(),
+            self.root().join("fake").display().to_string(),
+        ));
         SystemRunner { env }
     }
 
-    /// Writes `<freigaben>/demo/<sha>.ok` as Opus would: findings file, its hash, verdict.
+    /// Writes the verdict file (`<verdict> am <sha>`) and, for a JA, leaves the runner's proof for exactly that sha
+    /// (the fake `fs-release check-approval` in `PATH` answers green only then).
     pub fn approve(&self, sha: &str, verdict: &str) {
-        let dir = self.root().join("freigaben/demo");
-        fs::create_dir_all(&dir).unwrap();
-        let findings = self.root().join("findings.md");
-        fs::write(&findings, "no findings\n").unwrap();
-        let hash = fs_release_chain_sha(&findings);
+        let fake = self.root().join("fake");
+        fs::create_dir_all(&fake).unwrap();
         fs::write(
-            dir.join(format!("{sha}.ok")),
-            format!("repo: {SLUG}\nsha: {sha}\ndate: \"2026-11-12\"\nverdict: {verdict}\nby: opus\nfindings: {}\nfindings_sha256: {hash}\n", findings.display()),
+            self.root().join("verdict.md"),
+            format!("{verdict} am {sha}\nno findings\n"),
         )
         .unwrap();
+        if verdict == "JA" {
+            fs::write(fake.join(format!("proof-{sha}")), "").unwrap();
+        }
+    }
+
+    /// Takes the approval of this head away (verdict file and proof).
+    pub fn revoke(&self, sha: &str) {
+        let _ = fs::remove_file(self.root().join("verdict.md"));
+        let _ = fs::remove_file(self.root().join(format!("fake/proof-{sha}")));
     }
 
     pub fn audit(&self) -> String {
@@ -142,16 +169,4 @@ impl World {
             .unwrap();
         o.status.success()
     }
-}
-
-fn fs_release_chain_sha(path: &Path) -> String {
-    let o = std::process::Command::new("sha256sum")
-        .arg(path)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&o.stdout)
-        .split_whitespace()
-        .next()
-        .unwrap()
-        .to_string()
 }

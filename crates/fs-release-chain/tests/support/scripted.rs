@@ -75,6 +75,7 @@ pub fn run_step(
     version: &str,
 ) -> Result<String, Stop> {
     let mut t = w.target();
+    t.slug = "FreeSynergy-Net/fs-demo".into();
     t.version = version.to_string();
     let ledger = Ledger::new(&t.state_dir, &t.version);
     let ctx = Ctx::new(t, Reach::Shared, Timing::standard(), runner, &w.clock);
