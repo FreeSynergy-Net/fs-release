@@ -39,6 +39,7 @@ pub fn check(
 ) -> Report {
     let mut s = Sink::new(rules, catalog, view);
     program(&mut s, &bp.program);
+    ci(&mut s, bp);
     contract(&mut s, bp);
     modules(&mut s, bp);
     bundles(&mut s, bp);
@@ -297,4 +298,15 @@ fn bundle(s: &mut Sink, bp: &Blueprint, b: &Bundle) {
         );
     }
     version_ok(s, &b.name, &b.version, &info.tags);
+}
+
+/// `[ci] release` is mandatory (`ci-release-missing`) and is a full commit SHA: exactly 40 lower case hex digits (`ci-release-invalid`).
+fn ci(s: &mut Sink, bp: &Blueprint) {
+    match &bp.ci {
+        None => s.err(Coded::new("ci-release-missing")),
+        Some(c) if !crate::emit::skeleton::is_release_sha(&c.release) => {
+            s.err(Coded::new("ci-release-invalid").with("found", c.release.as_str()));
+        }
+        Some(_) => {}
+    }
 }

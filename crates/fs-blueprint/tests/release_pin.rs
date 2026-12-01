@@ -1,20 +1,41 @@
-//! The generated CI is pinned to ONE full commit SHA of fs-release (a tag of the old kind had no data mode and could not read the newer `scaffold.toml`).
-use fs_blueprint::emit::skeleton::{of, RELEASE_PIN};
+//! The start value of `[ci] release` (what `new` writes into the manifest copy) is a full commit SHA and no tag; a manifest without the value is refused.
+mod support;
+use fs_blueprint::emit::skeleton::{is_release_sha, DEFAULT_RELEASE};
+use fs_blueprint::{check_source, FileCatalog, Rules};
+use support::FakeView;
+
+const PROBE: &str = include_str!("data/probe/scaffold.toml");
 
 #[test]
-fn the_release_pin_is_a_full_commit_sha_and_no_tag() {
-    assert_eq!(RELEASE_PIN.len(), 40, "{RELEASE_PIN}");
-    assert!(
-        RELEASE_PIN
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
-        "{RELEASE_PIN}"
-    );
+fn the_start_value_is_a_full_commit_sha_and_no_tag() {
+    assert!(is_release_sha(DEFAULT_RELEASE), "{DEFAULT_RELEASE}");
 }
 
 #[test]
-fn the_skeleton_table_hands_out_that_one_pin() {
-    assert_eq!(of("0.1.0").map(|s| s.release_pin), Some(RELEASE_PIN));
+fn a_manifest_without_the_release_is_refused_with_the_command_that_writes_it() {
+    let without = PROBE.replacen(&format!("[ci]\nrelease = \"{}\"\n", DEFAULT_RELEASE), "", 1);
+    assert!(!without.contains("[ci]"));
+    let r = check_source(
+        &without,
+        &FileCatalog::builtin(),
+        &FakeView::standard().with_talk(),
+        &Rules::projekt(),
+    );
+    assert!(
+        r.errors
+            .iter()
+            .any(|e| e.to_string() == "ci-release-missing"),
+        "{:?}",
+        r.errors
+    );
+    // the message names the finished command, word for word
+    let text =
+        fs_blueprint::messages::render(&fs_blueprint::Coded::new("ci-release-missing"), "en")
+            .unwrap();
+    assert!(
+        text.contains("scripts/set-ci-release <40 hex> <repo-dir>"),
+        "{text}"
+    );
 }
 
 #[test]

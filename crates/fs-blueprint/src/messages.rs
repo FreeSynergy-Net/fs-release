@@ -83,6 +83,8 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ("replaces-id-invalid", "The id {$found} in replaces is no package name (lower case letters, digits and . _ + - only, no space, not starting with a symbol)", "Die id {$found} in replaces ist kein Paketname (nur kleine Buchstaben, Ziffern und . _ + -, kein Leerzeichen, nicht mit einem Zeichen beginnend)"),
     ("starter-min-too-low", "starter_min {$found} is below {$floor}, the first fs-starter that knows --program (the .desktop entry needs it); name {$floor} or higher, or leave the field out", "starter_min {$found} liegt unter {$floor}, dem ersten fs-starter mit --program (der .desktop-Eintrag braucht es); nenne {$floor} oder höher oder lass das Feld weg"),
     ("replaces-duplicate", "The package {$name} is listed twice in replaces", "Das Paket {$name} steht zweimal in replaces"),
+    ("ci-release-invalid", "The value {$found} of [ci] release is no commit SHA of fs-release (exactly 40 lower case hex digits; no tag, no branch)", "Der Wert {$found} von [ci] release ist kein Commit-SHA von fs-release (genau 40 kleine Hex-Ziffern; kein Tag, kein Branch)"),
+    ("ci-release-missing", "The manifest has no [ci] release; write it with the tool of fs-release: scripts/set-ci-release <40 hex> <repo-dir> (the full commit SHA of the fs-release your templates are built from; `fs-blueprint new` writes it into the copy it makes)", "Dem Manifest fehlt [ci] release; schreibe es mit dem Werkzeug von fs-release: scripts/set-ci-release <40 hex> <repo-dir> (der volle Commit-SHA des fs-release, aus dem deine Vorlagen gebaut sind; `fs-blueprint new` schreibt ihn in die Kopie, die es macht)"),
 ];
 
 /// The message of a code in `en` or `de`; `None` for an unknown code or language.
