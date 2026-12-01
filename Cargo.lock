@@ -1017,6 +1017,7 @@ dependencies = [
 name = "fs-blueprint"
 version = "0.0.18"
 dependencies = [
+ "fs-program-rule",
  "fs-texts-pack",
  "pgp",
  "roxmltree",
@@ -1055,6 +1056,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-program-rule"
+version = "0.0.18"
+
+[[package]]
 name = "fs-release"
 version = "0.0.18"
 dependencies = [
@@ -1062,6 +1067,7 @@ dependencies = [
  "clap",
  "fs-crate-index",
  "fs-neutral-check",
+ "fs-program-rule",
  "fs-release-chain",
  "fs-texts-pack",
  "serde",

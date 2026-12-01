@@ -48,6 +48,8 @@ enum Sub {
     CheckApproval(crate::approval::cmd::ApprovalArgs),
     /// The source gates: one version and one source per own crate (registry), no git dependency on an own repo in a library, no committed patch onto a neighbour (default mode warn).
     CheckSources(crate::sources::SourcesArgs),
+    /// The gate `program-code`: a program repo holds no code (no Rust, no Cargo file); the old stock is held by a list that may only shrink (rc 1 = a finding, 2 = bad input).
+    CheckProgramCode(crate::program_code::ProgramCodeArgs),
     /// Pack the .mf2 texts of a program: pair check de/en, one catalog per language, the manifest and the date data blob (workflow modul-neu; the same command locally and in CI).
     PackTexts(crate::texts_pack::TextsPackArgs),
     /// Owner swap in GitHub addresses: bestand, ersetzen, nachher (workflow adresse-wechseln).
@@ -138,6 +140,7 @@ pub fn main_with(args: Vec<String>) -> i32 {
         Sub::CheckPinChain(a) => crate::pin_chain::run(&a),
         Sub::CheckApproval(a) => crate::approval::cmd::run(&a),
         Sub::CheckSources(a) => crate::sources::run(&a),
+        Sub::CheckProgramCode(a) => crate::program_code::run(&a),
     }
 }
 

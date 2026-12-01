@@ -191,12 +191,12 @@ fn the_drift_is_shown_for_an_own_type_without_a_standard_that_an_exception_with_
         repo.join("crates")
             .join("fs-demo-core")
             .join("src")
-            .join("own.rs"),
-        "pub fn own() {}\n",
+            .join("own.txt"),
+        "own data\n",
     )
     .unwrap();
     let ok = std::fs::read_to_string(fixture("ok").join("scaffold.toml")).unwrap();
-    let extra = "\n[[type]]\nname = \"Extra\"\nenvelope = \"Note\"\nmedia_type = \"application/x-extra\"\nlabel = { en = \"Extra\", de = \"Extra\" }\n\n[[exception]]\nwhat = \"The type Extra has no standard\"\nwhy = \"for the test\"\nchecked = [\"x\"]\nalternatives = []\ntalk = \"conventions/talks/extra.md\"\npaths = [\"crates/fs-demo-core/src/own.rs\"]\n";
+    let extra = "\n[[type]]\nname = \"Extra\"\nenvelope = \"Note\"\nmedia_type = \"application/x-extra\"\nlabel = { en = \"Extra\", de = \"Extra\" }\n\n[[exception]]\nwhat = \"The type Extra has no standard\"\nwhy = \"for the test\"\nchecked = [\"x\"]\nalternatives = []\ntalk = \"conventions/talks/extra.md\"\npaths = [\"crates/fs-demo-core/src/own.txt\"]\n";
     // the exception tables come last in the file: put the type before the frontend table
     let text = ok.replacen(
         "[[frontend]]",
