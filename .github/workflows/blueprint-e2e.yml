@@ -31,6 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # full history: tests/default_release_in_history.rs asks git whether DEFAULT_RELEASE is an ancestor of HEAD (red NICHT-GELAUFEN on a shallow clone, never green)
       - uses: FreeSynergy-Net/fs-release/actions/setup-rust@0e9fbb1bae70d70123a21825c6fd0b9e4146498d
         with:
           toolchain: pinned
