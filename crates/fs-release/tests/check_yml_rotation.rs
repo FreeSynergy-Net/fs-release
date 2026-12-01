@@ -141,6 +141,13 @@ fn main_tag_forced_off_and_bad_name() {
         rc == 0 && out.contains("extra=security\n") && sum.contains("profile-reihum: security"),
         "{out}"
     );
+    for forced in ["off", "time"] {
+        let (rc, out, _) = run(&b, 3, "refs/heads/main", forced);
+        assert!(
+            rc == 0 && out.contains("extra=security\n"),
+            "main ignores profile_extra: {out}"
+        );
+    }
     let (rc, out, _) = run(&b, 3, "refs/tags/v1", "");
     assert!(
         rc == 0 && out.contains("extra=\n") && out.contains("profile-reihum: none"),
