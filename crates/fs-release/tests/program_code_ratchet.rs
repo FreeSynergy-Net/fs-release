@@ -71,7 +71,7 @@ fn the_shipped_list_parses_has_no_end_field_and_ratchets_against_itself() {
         .collect();
     assert_eq!(
         open.len(),
-        9,
+        8,
         "ids still open (no such repository on GitHub): {open:?}"
     );
     // id 0 never matches a CI run
