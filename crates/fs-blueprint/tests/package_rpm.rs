@@ -16,7 +16,6 @@ fn the_program_package_has_exactly_the_files_of_the_decision() {
         "/usr/share/applications/net.freesynergy.Demo.desktop",
         "/usr/share/freesynergy/programs/demo",
         "/usr/share/freesynergy/programs/demo/forms",
-        "/usr/share/freesynergy/programs/demo/forms/demo.toml",
         "/usr/share/freesynergy/programs/demo/scaffold.toml",
         "/usr/share/licenses/fs-demo",
         "/usr/share/licenses/fs-demo/LICENSE-APACHE",
