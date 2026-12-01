@@ -33,6 +33,7 @@ comm -12 <(q --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$prog" | grep '^-' | so
 q -l "$fe" | grep -qx '/usr/share/freesynergy/frontends/probe/forms/board.toml' || fail "frontend RPM lacks its layout forms/board.toml"
 q -l "$fe" | grep -q '/usr/share/freesynergy/frontends/probe/.*metainfo.xml' || fail "frontend RPM lacks its manifest"
 q -l "$prog" | grep -q '/usr/share/freesynergy/programs/probe/' || fail "program RPM lacks /usr/share/freesynergy/programs/probe/"
+q -l "$prog" | grep -qx '/usr/share/freesynergy/programs/probe/catalog/settings.toml' || fail "program RPM lacks catalog/settings.toml"
 echo "== program RPM"; q --provides --requires --recommends "$prog" | sed 's/^/  /'; echo "== frontend RPM"; q --provides --requires --recommends "$fe" | sed 's/^/  /'
 # version mutant: the tag names another version than the blueprint -> the packager must stop, never publish a wrong version
 rm -rf dist; PLAN2=$(plan v0.1.2); mrc=0; { package "$PLAN2"; } >"$out" 2>&1 || mrc=$?

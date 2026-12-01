@@ -22,7 +22,7 @@ fn module_folder(name: &str) -> (PathBuf, PathBuf) {
     for (f, t) in [
         ("catalog/commands.json", "[]"),
         ("catalog/forms.json", "{}"),
-        ("catalog/settings.json", "{}"),
+        ("catalog/settings.toml", "version = \"0.1\"\nsetting = []\n"),
         ("metainfo.xml", "<component/>"),
         ("LICENSE-MIT", "MIT"),
         ("LICENSE-APACHE", "Apache"),
@@ -101,7 +101,7 @@ fn the_module_package_has_the_folder_layout_modes_and_requires_of_the_decision()
         "/usr/libexec/freesynergy/modules/planning/catalog",
         "/usr/libexec/freesynergy/modules/planning/catalog/commands.json",
         "/usr/libexec/freesynergy/modules/planning/catalog/forms.json",
-        "/usr/libexec/freesynergy/modules/planning/catalog/settings.json",
+        "/usr/libexec/freesynergy/modules/planning/catalog/settings.toml",
         "/usr/libexec/freesynergy/modules/planning/service",
         "/usr/share/freesynergy/modules/planning.metainfo.xml",
         "/usr/share/licenses/fs-module-planning",
