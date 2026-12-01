@@ -114,12 +114,14 @@ fn msi_source(
     };
     let files = package_msi::staged(art, &inner, spec)?;
     let product = x.product.clone().unwrap_or_else(|| spec.summary.clone());
+    let old = package_msi::replaced(art, &spec.name, &spec.obsoletes)?;
     let wxs = package_msi::render(
         art,
         &spec.name,
         &inner,
         &product,
         &package_msi::stage_entries(&files),
+        &old,
     );
     let dir = o.out_dir.clone().ok_or("package msi needs --out DIR")?;
     package_msi::write(&dir, &wxs, &files)?;
@@ -149,6 +151,7 @@ fn msi_app(x: &Extra, o: &Options, out: &mut dyn Write) -> Result<i32, String> {
         name,
         &product,
         &package_msi::app_entries(&x.bins),
+        &[],
     );
     let dir = o.out_dir.clone().ok_or("package msi needs --out DIR")?;
     package_msi::write(&dir, &wxs, &[])?;
