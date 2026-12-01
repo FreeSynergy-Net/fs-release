@@ -28,6 +28,12 @@ fn the_job_installs_before_the_checkout_from_a_neutral_folder_with_an_explicit_t
         Some("${{ runner.temp }}")
     );
     assert_eq!(install["env"]["RUSTUP_TOOLCHAIN"].as_str(), Some("stable"));
+    // the context `job` is not allowed in the env of a job (actionlint): JOB is set in the env of the STEP, like the other jobs of check.yml
+    assert_eq!(install["env"]["JOB"].as_str(), Some("${{ toJSON(job) }}"));
+    assert!(
+        job["env"].get("JOB").is_none(),
+        "no job context in the job env"
+    );
     assert!(steps[1]["uses"]
         .as_str()
         .unwrap()

@@ -107,7 +107,6 @@ jobs:
   program-code:
     runs-on: ${{ inputs.runs-on }}
     env:
-      JOB: ${{ toJSON(job) }}
       REPO_ID: ${{ github.repository_id }}
       REPO: ${{ github.repository }}
     steps:
@@ -116,6 +115,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         env:
           RUSTUP_TOOLCHAIN: stable
+          JOB: ${{ toJSON(job) }}
         run: |
           REV="$(printf '%s' "$JOB" | jq -r 'select(.workflow_repository == "FreeSynergy/fs-release" or .workflow_repository == "FreeSynergy-Net/fs-release") | .workflow_sha // empty')"
           [[ "$REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::program-code runs only from a workflow file of fs-release (job.workflow_sha is not a full commit SHA)"; exit 2; }
