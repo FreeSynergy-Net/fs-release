@@ -1,43 +1,24 @@
-//! Pattern: Strategy (the emitter of `[[setting]]`: the settings of the program as one data file, `packaging/settings.toml`; no widget, the frontend shows them).
+//! Pattern: Strategy (the emitter of the empty declaration of settings: `catalog/settings.toml`, made once by `new`, then the program's).
 //!
-//! The file is the table as the blueprint states it (key, type, default, label in both languages); a program without settings gets no file.
+//! The settings of a program are DATA in ONE format and at ONE place (`catalog/settings.toml`, read by fs-settings, ADR 0100 and the cut E0/S2a). The file is a
+//! seed: `new` writes the empty one (`version = "0.1"`, `setting = []`; an empty list is valid), the author fills it, the tool never overwrites it.
 
 use super::artifact::{Artifact, Class, Emitter};
 use crate::error::Coded;
 use crate::kit::KitCatalog;
-use crate::model::{Blueprint, Setting};
-use serde::Serialize;
+use crate::model::Blueprint;
 
-/// The path of the settings file of a program.
-pub const PATH: &str = "packaging/settings.toml";
+/// The path of the declaration of the settings of a program (`CatalogPlace::FILE` of fs-settings).
+pub use crate::check_settings::PATH;
 
-#[derive(Serialize)]
-struct File<'a> {
-    setting: &'a [Setting],
-}
+/// The empty declaration.
+pub const EMPTY: &str = "version = \"0.1\"\nsetting = []\n";
 
-/// The settings of the program as data.
+/// The declaration of the settings of the program, empty.
 pub struct Settings;
 
 impl Emitter for Settings {
-    fn emit(&self, bp: &Blueprint, _: &dyn KitCatalog) -> Result<Vec<Artifact>, Coded> {
-        if bp.setting.is_empty() {
-            return Ok(Vec::new());
-        }
-        // a label that is missing in one language stops here: the file never carries an empty text
-        for x in &bp.setting {
-            for (lang, t) in [("en", &x.label.en), ("de", &x.label.de)] {
-                if t.is_none() {
-                    return Err(Coded::new("text-pair")
-                        .with("key", format!("setting.{}.label", x.key))
-                        .with("missing", lang));
-                }
-            }
-        }
-        let body = toml::to_string(&File {
-            setting: &bp.setting,
-        })
-        .map_err(|_| Coded::new("blueprint-unserializable"))?;
-        Ok(vec![Artifact::new(PATH, Class::Generated, body)])
+    fn emit(&self, _: &Blueprint, _: &dyn KitCatalog) -> Result<Vec<Artifact>, Coded> {
+        Ok(vec![Artifact::new(PATH, Class::Seed, EMPTY)])
     }
 }

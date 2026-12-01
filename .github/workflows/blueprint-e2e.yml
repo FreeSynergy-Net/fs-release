@@ -237,6 +237,6 @@ jobs:
           grep -q 'blueprint-rev: { type: string, default: ""' .github/workflows/check.yml
           rev="$GITHUB_SHA"
           [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
-          cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$rev" --locked --root "$RUNNER_TEMP/fsbp" fs-blueprint
+          CARGO_REGISTRIES_FREESYNERGY_INDEX=https://github.com/FreeSynergy-Net/fs-crates cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$rev" --locked --root "$RUNNER_TEMP/fsbp" fs-blueprint
           "$RUNNER_TEMP/fsbp/bin/fs-blueprint" --version
           "$RUNNER_TEMP/fsbp/bin/fs-blueprint" check --repo crates/fs-blueprint/tests/data/repos/ok

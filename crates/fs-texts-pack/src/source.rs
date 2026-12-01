@@ -76,6 +76,12 @@ pub(crate) fn entries(text: &str) -> (Vec<Entry>, Vec<String>) {
     (out, problems)
 }
 
+/// The ids of the entries of a text, in file order (what a tool needs to ask "is there a message for this key"; problems are not listed here, the packer reports them).
+#[must_use]
+pub fn ids(text: &str) -> Vec<String> {
+    entries(text).0.into_iter().map(|e| e.id).collect()
+}
+
 /// All `*.mf2` files of `dir` (the language is the file name without the extension), sorted by name. No file at all is an error.
 ///
 /// # Errors

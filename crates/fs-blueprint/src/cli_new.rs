@@ -102,7 +102,9 @@ struct WithSeed<'a> {
 
 impl RepoView for WithSeed<'_> {
     fn exists(&self, path: &str) -> bool {
-        (self.paths.contains(&path) && is_toml(path)) || self.repo.exists(path)
+        (self.paths.contains(&path) && is_toml(path))
+            || path == crate::emit::settings::PATH
+            || self.repo.exists(path)
     }
     fn covers_generated(&self, path: &str) -> bool {
         self.repo.covers_generated(path)
@@ -114,7 +116,10 @@ impl RepoView for WithSeed<'_> {
         self.repo.main_files()
     }
     fn read(&self, path: &str) -> Option<String> {
-        self.repo.read(path)
+        // the empty declaration of the settings that `new` makes itself is there for the check, with nothing to read
+        self.repo.read(path).or_else(|| {
+            (path == crate::emit::settings::PATH).then(|| crate::emit::settings::EMPTY.to_string())
+        })
     }
     fn talk_exists(&self, path: &str) -> bool {
         self.repo.talk_exists(path)

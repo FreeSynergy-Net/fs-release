@@ -43,7 +43,7 @@ jobs:
         run: |
           REV=$(printf '%s' "$JOB" | jq -r 'if (.workflow_repository | IN("FreeSynergy/fs-release", "FreeSynergy-Net/fs-release")) then (.workflow_sha // "") else "" end')
           if ! [[ "$REV" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::cannot read the fs-release commit of this workflow file"; exit 2; fi
-          cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fsbp" fs-blueprint
+          CARGO_REGISTRIES_FREESYNERGY_INDEX=https://github.com/FreeSynergy-Net/fs-crates cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fsbp" fs-blueprint
           echo "$RUNNER_TEMP/fsbp/bin" >> "$GITHUB_PATH"
       - uses: FreeSynergy-Net/fs-release/actions/package-windows@ffcdf7cc983a19eb2d5880ebc3c81e0d3893a457
         with:

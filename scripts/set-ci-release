@@ -4,7 +4,7 @@
 #   <sha>       a full commit SHA of fs-release (exactly 40 lower case hex digits; a tag or a branch is refused, rc 2).
 #   --dry-run   shows the diff of every file, writes nothing.
 # Only the manifest line(s) are touched: an existing `release = ...` under `[ci]` is replaced, a missing `[ci]` table is inserted at the canonical place (after [contract],
-# before the first [[module]] / [[bundle]] / [[type]] / [[ruleset]] / [[frontend]] / [[setting]] / [[help]] / [[exception]]; at the end when there is none). Idempotent: the same value
+# before the first [[module]] / [[bundle]] / [[type]] / [[ruleset]] / [[frontend]] / [[help]] / [[exception]]; at the end when there is none). Idempotent: the same value
 # again changes nothing (nothing printed as changed). Line endings are kept per line (LF, CRLF, mixed); a trailing comment of the release line stays; `[ci] # comment` is recognised as the table head; the inserted table goes above the comment lines that belong to the next table. No code, no workflow and no other file is read or written. rc 0 ok, 2 wrong call or a repo without scaffold.toml (the other repos are still done).
 set -euo pipefail
 usage="usage: set-ci-release [--dry-run] <40-hex-sha> <repo-dir>..."
@@ -39,7 +39,7 @@ for repo in "$@"; do
           print l; continue
         }
         if (!done && l ~ /^#/) { buf[++nb] = l; continue }
-        if (!done && l ~ /^\[\[(module|bundle|type|ruleset|frontend|setting|help|exception)\]\]/) { table(e); done = 1; flush(); print l; continue }
+        if (!done && l ~ /^\[\[(module|bundle|type|ruleset|frontend|help|exception)\]\]/) { table(e); done = 1; flush(); print l; continue }
         flush(); print l; last = l
       }
       flush()

@@ -88,6 +88,10 @@ pub const CODES: &[(&str, &[&str])] = &[
     ("ci-release-missing", &["release"]),
     ("frontend-recommended-twice", &["names"]),
     ("replaces-kind-invalid", &["found"]),
+    ("setting-moved", &[]),
+    ("settings-missing", &["path"]),
+    ("catalog-invalid", &["file", "cause"]),
+    ("settings-json-refused", &["path"]),
 ];
 
 /// One finding: a code of [`CODES`] and its named parameters.

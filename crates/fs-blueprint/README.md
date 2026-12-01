@@ -8,7 +8,7 @@ Makes the data package of a program from a blueprint (`scaffold.toml`, schema 2,
    - `packaging/`: the desktop file, the frontend manifest, the package layout;
    - the layout seed `forms/<layout>.toml`, only when the author's `forms/` does not have that file (an existing file is never overwritten; a minimal description: head, contract range, title in en and de, no page yet);
    - for the program's own types: `schema/<name>.capnp` (the contract text) and `schema/<name>.sql` (the tables);
-   - `packaging/settings.toml` when the blueprint has `[[setting]]`, `packaging/help.toml` when it has `[[help]]`.
+   - `catalog/settings.toml` (the empty declaration of the settings, made once, then the program's), `packaging/help.toml` when the blueprint has `[[help]]`.
 
    It writes NO `Cargo.toml`, no Rust source and no `crates/` folder (finding `code-in-program`). The example `examples/leer` in the fs-release checkout (one file, `scaffold.toml`) gives the line `made leer (written 7, kept 0)`; the tree then holds 8 files, because the blueprint itself is copied in as well.
 
@@ -24,7 +24,7 @@ Makes the data package of a program from a blueprint (`scaffold.toml`, schema 2,
 - A type that is only nested needs no standard, envelope or media type.
 - Tables are typed (`INTEGER`, `TEXT`, snake_case columns); there is no JSON or blob column. Every table and column name is quoted in the SQL.
 - The contract text is append-only against the one already in the target: a field, method or type may only be added at the end. Inserting, reordering, deleting or changing a type is `contract-append-only`; nothing is written then. Nested structs count as well.
-- `[[setting]]` (key, type, default, label in en and de) is written to `packaging/settings.toml` as data; there is no widget. A missing label is `text-pair`.
+- The settings are NOT in `scaffold.toml` (`[[setting]]` there is `setting-moved`): they are declared in `catalog/settings.toml` (`version = "0.1"`, `[[setting]]` with owner `program.<name>`, key, schema, group; an empty list `setting = []` is valid), read by fs-settings (one reader). `check` says `settings-missing`, passes a refusal of the reader on as `catalog-invalid{file, cause}` (a foreign owner is `cause=owner`) and wants `setting-label-<key>` in `texts/en.mf2` and `texts/de.mf2` (`text-pair`). `new` makes the empty file once.
 - `[[help]]` (topic, text in en and de) is written to `packaging/help.toml`. A text missing in one language is a visible finding (`text-pair`), never a silent gap; the variables of en and de must match (`text-vars`).
 
 ## The generated CI

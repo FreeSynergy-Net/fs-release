@@ -106,6 +106,12 @@ impl FakeView {
         ] {
             v.files.insert(f.to_string());
         }
+        // the declaration of the settings (empty is valid) every program has
+        v.files.insert("catalog/settings.toml".to_string());
+        v.contents.insert(
+            "catalog/settings.toml".to_string(),
+            fs_blueprint::emit::settings::EMPTY.to_string(),
+        );
         v.generated
             .push("crates/fs-tasks-core/src/lib.rs".to_string());
         v.generated
@@ -245,8 +251,8 @@ impl RepoView for AllView {
     fn main_files(&self) -> Vec<String> {
         Vec::new()
     }
-    fn read(&self, _: &str) -> Option<String> {
-        None
+    fn read(&self, path: &str) -> Option<String> {
+        (path == "catalog/settings.toml").then(|| fs_blueprint::emit::settings::EMPTY.to_string())
     }
     fn talk_exists(&self, _: &str) -> bool {
         true

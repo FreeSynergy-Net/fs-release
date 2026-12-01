@@ -59,7 +59,7 @@ case "${READMERUN_INSTALL:-tag}" in
   path)
     run_cmds=$(while IFS= read -r line; do
       case "$line" in
-        [[:space:]]*cargo\ install\ *|cargo\ install\ *) printf '%s\n' "cargo install --locked --path \"$root/crates/fs-blueprint\"" ;;
+        [[:space:]]*cargo\ install\ *|cargo\ install\ *) printf '%s\n' "CARGO_REGISTRIES_FREESYNERGY_INDEX=https://github.com/FreeSynergy-Net/fs-crates cargo install --locked --path \"$root/crates/fs-blueprint\"" ;;
         *) printf '%s\n' "$line" ;;
       esac
     done <<<"$cmds")

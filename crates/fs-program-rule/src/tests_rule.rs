@@ -73,3 +73,16 @@ fn mz_as_the_start_of_a_text_is_no_binary() {
         Some(Forbidden::Binary)
     );
 }
+
+#[test]
+fn the_declaration_of_the_settings_and_the_texts_are_data_in_a_program() {
+    // `catalog/settings.toml` (data read by fs-settings) and `texts/<lang>.mf2` are descriptions, not code (CLAUDE.md section 12)
+    for p in ["catalog/settings.toml", "texts/en.mf2", "texts/de.mf2"] {
+        assert_eq!(forbidden_by_path(p), None, "{p}");
+        assert_eq!(
+            crate::forbidden(p, Some("version = \"0.1\"\nsetting = []\n")),
+            None,
+            "{p}"
+        );
+    }
+}

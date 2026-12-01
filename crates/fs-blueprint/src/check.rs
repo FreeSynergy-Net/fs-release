@@ -1,9 +1,10 @@
 //! Pattern: Template method (the check runs the parts in a fixed order; program, contract, modules, bundles here, types and the rest in the siblings).
 
 use crate::check_ci::ci;
-use crate::check_data::{help, settings};
+use crate::check_data::help;
 use crate::check_exc::exceptions;
 use crate::check_front::{frontend, rulesets};
+use crate::check_settings::settings;
 use crate::check_types::types;
 use crate::error::{Coded, Report};
 use crate::form::{is_file_id, is_kebab, is_major_minor, is_semver, MAIN_CATEGORIES};

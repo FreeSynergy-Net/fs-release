@@ -44,12 +44,13 @@ fn a_bad_repo_gives_every_finding_with_its_code_and_a_sentence_and_exit_code_1()
         "error: module-unknown{name=fs-ghost}  The module fs-ghost is not in the catalog",
         "error: layout-outside-forms{path=layout/demo.toml}  The forms description layout/demo.toml must lie in the folder forms/",
         "error: layout-not-found{path=layout/demo.toml}",
+        "error: settings-missing{path=catalog/settings.toml}",
         "error: path-not-found{path=crates/fs-demo-core/src/own.rs}",
         "error: talk-not-found{path=conventions/talks/2026-11-18-demo.md}",
     ] {
         assert!(out.contains(want), "{want}\n{out}");
     }
-    assert!(out.contains("5 errors"), "{out}");
+    assert!(out.contains("6 errors"), "{out}");
 }
 
 #[test]
@@ -82,7 +83,7 @@ fn a_documentation_checkout_with_the_talk_record_removes_talk_not_found() {
         &docs.to_string_lossy(),
     ]);
     assert!(
-        !out.contains("talk-not-found") && out.contains("4 errors"),
+        !out.contains("talk-not-found") && out.contains("5 errors"),
         "{out}"
     );
 }

@@ -33,9 +33,6 @@ pub struct Blueprint {
     pub ruleset: Vec<Ruleset>,
     /// The frontends of the program, one `[[frontend]]` table each (at least one; the layout paths and the standards are unique).
     pub frontend: Vec<Frontend>,
-    /// The settings of the program as data (key, type, default, label); no widget, the frontend shows them.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub setting: Vec<Setting>,
     /// The help texts of the program, one per topic.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub help: Vec<Help>,
@@ -205,17 +202,6 @@ pub struct Frontend {
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_false(b: &bool) -> bool {
     !*b
-}
-
-/// One setting: its key, the basic type of its value (a word of the catalog), the default as text and the label in both languages.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Setting {
-    pub key: String,
-    #[serde(rename = "type")]
-    pub type_name: String,
-    pub default: String,
-    pub label: Text2,
 }
 
 /// One help topic with its text in both languages (a missing language is a finding, never an empty text).

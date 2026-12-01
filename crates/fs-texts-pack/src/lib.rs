@@ -23,4 +23,4 @@ mod source;
 
 pub use error::PackError;
 pub use pack::{pack, Packed};
-pub use source::{read_dir, Source};
+pub use source::{ids, read_dir, Source};

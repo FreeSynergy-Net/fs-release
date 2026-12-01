@@ -31,7 +31,18 @@ impl Blueprint {
             }
             Some(_) => {}
         }
-        toml::from_str(src).map_err(|e| map_error(src, &e))
+        toml::from_str(src).map_err(|e| {
+            let c = map_error(src, &e);
+            // `[[setting]]` was a table of scaffold.toml until 0.0.18; it has one place now (`catalog/settings.toml`), said with its own code instead of a bare `unknown-key`
+            let moved = c.code == "unknown-key"
+                && c.param("path")
+                    .is_some_and(|p| p == "setting" || p.starts_with("setting."));
+            if moved {
+                Coded::new("setting-moved")
+            } else {
+                c
+            }
+        })
     }
 }
 
