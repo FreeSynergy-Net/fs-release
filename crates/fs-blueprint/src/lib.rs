@@ -32,6 +32,7 @@ pub mod package_frontend;
 pub mod package_module;
 pub mod package_msi;
 pub mod package_rpm;
+mod package_settings;
 mod package_texts;
 pub mod release_args;
 pub mod repo_fs;

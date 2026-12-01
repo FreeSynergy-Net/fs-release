@@ -10,7 +10,7 @@ fn module_folder(name: &str) -> (PathBuf, PathBuf) {
     for (f, t) in [
         ("catalog/commands.json", "[]"),
         ("catalog/forms.json", "{}"),
-        ("catalog/settings.json", "{}"),
+        ("catalog/settings.toml", "version = \"0.1\"\nsetting = []\n"),
         ("metainfo.xml", "<component/>"),
         ("LICENSE-MIT", "MIT"),
         ("LICENSE-APACHE", "Apache"),

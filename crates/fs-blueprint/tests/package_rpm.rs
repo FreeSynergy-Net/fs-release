@@ -15,6 +15,8 @@ fn the_program_package_has_exactly_the_files_of_the_decision() {
     let want = [
         "/usr/share/applications/net.freesynergy.Demo.desktop",
         "/usr/share/freesynergy/programs/demo",
+        "/usr/share/freesynergy/programs/demo/catalog",
+        "/usr/share/freesynergy/programs/demo/catalog/settings.toml",
         "/usr/share/freesynergy/programs/demo/forms",
         "/usr/share/freesynergy/programs/demo/forms/demo.toml",
         "/usr/share/freesynergy/programs/demo/scaffold.toml",

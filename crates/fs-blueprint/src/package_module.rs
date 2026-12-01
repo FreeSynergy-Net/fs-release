@@ -118,7 +118,7 @@ pub(crate) fn check_plain_dir(p: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The package `fs-module-<name>` of a module folder (`catalog/commands.json`, `catalog/forms.json`, optional `catalog/settings.json`,
+/// The package `fs-module-<name>` of a module folder (`catalog/commands.json`, `catalog/forms.json`, `catalog/settings.toml` (Pflicht, an empty list is valid),
 /// `metainfo.xml`, `LICENSE-MIT`, `LICENSE-APACHE`) and the built binary. Layout and modes: ENTSCHEID-install §1.
 /// The binary is `service` 0755 root:root, everything else 0644; the package owns its own folders (`%dir`), the shared ones belong to `freesynergy-filesystem`.
 ///
@@ -151,6 +151,8 @@ pub fn module_spec(folder: &Path, i: &ModuleInput) -> Result<RpmSpec, String> {
             return Err(format!("catalog/{need} is missing in {}", folder.display()));
         }
     }
+    // `catalog/settings.toml` is Pflicht (an empty list is valid), `catalog/settings.json` is refused; the file then goes with the rest of the folder
+    crate::package_settings::checked(folder, crate::package_settings::Art::Module, i.name)?;
     tree(
         &folder.join("catalog"),
         &format!("{base}/catalog"),

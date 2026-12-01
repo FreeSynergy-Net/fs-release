@@ -15,4 +15,5 @@ rpm_file=$(find dist -name 'fs-module-probe-*.rpm')
 [[ -n "$rpm_file" && "$(echo "$rpm_file" | wc -l)" == 1 ]]
 [[ "$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}' "$rpm_file")" == "fs-module-probe 0.1.1 $arch" ]]
 rpm -qlp "$rpm_file" | grep -q '^/usr/libexec/freesynergy/modules/'
+rpm -qlp "$rpm_file" | grep -qx '/usr/libexec/freesynergy/modules/probe/catalog/settings.toml'
 echo "module-probe: ok ($rpm_file)"

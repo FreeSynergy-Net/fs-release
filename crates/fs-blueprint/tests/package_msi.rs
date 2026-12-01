@@ -11,6 +11,7 @@ fn module_folder(name: &str) -> (PathBuf, PathBuf) {
     for (f, t) in [
         ("catalog/commands.json", "[]"),
         ("catalog/forms.json", "{}"),
+        ("catalog/settings.toml", "version = \"0.1\"\nsetting = []\n"),
         ("metainfo.xml", "<component/>"),
         ("LICENSE-MIT", "MIT"),
         ("LICENSE-APACHE", "Apache"),
@@ -115,7 +116,8 @@ fn a_module_goes_to_modules_name_service_exe() {
     assert!(!text.contains("fs-starter\\bin") && !text.contains("Name=\"bin\""));
     for f in [
         "service.exe",
-        "catalog/commands.json",
+        "catalog/forms.json",
+        "catalog/settings.toml",
         "catalog/forms.json",
         "metainfo.xml",
         "LICENSE-MIT",

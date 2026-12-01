@@ -183,6 +183,16 @@ pub fn program_spec(
         tree(&folder.join("forms"), &format!("{base}/forms"), &mut files)?;
         // N3 (card in FEATURES-OFFEN): once the starter looks into the frontend package, `[[frontend]]` layouts leave this package (files.retain). Until then the layout is in BOTH packages (paths differ: programs/<p>/forms/.. and frontends/<p>/forms/.., no conflict).
     }
+    // the declaration of the settings (Pflicht, an empty list is valid) and the words of the program: the same relative paths as in a module package
+    let settings =
+        crate::package_settings::checked(folder, crate::package_settings::Art::Program, &p.name)?;
+    files.push(dir(&format!("{base}/catalog")));
+    files.push(file(
+        format!("{base}/{}", crate::check_settings::PATH),
+        settings,
+        0o644,
+    ));
+    crate::package_texts::pack_texts(folder, &base, &mut files)?;
     let lic = format!("/usr/share/licenses/fs-{}", p.name);
     files.push(dir(&lic));
     for l in LICENSE_FILES {

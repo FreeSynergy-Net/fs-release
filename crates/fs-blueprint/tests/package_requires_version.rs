@@ -14,6 +14,7 @@ fn module(tag: &str, commands: &str) -> (PathBuf, PathBuf) {
     for (f, t) in [
         ("catalog/commands.json", commands),
         ("catalog/forms.json", "{}"),
+        ("catalog/settings.toml", "version = \"0.1\"\nsetting = []\n"),
         ("metainfo.xml", "<component/>"),
         ("LICENSE-MIT", "MIT"),
         ("LICENSE-APACHE", "Apache"),
