@@ -61,8 +61,11 @@ jobs:
           set -euo pipefail
           sel=(--workspace)
           if [ -n "$PACKAGES" ]; then sel=(); for p in $PACKAGES; do sel+=(-p "$p"); done; fi
+          # library mode (decision 8e, same rule as scripts/gates.sh): no tracked Cargo.lock and no binary target = a library, cargo runs without --locked; a tracked lock or a program keeps --locked
+          lock=(--locked)
+          if [ -z "$(git ls-files -- Cargo.lock)" ] && ! git ls-files | grep -qE '(^|/)src/(main\.rs|bin/)' && ! git grep -qE '^[[:space:]]*\[\[bin\]\]' -- 'Cargo.toml' '*/Cargo.toml'; then lock=(); echo "library mode: no tracked Cargo.lock, no binary target: cargo runs without --locked"; fi
           # shellcheck disable=SC2086
-          cargo clippy "${sel[@]}" --all-targets $FEATURES --locked -- -D warnings $CLIPPY_EXTRA
+          cargo clippy "${sel[@]}" --all-targets $FEATURES ${lock[@]+"${lock[@]}"} -- -D warnings $CLIPPY_EXTRA
       - name: test
         id: test
         continue-on-error: true
@@ -72,8 +75,11 @@ jobs:
           if [ -n "$PACKAGES" ]; then sel=(); for p in $PACKAGES; do sel+=(-p "$p"); done; fi
           extra=()
           if [ "$NO_FAIL_FAST" = "true" ]; then extra+=(--no-fail-fast); fi
+          # library mode (decision 8e, same rule as scripts/gates.sh): no tracked Cargo.lock and no binary target = a library, cargo runs without --locked; a tracked lock or a program keeps --locked
+          lock=(--locked)
+          if [ -z "$(git ls-files -- Cargo.lock)" ] && ! git ls-files | grep -qE '(^|/)src/(main\.rs|bin/)' && ! git grep -qE '^[[:space:]]*\[\[bin\]\]' -- 'Cargo.toml' '*/Cargo.toml'; then lock=(); echo "library mode: no tracked Cargo.lock, no binary target: cargo runs without --locked"; fi
           # shellcheck disable=SC2086
-          cargo test "${sel[@]}" $FEATURES --locked "${extra[@]}"
+          cargo test "${sel[@]}" $FEATURES ${lock[@]+"${lock[@]}"} "${extra[@]}"
       - name: Collect the results (every step above ran; the job is red when one was)
         if: always()
         env:

@@ -59,7 +59,8 @@ def main():
     if not files:
         print("FULL no changed file against the base (nothing to narrow)")
         return 0
-    meta = json.loads(run(["cargo", "metadata", "--format-version", "1", "--locked"], root))
+    lock = [] if os.environ.get("FS_GATES_LOCK_MODE") == "library" else ["--locked"]  # library mode: set by gates.sh only (no committed lock)
+    meta = json.loads(run(["cargo", "metadata", "--format-version", "1", *lock], root))
     ws = set(meta["workspace_members"])
     pkgs = {p["id"]: p for p in meta["packages"] if p["id"] in ws}
     wroot = os.path.realpath(meta["workspace_root"])

@@ -7,6 +7,8 @@
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 notrun() { echo "test gate NOT RUN: $*" >&2; exit 64; }
+# library mode (FS_GATES_LOCK_MODE=library, set by scripts/gates.sh only for a repo without a committed lock): no --locked on the cargo command line
+if [ "${FS_GATES_LOCK_MODE:-}" = library ]; then a=(); for x in "$@"; do [ "$x" = --locked ] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"}; fi
 config="$here/../configs/nextest.toml"
 # --doc <cargo test arguments>: the doc tests (nextest does not run them) with plain `cargo test --doc`; a selection without any library target has no doc tests (cargo says so with an error: that is green here)
 if [ "${1:-}" = --doc ]; then

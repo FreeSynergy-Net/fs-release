@@ -164,6 +164,7 @@ impl World {
             work_dir: self.root.join(format!("work-{}", self.n)),
             out: self.root.join(format!("out-{}", self.n)),
             semver_checks: Some(self.ok_semver()),
+            sources_gate: None,
         }
     }
     /// A stand-in for cargo-semver-checks that always succeeds (`scan` requires the binary, r3 M2).

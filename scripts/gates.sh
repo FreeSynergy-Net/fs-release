@@ -9,9 +9,9 @@ set -euo pipefail
 # Every gate prints its rc; a failing one prints its line and rc on stderr (the ERR trap). Never cut a gate output with `tail`/`head`
 # (a pipe into them hides the exit code of the gate): rule [GATE-PIPEFAIL], pinned by crates/fs-release/tests/workflows_pflege12.rs.
 trap 'echo "gates FAILED: line $LINENO: rc=$?" >&2' ERR
-like_ci=""; repo_arg=""; gates_run_tmp=""
+like_ci=""; repo_arg=""; gates_run_tmp=""; want_library="${FS_GATES_LIBRARY:-}"
 for a in "$@"; do # [GATE-BELEG] --like-ci (anywhere) also runs the lint job of CI, its self tests and MSRV; the Beleg (a "ja" verdict does not exist) is printed in every mode
-  case "$a" in --like-ci) like_ci=1 ;; -*) echo "gates FAILED: unknown option $a" >&2; exit 2 ;; *) [ -z "$repo_arg" ] || { echo "gates FAILED: second path $a" >&2; exit 2; }; repo_arg="$a" ;; esac
+  case "$a" in --like-ci) like_ci=1 ;; --library) want_library=1 ;; -*) echo "gates FAILED: unknown option $a" >&2; exit 2 ;; *) [ -z "$repo_arg" ] || { echo "gates FAILED: second path $a" >&2; exit 2; }; repo_arg="$a" ;; esac
 done
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${repo_arg:?usage: gates.sh [--like-ci] <repo root>}" && pwd)"
@@ -61,6 +61,19 @@ guard_dir="$(gates_guard_snapdir "$root")"
 gates_guard_sweep "$guard_dir"
 guard_snap="$guard_dir/snap.$$"
 gates_guard_snapshot "$root" "$guard_snap"
+# [BIBLIOTHEKS-MODUS] lock rule, decided ONCE here (gates_lock_mode, scripts/lib_gates_list.sh): `library` = no TRACKED Cargo.lock and no binary target; then every cargo call below runs WITHOUT --locked (cargo makes the lock
+# in the run, it is removed again at the end and never committed), the gate `lock` checks no lock file and the supply-chain rule comes from `fs-release check-sources --kind library --mode block` (step `sources`).
+# Anything else (a committed lock, a program, no manifest) keeps --locked exactly as before; --library (or FS_GATES_LIBRARY=1) only DEMANDS the mode and is red when the repo is not one. The variable is always set here (a value from outside is overwritten).
+lock_mode_rc=0; lock_mode_out="$(gates_lock_mode "$root")" || lock_mode_rc=$?
+if [ "$lock_mode_rc" != 0 ]; then echo "gates FAILED: the file list of $root could not be read (git ls-files), so the lock rule is unknown" >&2; exit 1; fi
+export FS_GATES_LOCK_MODE=locked; lib_lock_made=""
+if [ "$lock_mode_out" = library ]; then
+  FS_GATES_LOCK_MODE=library; [ -e "$root/Cargo.lock" ] || lib_lock_made=1
+  echo "gates: LIBRARY MODE (no committed Cargo.lock, no binary target): cargo runs without --locked, the lock check is skipped, the supply-chain rule runs as step sources"
+elif [ -n "$want_library" ]; then
+  echo "gates FAILED: --library was asked for, but this repo is not a library without a lock ($lock_mode_out); a committed lock keeps --locked, a program must commit its lock" >&2; exit 1
+fi
+cargo() { if [ "$FS_GATES_LOCK_MODE" = library ]; then local a=(); mapfile -t a < <(gates_unlock_args "$@"); command cargo "${a[@]}"; else command cargo "$@"; fi; } # the one place that drops --locked (library mode only)
 
 # --- [GATES-SAMMELLISTE] ---------------------------------------------------------------------------------------------------------------------
 # step <name> <severity> <command...>: runs the command, passes its WHOLE output on (never cut), prints `gate <name>: rc=<rc>` and, when red, remembers the finding.
@@ -88,7 +101,7 @@ step() {
 # nachpruefung_of <step> <output file>: the EXACT commands that check this finding again, one per line (the TUeV principle: the builder works through the list with
 # `gates-komplett --nur-fehlerliste` until it is empty). `{ROOT}` and `{SCRIPTS}` are filled by that mode. Only plain words: a name taken from the output that has
 # any other character is dropped (the broad command stays), so an error text can never put a command into the list.
-nachpruefung_of() {
+nachpruefung_raw() {
   local name="$1" out="$2" crates spec
   case "$name" in
     fmt) echo "cargo fmt --check" ;;
@@ -123,6 +136,8 @@ nachpruefung_of() {
     *) ;; # guard: no local check (a change of the tree while the gates run is only found by the full run)
   esac
 }
+# library mode: the commands of the list carry no --locked either (the same rule as the run itself)
+nachpruefung_of() { if [ "${FS_GATES_LOCK_MODE:-locked}" = library ]; then nachpruefung_raw "$@" | sed "s/ --locked//g"; else nachpruefung_raw "$@"; fi; }
 # gates_findings_write: the list of ALL findings of this run as a Markdown checklist `fehlerliste-<branch>[-<run>].md` (step, severity, rc, command, `nachpruefung:` lines, first
 # error lines) in $FS_GATES_FEHLERLISTE_DIR (default: the scratch folder; in CI $RUNNER_TEMP); NEVER inside the repo tree. It is also appended to $GITHUB_STEP_SUMMARY when that
 # is set, and every finding is printed as a `gates-finding:` line (read by gates-komplett). No finding: the list says so (0 findings) and the run is green.
@@ -228,6 +243,7 @@ else
   step rust-rules rule python3 -I "$rules" "$root"
   # lock check: one source per shared library in every Cargo.lock (warning first, error later: switch `strict`); own file, so it has a test.
   step lock error bash "$here/gates-lock.sh" "$root"
+  if [ "$FS_GATES_LOCK_MODE" = library ]; then step sources error gates_check_sources "$root"; fi
   # yaml-check and the workflows/ schema check: own file, so the evaluation of their exit codes has a test.
   step files error bash "$here/gates-files.sh" "$root"
   if [ -z "$data_mode" ]; then
@@ -244,9 +260,10 @@ else
     if [ -z "$data_mode" ] && [ -n "$wintarget" ] && gates_has_windows_cfg "$root"; then step clippy-windows lint cargo clippy --workspace --all-targets --all-features --locked --keep-going --target "$wintarget" -- -D warnings -W clippy::pedantic; fi
     if [ -f .github/workflows/lint.yml ]; then step selftests error gates_lint_selftests "$root"; fi
     msrv="$(grep -m1 -E '^rust-version[[:space:]]*=' Cargo.toml 2>/dev/null | sed 's/[^"]*"\([0-9.]*\)".*/\1/' || true)"
-    if [ -n "$msrv" ] && command -v rustup >/dev/null 2>&1; then step msrv error env RUSTUP_TOOLCHAIN="$msrv" cargo check --all-targets --locked; fi
+    if [ -n "$msrv" ] && command -v rustup >/dev/null 2>&1; then step msrv error env RUSTUP_TOOLCHAIN="$msrv" bash -c 'if [ "$FS_GATES_LOCK_MODE" = library ]; then exec cargo check --all-targets; else exec cargo check --all-targets --locked; fi'; fi
   fi
 fi
+if [ -n "$lib_lock_made" ]; then rm -f "$root/Cargo.lock"; fi # library mode: the lock cargo made in this run is not a result (the guard compares the tree)
 gates_guard_snapshot "$root" "$guard_snap.end"
 if [ -n "${GATES_ONLY_GUARD:-}" ]; then
   gates_guard_compare "$guard_snap" "$guard_snap.end"
