@@ -13,7 +13,7 @@ Makes the data package of a program from a blueprint (`scaffold.toml`, schema 2,
    It writes NO `Cargo.toml`, no Rust source and no `crates/` folder (finding `code-in-program`). The example `examples/leer` in the fs-release checkout (one file, `scaffold.toml`) gives the line `made leer (written 7, kept 0)`; the tree then holds 8 files, because the blueprint itself is copied in as well.
 
    `fs-blueprint check --repo . [--drift]` checks a repo; `--talks DIR` names the folder of the talk records, `--lang de` gives the messages in German, `--catalog FILE` adds your own capabilities.
-3. Next: `cd fs-myprogram` and commit the data package. The program runs through the modules and the host `fs-starter` (a separate repository, see its README), which opens the data package; no `-bin` crate is generated (ADR 0105). Code is only possible as an exception with a talk record (`code-in-program`).
+3. Next: `cd fs-myprogram` and commit the data package. The program runs through the modules and the host `fs-starter` (a separate repository, see its README), which opens the data package; no `-bin` crate is generated (ADR 0105). No code, no exception (CLAUDE.md section 12, finding `code-in-program`).
 
 ## The parts of a blueprint
 
@@ -110,7 +110,7 @@ Paths, exceptions and code:
 - `file-unowned`: a file has no generator head and no exception.
 - `main-reserved`: the path covers a `main.rs`; the entry point is generated and exchangeable.
 - `exception-undeclared`: a path is marked as exception but no exception of the blueprint names it.
-- `code-in-program`: a hand-written `.rs` file is code in the program; only an exception with a talk record may keep it.
+- `code-in-program`: any code file (Rust source, any Cargo file, Rust text under another name) is code in the program; no exception covers it (rule of the crate `fs-program-rule`, the same as `fs-release check-program-code`).
 - `path-symlink`: a part of the path is a symbolic link; nothing is written.
 - `header-unsupported`: the file kind has no comment form for the head line.
 - `artifact-duplicate`: two emitters write the same path.

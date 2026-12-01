@@ -1,0 +1,37 @@
+# Kinds of files a program (data package) may hold; read by `fs-release check-program-code` (embedded in the revision, never taken from the caller).
+# What is not listed here is only a HINT (a list of files in the output, rc unchanged). Never allowed, whatever is listed: code
+# (Rust, Cargo files, scripts, binaries, files with the execute bit, toml with [package]/[workspace]; rule of the crate fs-program-rule).
+# To allow another kind of data: add a line here, nothing else.
+
+# Files at the root of the repo, by exact name or by prefix.
+root_files = ["scaffold.toml", ".gitignore", ".gitattributes", "CODEOWNERS"]
+root_prefixes = ["README", "CHANGELOG", "LICENSE", "LICENCE", "NOTICE"]
+
+# Folders and the extensions allowed below them (no `extensions` = every non-code file).
+[[dir]]
+path = "forms/"
+extensions = ["toml"]
+
+[[dir]]
+path = "schema/"
+extensions = ["capnp", "sql"]
+
+[[dir]]
+path = "texts/"
+extensions = ["mf2"]
+
+[[dir]]
+path = ".github/workflows/"
+extensions = ["yml", "yaml"]
+
+[[dir]]
+path = "icons/"
+
+[[dir]]
+path = "sample-data/"
+
+[[dir]]
+path = "packaging/"
+
+[[dir]]
+path = "docs/"

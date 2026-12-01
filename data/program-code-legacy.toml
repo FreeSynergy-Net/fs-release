@@ -1,0 +1,213 @@
+# Old stock of program repos that still hold code (gate `program-code`: fs-release check-program-code).
+# Closed list: an entry may only shrink or vanish, never grow or be added (fs-release check-program-code --list-ratchet).
+# One entry per repo, key = GitHub repository_id (stays when the repo is renamed; 0 = no such repository found on GitHub, the entry is matched by name in the ratchet and can never match a CI run).
+# The old stock is REPLACED, not ended by a date: `replaced_by` names the new repos (a list, empty until named).
+# Counts = what this gate counts (forbidden files and their lines, see crates/fs-program-rule: Rust, Cargo files, scripts, binaries, files with the execute bit, ...),
+# measured 2026-12-01 on the ref named in the comment of each entry. The gate is authoritative; the inventory .scratch/bauplan/PROGRAMME-MIT-CODE.md counts *.rs only.
+# Naming: repos listed here are held to their numbers; every other program repo is red on its first forbidden file.
+# SCHARF je repo erst mit der Pin-Runde nach W1 (the gate runs in a caller only when that caller pins check.yml of a revision with this job).
+# UNVOLLSTAENDIG: programs without an fs- name and repos created later are not known.
+# fs-tasks is NOT listed: origin/main is data-only (C2, 6975d7f), the gate checks origin/main, a list entry would hide that.
+# Local clones with old names (fs-history, fs-hub, fs-messenger, fs-store, fs-streaming, fs-surveys, fs-whiteboard, fs-wiki) are the same repos as fs-activities, fs-registry, fs-messages, fs-packages, fs-broadcast, fs-forms (a library), fs-draw, fs-texts (their git remote says so): they have no entry of their own.
+
+# Naming scheme of 30.11.: only programs are bare `fs-<x>`; these prefixes and names are not programs (data of the name signal).
+prefixes = ["lib-", "module-", "modules-", "tool-", "kernel-", "theme-", "icons-", "font-", "models-", "frontend-", "workflow-"]
+names = ["forms", "components", "kernel", "tool", "starter", "release", "documentation", "crates", "types", "objects", "interfaces", "rpc", "settings"]
+
+# Old names of libraries (no scaffold.toml, no prefix yet): exempt from the NAME signal only, not from the rule for programs.
+[[library]]
+repo = "FreeSynergy-Net/fs-calendar"
+
+[[library]]
+repo = "FreeSynergy-Net/fs-capnpc"
+
+# Libraries with a bare old name (inventory C2).
+[[library]]
+repo = "FreeSynergy-Net/fs-tally"
+repository_id = 1460891236
+
+[[library]]
+repo = "FreeSynergy-Net/fs-ballot"
+repository_id = 1460891308
+
+# fs-messages: measured on main of origin (C2 bare clone) 27dcbc2
+[[legacy]]
+repo = "FreeSynergy-Net/fs-messages"
+repository_id = 1448467076
+max_files = 456
+max_lines = 62204
+replaced_by = []
+card = ""
+
+# fs-texts: measured on main of origin (C2 bare clone) a04559e
+[[legacy]]
+repo = "FreeSynergy-Net/fs-texts"
+repository_id = 1448075722
+max_files = 490
+max_lines = 57176
+replaced_by = ["fs-documents", "fs-wikis", "fs-editors"]
+card = ""
+
+# fs-packages: measured on main of origin (C2 bare clone) 561ebfb
+[[legacy]]
+repo = "FreeSynergy-Net/fs-packages"
+repository_id = 1449844384
+max_files = 293
+max_lines = 41003
+replaced_by = ["fs-installer"]
+card = ""
+
+# fs-groups: measured on main of origin (C2 bare clone) 5736b04
+[[legacy]]
+repo = "FreeSynergy-Net/fs-groups"
+repository_id = 1448370268
+max_files = 238
+max_lines = 34801
+replaced_by = []
+card = ""
+
+# fs-people: measured on main of origin (C2 bare clone) b3e6381
+[[legacy]]
+repo = "FreeSynergy-Net/fs-people"
+repository_id = 1448075859
+max_files = 271
+max_lines = 34138
+replaced_by = ["fs-contacts"]
+card = ""
+
+# fs-files: measured on main of origin (C2 bare clone) a6a9855
+[[legacy]]
+repo = "FreeSynergy-Net/fs-files"
+repository_id = 1448372434
+max_files = 253
+max_lines = 32695
+replaced_by = []
+card = ""
+
+# fs-document: measured on main of origin (C2 bare clone) 46c0a2a
+[[legacy]]
+repo = "FreeSynergy-Net/fs-document"
+repository_id = 1468218977
+max_files = 237
+max_lines = 23628
+replaced_by = []
+card = ""
+
+# fs-broadcast: measured on main of origin (C2 bare clone) edec2f2
+[[legacy]]
+repo = "FreeSynergy-Net/fs-broadcast"
+repository_id = 1448639936
+max_files = 157
+max_lines = 19603
+replaced_by = []
+card = ""
+
+# fs-draw: measured on main of origin (C2 bare clone) bf0e6c4
+[[legacy]]
+repo = "FreeSynergy-Net/fs-draw"
+repository_id = 1448572347
+max_files = 146
+max_lines = 18842
+replaced_by = []
+card = ""
+
+# fs-maps: measured on main of origin (C2 bare clone) bb7ca11
+[[legacy]]
+repo = "FreeSynergy-Net/fs-maps"
+repository_id = 1448076098
+max_files = 131
+max_lines = 18632
+replaced_by = []
+card = ""
+
+# fs-registry: measured on origin main d726581 (git clone --depth 1, 2026-12-01)
+# fs-registry is infrastructure and is taken down anyway; it is listed (not exempted) until then.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-registry"
+repository_id = 1448076232
+max_files = 146
+max_lines = 14707
+replaced_by = []
+card = ""
+
+# fs-resources: measured on main of origin (C2 bare clone) a150ab0
+[[legacy]]
+repo = "FreeSynergy-Net/fs-resources"
+repository_id = 1448495475
+max_files = 109
+max_lines = 14875
+replaced_by = []
+card = ""
+
+# fs-activities: measured on main of origin (C2 bare clone) e3ff44f
+[[legacy]]
+repo = "FreeSynergy-Net/fs-activities"
+repository_id = 1448485011
+max_files = 93
+max_lines = 12709
+replaced_by = []
+card = ""
+
+# fs-capture: measured on main of origin (C2 bare clone) 94edaad
+[[legacy]]
+repo = "FreeSynergy-Net/fs-capture"
+repository_id = 1468218513
+max_files = 25
+max_lines = 4225
+replaced_by = []
+card = ""
+
+# fs-identity: measured on main of origin (C2 bare clone) dbf693a
+[[legacy]]
+repo = "FreeSynergy-Net/fs-identity"
+repository_id = 1448382458
+max_files = 28
+max_lines = 5394
+replaced_by = []
+card = ""
+
+# fs-access: measured on main of origin (C2 bare clone) 8068829
+[[legacy]]
+repo = "FreeSynergy-Net/fs-access"
+repository_id = 1462640485
+max_files = 5
+max_lines = 41
+replaced_by = []
+card = ""
+
+# fs-icons: measured on origin main ccea0f8 (git clone --depth 1, 2026-12-01)
+# fs-icons: 661 of the 670 files are resource files (SVG) with the execute bit set (mode 755): no code, mode 644 would be right (card); the gate counts them as executable files until the modes are fixed.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-icons"
+repository_id = 1185381328
+max_files = 670
+max_lines = 2150
+replaced_by = []
+card = ""
+
+# fs-jscalendar: measured on origin main a0a5f5d (git clone --depth 1, 2026-12-01)
+[[legacy]]
+repo = "FreeSynergy-Net/fs-jscalendar"
+repository_id = 1448337853
+max_files = 46
+max_lines = 3547
+replaced_by = []
+card = ""
+
+# fs-decisions: measured on NO main: branch unreviewed/grundfassung-decisions 5cd8806
+[[legacy]]
+repo = "FreeSynergy-Net/fs-decisions"
+repository_id = 1460891173
+max_files = 37
+max_lines = 8649
+replaced_by = []
+card = ""
+
+# fs-server: measured on NO main: branch unreviewed/fs-server 8b805c0
+[[legacy]]
+repo = "FreeSynergy-Net/fs-server"
+repository_id = 1457208309
+max_files = 2
+max_lines = 325
+replaced_by = []
+card = ""
