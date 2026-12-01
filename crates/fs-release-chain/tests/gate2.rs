@@ -1,4 +1,4 @@
-//! Test of the doors in front of the chain, part 2: approval links, base branch, clean worktree, profile from the commit, verifier interface.
+//! Test of the doors in front of the chain, part 2: base branch, clean worktree, profile from the commit, verifier interface.
 
 mod support;
 
@@ -20,35 +20,6 @@ fn approved_world() -> (World, String) {
     w.approve(&sha, "JA");
     all_green(&w, &sha);
     (w, sha)
-}
-
-#[test]
-fn approval_files_that_are_links_are_refused() {
-    let w = World::new();
-    let sha = w.head();
-    w.approve(&sha, "JA");
-    let dir = w.root().join("freigaben/fs-demo");
-    let real = dir.join(format!("{sha}.ok"));
-    let other = w.root().join("elsewhere.ok");
-    fs::rename(&real, &other).unwrap();
-    std::os::unix::fs::symlink(&other, &real).unwrap();
-    let o = w.run_names(Reach::Local, &names(&["review"]));
-    assert!(
-        matches!(&o, Outcome::Red { line, .. } if line.contains("symbolic link")),
-        "{}",
-        o.line()
-    );
-    fs::remove_file(&real).unwrap();
-    fs::rename(&other, &real).unwrap();
-    let moved = w.root().join("freigaben/real-folder");
-    fs::rename(&dir, &moved).unwrap();
-    std::os::unix::fs::symlink(&moved, &dir).unwrap();
-    let o = w.run_names(Reach::Local, &names(&["review"]));
-    assert!(
-        matches!(&o, Outcome::Red { line, .. } if line.contains("symbolic link")),
-        "{}",
-        o.line()
-    );
 }
 
 #[test]
@@ -139,7 +110,7 @@ fn a_running_optional_run_is_waited_for_and_merge_ff_halts_on_it() {
     assert!(w.clock.slept().as_secs() >= 30, "it waited");
     w.runs(SLUG, &run_json(&sha, &running));
     let _ = fs::remove_dir_all(w.fake().join("runs-Org_fs-demo.json.seq"));
-    let first = w.run_names(Reach::Public, &names(&["gates", "review", "push"]));
+    let first = w.run_names(Reach::Public, &names(&["gates", "approval", "push"]));
     assert!(matches!(first, Outcome::Done { .. }));
     let o = w.run_names(Reach::Public, &names(&["merge-ff"]));
     assert_eq!(
@@ -155,9 +126,8 @@ impl ApprovalVerifier for Never {
     fn check(
         &self,
         _: &fs_release_chain::Ctx,
-        _: &fs_release_chain::approval::Approval,
-        _: &std::path::Path,
-    ) -> Result<(), fs_release_chain::outcome::Stop> {
+        _: &str,
+    ) -> Result<fs_release_chain::approval::Proof, fs_release_chain::outcome::Stop> {
         Err(fs_release_chain::outcome::Stop::halt(
             "signature",
             "a signature",
@@ -178,10 +148,8 @@ fn another_verifier_can_be_plugged_in_without_touching_the_rest() {
         &runner,
         &w.clock,
     );
-    let (a, file) =
-        fs_release_chain::approval::Approval::load(&ctx.target.approval_dir, SLUG, &sha).unwrap();
     assert!(fs_release_chain::approval::verifiers()
         .iter()
-        .all(|v| v.check(&ctx, &a, &file).is_ok()));
-    assert!(Never.check(&ctx, &a, &file).is_err());
+        .all(|v| v.check(&ctx, &sha).is_ok()));
+    assert!(Never.check(&ctx, &sha).is_err());
 }

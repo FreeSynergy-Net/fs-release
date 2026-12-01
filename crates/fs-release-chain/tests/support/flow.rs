@@ -1,6 +1,5 @@
 //! Helpers of the chain tests: what GitHub would answer for a green release, and a short name for where a run stopped.
 
-use fs_release_chain::sys::{Cmd, Runner};
 use fs_release_chain::Outcome;
 
 use std::fs;
@@ -118,27 +117,26 @@ impl World {
         self.calls().lines().filter(|l| l.contains(needle)).count()
     }
 
-    /// Writes a complete approval for `sha` in the fixed folder, dated `date`, with a real findings file and its hash.
-    pub fn approve_on(&self, sha: &str, verdict: &str, date: &str) {
-        let findings = self.root().join("findings.md");
-        fs::write(&findings, "no findings\n").unwrap();
-        let hash = self
-            .runner()
-            .run(&Cmd {
-                program: "sha256sum".into(),
-                args: vec![findings.display().to_string()],
-                ..Cmd::default()
-            })
-            .unwrap();
-        let hash = hash.stdout.split_whitespace().next().unwrap().to_string();
-        let dir = self.root().join("freigaben/fs-demo");
-        fs::create_dir_all(&dir).unwrap();
-        let text = format!("repo: {SLUG}\nsha: {sha}\ndate: {date}\nverdict: {verdict}\nby: opus\nfindings: {}\nfindings_sha256: {hash}\n", findings.display());
-        fs::write(dir.join(format!("{sha}.ok")), text).unwrap();
+    /// Writes the verdict file (`<verdict> am <sha>`) and, for a JA, leaves the runner's proof for exactly that sha.
+    pub fn approve(&self, sha: &str, verdict: &str) {
+        fs::write(
+            self.root().join("verdict.md"),
+            format!("{verdict} am {sha}\nno findings\n"),
+        )
+        .unwrap();
+        if verdict == "JA" {
+            fs::write(self.fake().join(format!("proof-{sha}")), "").unwrap();
+        }
     }
 
-    pub fn approve(&self, sha: &str, verdict: &str) {
-        self.approve_on(sha, verdict, "2026-11-12");
+    /// A verdict somebody typed: the first line is right, the runner left nothing.
+    pub fn handwritten(&self, sha: &str) {
+        let _ = fs::remove_file(self.fake().join(format!("proof-{sha}")));
+        fs::write(
+            self.root().join("verdict.md"),
+            format!("JA am {sha}\nlooks fine\n"),
+        )
+        .unwrap();
     }
 }
 

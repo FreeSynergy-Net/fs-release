@@ -73,11 +73,22 @@ pub fn now_secs() -> i64 {
     i64::try_from(secs).unwrap_or(0)
 }
 
-/// Today as days since 1970-01-01.
+/// Days since 1970-01-01 of a `YYYY-MM-DD` date (civil calendar), or `None` when it is not one.
 #[must_use]
-pub fn today_days() -> i64 {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    i64::try_from(secs / 86_400).unwrap_or(0)
+pub fn parse_date(text: &str) -> Option<i64> {
+    let mut p = text.split('-');
+    let (y, m, d): (i64, i64, i64) = (
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+    );
+    if p.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
 }

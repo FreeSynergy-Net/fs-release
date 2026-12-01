@@ -1,7 +1,7 @@
 //! Pattern: Registry (command name to command; the one place that fixes the order of the chain).
 
 use crate::steps::{
-    Bump, Check, Gates, MergeFf, Push, Release, Report, Review, Sign, Step, Tag, WaitCi,
+    Approval, Bump, Check, Gates, MergeFf, Push, Release, Report, Sign, Step, Tag, WaitCi,
 };
 
 /// The commands in chain order. The chain file has to list exactly these (a test keeps both equal).
@@ -9,7 +9,7 @@ use crate::steps::{
 pub fn all() -> Vec<Box<dyn Step>> {
     vec![
         Box::new(Gates),
-        Box::new(Review),
+        Box::new(Approval),
         Box::new(Push),
         Box::new(WaitCi),
         Box::new(MergeFf),

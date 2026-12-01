@@ -47,7 +47,7 @@ fn push_refuses_the_base_branch_even_with_full_reach() {
 #[test]
 fn shared_reach_cannot_push_at_all() {
     let (w, _) = approved_world();
-    let o = w.run_names(Reach::Shared, &names(&["gates", "review", "push"]));
+    let o = w.run_names(Reach::Shared, &names(&["gates", "approval", "push"]));
     assert_eq!(stopped_at(&o), "halt push reach-limit", "{}", o.line());
     assert_eq!(git(&w.origin(), &["branch", "-l", "feat"]), "");
 }
@@ -57,7 +57,7 @@ fn merge_ff_asks_github_now_and_does_not_believe_the_log() {
     let (w, sha) = approved_world();
     let first = w.run_names(
         Reach::Public,
-        &names(&["gates", "review", "push", "wait-ci"]),
+        &names(&["gates", "approval", "push", "wait-ci"]),
     );
     assert!(matches!(first, Outcome::Done { .. }));
     w.runs(SLUG, &run_json(&sha, &ci_rows("failure", "success")));
@@ -79,7 +79,7 @@ fn a_missing_required_run_is_never_green() {
     );
     let o = w.run_names(
         Reach::Public,
-        &names(&["gates", "review", "push", "wait-ci"]),
+        &names(&["gates", "approval", "push", "wait-ci"]),
     );
     assert_eq!(stopped_at(&o), "halt wait-ci ci-missing", "{}", o.line());
     let o = w.run_names(Reach::Public, &names(&["merge-ff"]));
@@ -98,7 +98,7 @@ fn a_red_run_that_is_not_required_halts_instead_of_red() {
     w.runs(SLUG, &run_json(&sha, &rows));
     let o = w.run_names(
         Reach::Public,
-        &names(&["gates", "review", "push", "wait-ci"]),
+        &names(&["gates", "approval", "push", "wait-ci"]),
     );
     assert_eq!(
         stopped_at(&o),
@@ -117,7 +117,7 @@ fn without_a_profile_the_ci_step_halts() {
     w.approve(&w.head(), "JA");
     let o = w.run_names(
         Reach::Public,
-        &names(&["gates", "review", "push", "wait-ci"]),
+        &names(&["gates", "approval", "push", "wait-ci"]),
     );
     assert_eq!(stopped_at(&o), "halt wait-ci no-profile", "{}", o.line());
 }
@@ -129,7 +129,7 @@ fn a_connection_timeout_is_not_retried_but_dns_is() {
     fs::write(w.fake().join("log-1.txt"), "net\tconnection timed out\n").unwrap();
     let o = w.run_names(
         Reach::Public,
-        &names(&["gates", "review", "push", "wait-ci"]),
+        &names(&["gates", "approval", "push", "wait-ci"]),
     );
     assert!(matches!(o, Outcome::Red { .. }), "{}", o.line());
     assert_eq!(w.count("run rerun"), 0);
@@ -147,7 +147,7 @@ fn bump_refuses_foreign_local_commits_and_takes_back_a_failed_push() {
     );
     let before = git(&w.cat_origin(), &["rev-parse", "main"]);
     let upto = [
-        "gates", "review", "push", "wait-ci", "merge-ff", "tag", "release", "bump",
+        "gates", "approval", "push", "wait-ci", "merge-ff", "tag", "release", "bump",
     ];
     let o = w.run_names(Reach::Public, &names(&upto));
     assert!(

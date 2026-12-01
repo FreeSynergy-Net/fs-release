@@ -1,6 +1,6 @@
 //! Pattern: none (module list and re-exports of the release chain library).
 //!
-//! The release chain as one command: gates, review, push, wait-ci, merge-ff, tag, release, bump, sign, check, report.
+//! The release chain as one command: gates, approval, push, wait-ci, merge-ff, tag, release, bump, sign, check, report.
 //! Output of a run is one line: `DONE`, `HALT` (somebody else has to act) or `RED` (a check failed); exit 0, 10, 1.
 
 pub mod approval;

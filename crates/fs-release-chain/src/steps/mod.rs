@@ -7,12 +7,14 @@ use crate::outcome::StepResult;
 
 mod catalog;
 mod ci;
+mod head_ff;
 mod local;
 mod publish;
 
 pub use catalog::{Bump, Check, Sign, PROJECT_KEY_FPR};
 pub use ci::{Release, WaitCi};
-pub use local::{Gates, Report, Review};
+pub use head_ff::HeadFf;
+pub use local::{Approval, Gates, Report};
 pub use publish::{MergeFf, Push, Tag};
 
 /// What a command sees: the run context, the log, and the commit the branch head is at right now.
