@@ -92,7 +92,10 @@ fn every_blueprint_gets_its_own_two_frontend_files_and_no_frontend_crate() {
         let name = &bp.program.name;
         let id = format!("fs-{name}-{}", bp.frontend[0].standard);
         for path in [
-            format!("packaging/frontends/{}.metainfo.xml", bp.frontend[0].standard),
+            format!(
+                "packaging/frontends/{}.metainfo.xml",
+                bp.frontend[0].standard
+            ),
             format!("packaging/layout/fs-{name}-layout.toml"),
         ] {
             assert!(list.iter().any(|a| a.path == path), "{path}");
