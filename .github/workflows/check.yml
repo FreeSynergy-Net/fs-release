@@ -374,15 +374,15 @@ jobs:
       - name: Collect the results (every step above ran; the job is red when one was)
         if: always()
         env:
-          ROTATION: ${{ steps.rotation.outputs.line }}
-          ROT_EXTRA: ${{ steps.rotation.outputs.extra }}
-          GATES_OUTCOME: ${{ steps.gates-fmt-clippy.outcome }}
           RESULTS: |
             gates-fmt-clippy ${{ steps.gates-fmt-clippy.outcome }}
             blueprint-check-fs ${{ steps.blueprint-check-fs.outcome }}
             neutral-check ${{ steps.neutral-check.outcome }}
             release-inputs ${{ steps.release-inputs.outcome }}
             release-plan-probe ${{ steps.release-plan-probe.outcome }}
+          ROTATION: ${{ steps.rotation.outputs.line }}
+          ROT_EXTRA: ${{ steps.rotation.outputs.extra }}
+          GATES_OUTCOME: ${{ steps.gates-fmt-clippy.outcome }}
         run: |
           red=0
           list="$(mktemp)"
