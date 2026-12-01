@@ -1,4 +1,4 @@
-//! Pattern: Value object (the blueprint, schema 2: exactly the keys of the addendum, every table `deny_unknown_fields`).
+//! Pattern: Value object (the blueprint, schema 2: exactly the keys of the addendum, every table `deny_unknown_fields`); `Ci` is a Parameter Object (the one setting of the generated CI), the generator is a Template Method over it (deviation: the template steps are slots, no subclasses).
 //! `Replace` (`replaces` of `[program]`) is a value object: the data of one old package; the adapter `package_rpm` / `rpm_spec` turns it into the relation `Obsoletes`.
 
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,9 @@ pub struct Blueprint {
     pub schema: i64,
     pub program: Program,
     pub contract: Contract,
+    /// The CI settings of the program (`[ci]`): the fs-release state the generated workflows call and the data job installs the tool from. Absent = the default `skeleton::DEFAULT_RELEASE`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ci: Option<Ci>,
     #[serde(default)]
     pub module: Vec<Module>,
     #[serde(default)]
@@ -219,4 +222,11 @@ pub struct Exception {
     pub alternatives: Vec<String>,
     pub talk: String,
     pub paths: Vec<String>,
+}
+
+/// The `[ci]` table: the state of fs-release (a full commit SHA) the program is pinned to. One value in the manifest, so the generator writes `@<sha>` and the data job installs the tool from the same `<sha>`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ci {
+    pub release: String,
 }

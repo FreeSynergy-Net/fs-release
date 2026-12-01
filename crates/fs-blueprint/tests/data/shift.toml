@@ -13,6 +13,9 @@ categories = ["Office"]
 version = "0.1"
 id = "0xc04d258971543477"
 
+[ci]
+release = "6d7cf265e6ed5cc94e529a17d4bec5b60afcb494"
+
 [[type]]
 name = "Shift"
 standard = "https://www.rfc-editor.org/rfc/rfc8984#section-2.1"

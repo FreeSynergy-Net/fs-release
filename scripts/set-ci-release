@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Writes `[ci] release = "<sha>"` into the scaffold.toml of one or more program repos (the fs-release state the generated CI is pinned to; fs-blueprint, code `ci-release-missing`).
+# Usage: scripts/set-ci-release [--dry-run] <40-hex-sha> <repo-dir>...
+#   <sha>       a full commit SHA of fs-release (exactly 40 lower case hex digits; a tag or a branch is refused, rc 2).
+#   --dry-run   shows the diff of every file, writes nothing.
+# Only the manifest line(s) are touched: an existing `release = ...` under `[ci]` is replaced, a missing `[ci]` table is inserted at the canonical place (after [contract],
+# before the first [[module]] / [[bundle]] / [[type]] / [[ruleset]] / [[frontend]] / [[setting]] / [[help]] / [[exception]]; at the end when there is none). Idempotent: the same value
+# again changes nothing (nothing printed as changed). No code, no workflow and no other file is read or written. rc 0 ok, 2 wrong call or a repo without scaffold.toml (the other repos are still done).
+set -euo pipefail
+usage="usage: set-ci-release [--dry-run] <40-hex-sha> <repo-dir>..."
+dry=0
+[ "${1:-}" = "--dry-run" ] && { dry=1; shift; }
+[ $# -ge 2 ] || { echo "set-ci-release: $usage" >&2; exit 2; }
+sha=$1; shift
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "set-ci-release: '$sha' is not a full commit SHA (40 lower case hex digits). $usage" >&2; exit 2; }
+rc=0
+for repo in "$@"; do
+  f="$repo/scaffold.toml"
+  [ -f "$f" ] || { echo "set-ci-release: $f does not exist" >&2; rc=2; continue; }
+  new=$(mktemp)
+  if grep -qE '^\[ci\][[:space:]]*$' "$f"; then
+    awk -v sha="$sha" '
+      /^\[ci\][ \t]*$/ { ci = 1; print; next }
+      ci == 1 && /^\[/ { ci = 0 }
+      ci == 1 && /^release[ \t]*=/ { print "release = \"" sha "\""; next }
+      { print }
+    ' "$f" > "$new"
+    grep -qE '^release[[:space:]]*=' <(sed -n '/^\[ci\]/,/^\[/p' "$new") || { echo "set-ci-release: $f has a [ci] table without a release line; add it by hand" >&2; rm -f "$new"; rc=2; continue; }
+  else
+    awk -v sha="$sha" '
+      !done && /^\[\[(module|bundle|type|ruleset|frontend|setting|help|exception)\]\]/ { print "[ci]"; print "release = \"" sha "\""; print ""; done = 1 }
+      { print }
+      END { if (!done) { print ""; print "[ci]"; print "release = \"" sha "\"" } }
+    ' "$f" > "$new"
+  fi
+  if cmp -s "$f" "$new"; then
+    echo "unchanged $f"
+  elif [ "$dry" = 1 ]; then
+    diff -u "$f" "$new" || true
+  else
+    cat "$new" > "$f"
+    echo "changed $f"
+  fi
+  rm -f "$new"
+done
+exit "$rc"

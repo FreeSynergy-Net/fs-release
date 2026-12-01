@@ -12,7 +12,7 @@ concurrency:
 
 # ONE caller for both kinds of repo: the reusable workflow of fs-release decides by itself. A repo with a Cargo.toml gets the code gates; a data package (scaffold.toml,
 # no Cargo.toml) runs in data mode (identity, rust-rules, lock, files; the release-inputs and the release plan probe too), and `blueprint: warn` runs `fs-blueprint check --drift` in both.
-# The pin is the full commit SHA of the skeleton (`skeleton::RELEASE_PIN`): it must be a commit of fs-release whose check.yml has the data mode (never a tag, never @main).
+# The pin is the value `[ci] release` of the manifest (mandatory): a full commit SHA of fs-release whose check.yml has the data mode and whose tool reads this manifest (never a tag, never @main).
 jobs:
   check:
     uses: FreeSynergy-Net/fs-release/.github/workflows/check.yml@{{release_pin}}
