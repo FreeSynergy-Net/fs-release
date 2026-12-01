@@ -81,6 +81,8 @@ pub const CODES: &[(&str, &[&str])] = &[
     ("table-collides", &["table"]),
     ("layout-unreadable", &["path", "cause"]),
     ("replaces-self", &["name"]),
+    ("replaces-id-invalid", &["found"]),
+    ("replaces-duplicate", &["name"]),
 ];
 
 /// One finding: a code of [`CODES`] and its named parameters.

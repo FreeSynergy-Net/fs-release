@@ -1,5 +1,5 @@
 //! Pattern: Value object (the blueprint, schema 2: exactly the keys of the addendum, every table `deny_unknown_fields`).
-//! `Replace` (`replaces` of `[program]`): the data the adapter `package_rpm` turns into the relation `Obsoletes` (Adapter manifest -> rpm relation).
+//! `Replace` (`replaces` of `[program]`) is a value object: the data of one old package; the adapter `package_rpm` / `rpm_spec` turns it into the relation `Obsoletes`.
 
 use serde::{Deserialize, Serialize};
 

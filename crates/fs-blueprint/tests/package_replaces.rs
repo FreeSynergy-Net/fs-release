@@ -120,6 +120,21 @@ fn a_bad_replaces_stops_the_package_with_a_code() {
             "replaces = [{ id = \"fs-demo\", below = \"0.0.1\" }]",
             "replaces-self{name=fs-demo}",
         ),
+        (
+            "r-space",
+            "replaces = [{ id = \"fs packages\", below = \"0.0.23\" }]",
+            "replaces-id-invalid{found=fs packages}",
+        ),
+        (
+            "r-upper",
+            "replaces = [{ id = \"Fs-packages\", below = \"0.0.23\" }]",
+            "replaces-id-invalid{found=Fs-packages}",
+        ),
+        (
+            "r-twice",
+            "replaces = [{ id = \"fs-packages\", below = \"0.0.23\" }, { id = \"fs-packages\", below = \"0.0.20\" }]",
+            "replaces-duplicate{name=fs-packages}",
+        ),
     ] {
         let dir = folder(name, extra);
         let (rc, text, f) = make(&dir);

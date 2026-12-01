@@ -35,14 +35,23 @@ fn requires_come_from_the_blueprint_and_the_option() {
     if !have_rpm() {
         return;
     }
+    // lower than the floor: ignored, the floor stays
     let f = make_demo(&scratch("req"), &["--starter-min", "0.0.4"]);
     let req = rpm(&["-qpR"], &f);
-    assert!(req.lines().any(|l| l == "fs-starter >= 0.0.4"), "{req}");
+    assert!(req.lines().any(|l| l == "fs-starter >= 0.0.5"), "{req}");
+    assert!(!req.contains("fs-starter >= 0.0.4"), "{req}");
     // `board` is a component (display only): no package of its own, so no Requires
     assert!(!req.contains("fs-module-board"), "{req}");
     assert!(req.lines().any(|l| l == "freesynergy-filesystem"), "{req}");
+    // without the option the floor is v0.0.5, the first fs-starter that knows `--program` (the .desktop entry needs it)
     let plain = make_demo(&scratch("req2"), &[]);
-    assert!(rpm(&["-qpR"], &plain).lines().any(|l| l == "fs-starter"));
+    let req = rpm(&["-qpR"], &plain);
+    assert!(req.lines().any(|l| l == "fs-starter >= 0.0.5"), "{req}");
+    // the option can only raise the floor
+    let higher = make_demo(&scratch("req3"), &["--starter-min", "0.0.9"]);
+    let req = rpm(&["-qpR"], &higher);
+    assert!(req.lines().any(|l| l == "fs-starter >= 0.0.9"), "{req}");
+    assert!(!req.contains("fs-starter >= 0.0.5"), "{req}");
 }
 
 #[test]

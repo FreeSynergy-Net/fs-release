@@ -121,8 +121,22 @@ fn program(s: &mut Sink, p: &Program) {
     }
 }
 
-/// `replaces`: every `id` is a package name (not empty, not the program itself: `fs-<name>`), every `below` a version `x.y.z`.
+/// An rpm package name: `[a-z0-9][a-z0-9._+-]*` (no space, no upper case; it is written into `Obsoletes` as it stands).
+fn is_package_name(s: &str) -> bool {
+    let mut c = s.chars();
+    c.next()
+        .is_some_and(|f| f.is_ascii_lowercase() || f.is_ascii_digit())
+        && c.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._+-".contains(c))
+}
+
+/// `replaces`: every `id` is a package name (not empty, not the program itself: `fs-<name>`), each one only once, every `below` a version `x.y.z`.
 fn replaces(s: &mut Sink, p: &Program) {
+    let mut seen = std::collections::BTreeSet::new();
+    for r in &p.replaces {
+        if !seen.insert(r.id.as_str()) {
+            s.err(Coded::new("replaces-duplicate").with("name", r.id.as_str()));
+        }
+    }
     for r in &p.replaces {
         if r.id.trim().is_empty() {
             s.err(
@@ -130,6 +144,8 @@ fn replaces(s: &mut Sink, p: &Program) {
                     .with("table", "program.replaces")
                     .with("field", "id"),
             );
+        } else if !is_package_name(&r.id) {
+            s.err(Coded::new("replaces-id-invalid").with("found", r.id.as_str()));
         } else if r.id == format!("fs-{}", p.name) || r.id == p.name {
             s.err(Coded::new("replaces-self").with("name", r.id.as_str()));
         }

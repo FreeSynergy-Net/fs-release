@@ -80,6 +80,8 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ("table-collides", "Two types or fields would make the same table {$table}", "Zwei Typen oder Felder würden dieselbe Tabelle {$table} ergeben"),
     ("layout-unreadable", "The forms description {$path} cannot be read by the forms host: {$cause}", "Die forms-Beschreibung {$path} kann der forms-Host nicht lesen: {$cause}"),
     ("replaces-self", "The program {$name} lists itself in replaces; it can only replace another package", "Das Programm {$name} nennt sich selbst in replaces; es kann nur ein anderes Paket ersetzen"),
+    ("replaces-id-invalid", "The id {$found} in replaces is no package name (lower case letters, digits and . _ + - only, no space, not starting with a symbol)", "Die id {$found} in replaces ist kein Paketname (nur kleine Buchstaben, Ziffern und . _ + -, kein Leerzeichen, nicht mit einem Zeichen beginnend)"),
+    ("replaces-duplicate", "The package {$name} is listed twice in replaces", "Das Paket {$name} steht zweimal in replaces"),
 ];
 
 /// The message of a code in `en` or `de`; `None` for an unknown code or language.

@@ -29,6 +29,21 @@ pub const KEY_PATH: &str = "/etc/pki/rpm-gpg/RPM-GPG-KEY-freesynergy";
 /// The place of the dnf source on the target system.
 pub const REPO_FILE: &str = "/etc/yum.repos.d/freesynergy.repo";
 
+/// The first `fs-starter` that knows `--program NAME` (v0.0.5; v0.0.4 takes the bare word for a path). The `.desktop` entry needs it, so `Requires` never goes below it.
+pub(crate) const STARTER_WITH_PROGRAM: &str = "0.0.5";
+
+/// The version `fs-starter` must have at least: [`STARTER_WITH_PROGRAM`], or the option `--starter-min` when that is higher (the option can only raise it).
+fn starter_floor(asked: Option<&str>) -> Result<String, String> {
+    let nums = |v: &str| -> Option<Vec<u64>> { v.split('.').map(|p| p.parse().ok()).collect() };
+    let Some(asked) = asked else {
+        return Ok(STARTER_WITH_PROGRAM.into());
+    };
+    let (Some(a), Some(f)) = (nums(asked), nums(STARTER_WITH_PROGRAM)) else {
+        return Err(format!("--starter-min {asked:?} is no version x.y.z"));
+    };
+    Ok(if a > f { asked } else { STARTER_WITH_PROGRAM }.into())
+}
+
 /// A program name that is safe as a file name and as a package name.
 pub(crate) fn valid_name(n: &str) -> bool {
     n.split('-').all(|p| {
@@ -80,7 +95,7 @@ pub fn needs_package(kind: &str) -> bool {
     matches!(Kind::parse(kind), Some(Kind::Standard | Kind::Toolkit))
 }
 
-/// The package `fs-<name>` of a blueprint folder (`scaffold.toml`, `forms/`, `LICENSE-MIT`, `LICENSE-APACHE`). `starter_min` is the version of `fs-starter` the program needs; unknown = none.
+/// The package `fs-<name>` of a blueprint folder (`scaffold.toml`, `forms/`, `LICENSE-MIT`, `LICENSE-APACHE`). `starter_min` can only raise the lowest `fs-starter` version ([`STARTER_WITH_PROGRAM`]).
 ///
 /// # Errors
 /// A text when the name is unsafe, a file cannot be read, a licence file is missing or a link is in the folder.
@@ -141,7 +156,7 @@ pub fn program_spec(
     let mut requires = vec![
         Req {
             name: "fs-starter".into(),
-            at_least: starter_min.map(Into::into),
+            at_least: Some(starter_floor(starter_min)?),
             ..Req::default()
         },
         Req {
