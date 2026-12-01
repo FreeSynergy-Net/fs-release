@@ -1,27 +1,25 @@
 # Old stock of program repos that still hold code (gate `program-code`: fs-release check-program-code).
-# Closed list: an entry may only shrink or vanish, never grow, end later or be added (fs-release check-program-code --list-ratchet).
-# One entry per repo, key = GitHub repository_id (stays when the repo is renamed). Counts = what this gate counts on `main` (forbidden files and their lines,
-# see crates/fs-program-rule), measured 2026-12-01 on the heads of main read by C2 in .scratch/bauplan/PROGRAMME-MIT-CODE.md.
-#
-# UNVOLLSTAENDIG: only the 16 repos with code on main named by that file. Not read: fs-decisions and fs-server (no main), programs without an fs- name, repos created later.
-# fs-decisions and fs-server have no main (inventory C2), so nothing was read or counted and they have no entry: NOT COVERED by this list, no repository_id fetched.
-# fs-tasks has no code on main (data-only), so it has no entry; a branch with code there is not covered by this list.
-# VORLAEUFIG: every `end` below is a placeholder (2027-01-31); 8e / the user set the real dates. The worker did not choose them.
-# The old stock is REPLACED (field `replaced_by`, empty until the replacement is named), not ended by date: a passed `end` only prints a note, it never turns the gate red.
+# Closed list: an entry may only shrink or vanish, never grow or be added (fs-release check-program-code --list-ratchet).
+# One entry per repo, key = GitHub repository_id (stays when the repo is renamed; 0 = no such repository found on GitHub, the entry is matched by name in the ratchet and can never match a CI run).
+# The old stock is REPLACED, not ended by a date: `replaced_by` names the new repos (a list, empty until named).
+# Counts = what this gate counts (forbidden files and their lines, see crates/fs-program-rule: Rust, Cargo files, scripts, binaries, files with the execute bit, ...),
+# measured 2026-12-01 on the ref named in the comment of each entry. The gate is authoritative; the inventory .scratch/bauplan/PROGRAMME-MIT-CODE.md counts *.rs only.
+# Naming: repos listed here are held to their numbers; every other program repo is red on its first forbidden file.
+# SCHARF je repo erst mit der Pin-Runde nach W1 (the gate runs in a caller only when that caller pins check.yml of a revision with this job).
+# UNVOLLSTAENDIG: programs without an fs- name and repos created later are not known.
 
 # Naming scheme of 30.11.: only programs are bare `fs-<x>`; these prefixes and names are not programs (data of the name signal).
 prefixes = ["lib-", "module-", "modules-", "tool-", "kernel-", "theme-", "icons-", "font-", "models-", "frontend-", "workflow-"]
 names = ["forms", "components", "kernel", "tool", "starter", "release", "documentation", "crates", "types", "objects", "interfaces", "rpc", "settings"]
 
 # Old names of libraries (no scaffold.toml, no prefix yet): exempt from the NAME signal only, not from the rule for programs.
-# Only the two named in the schnitt (fs-calendar, fs-capnpc); more Altnamen are not known yet (UNVOLLSTAENDIG).
 [[library]]
 repo = "FreeSynergy-Net/fs-calendar"
 
 [[library]]
 repo = "FreeSynergy-Net/fs-capnpc"
 
-# Libraries with a bare old name (inventory C2): rule applies to programs only.
+# Libraries with a bare old name (inventory C2).
 [[library]]
 repo = "FreeSynergy-Net/fs-tally"
 repository_id = 1460891236
@@ -30,147 +28,275 @@ repository_id = 1460891236
 repo = "FreeSynergy-Net/fs-ballot"
 repository_id = 1460891308
 
+# fs-messages: measured on main of origin (C2 bare clone) 27dcbc2
 [[legacy]]
 repo = "FreeSynergy-Net/fs-messages"
 repository_id = 1448467076
-max_files = 451
-max_lines = 61702
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+max_files = 456
+max_lines = 62204
+replaced_by = []
 card = ""
 
+# fs-texts: measured on main of origin (C2 bare clone) a04559e
 [[legacy]]
 repo = "FreeSynergy-Net/fs-texts"
 repository_id = 1448075722
-max_files = 489
-max_lines = 57162
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = "fs-documents"
+max_files = 490
+max_lines = 57176
+replaced_by = ["fs-documents", "fs-wikis", "fs-editors"]
 card = ""
 
+# fs-packages: measured on main of origin (C2 bare clone) 561ebfb
 [[legacy]]
 repo = "FreeSynergy-Net/fs-packages"
 repository_id = 1449844384
 max_files = 293
 max_lines = 41003
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = "fs-installer"
+replaced_by = ["fs-installer"]
 card = ""
 
+# fs-groups: measured on main of origin (C2 bare clone) 5736b04
 [[legacy]]
 repo = "FreeSynergy-Net/fs-groups"
 repository_id = 1448370268
 max_files = 238
 max_lines = 34801
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-people: measured on main of origin (C2 bare clone) b3e6381
 [[legacy]]
 repo = "FreeSynergy-Net/fs-people"
 repository_id = 1448075859
 max_files = 271
 max_lines = 34138
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = "fs-contacts"
+replaced_by = ["fs-contacts"]
 card = ""
 
+# fs-files: measured on main of origin (C2 bare clone) a6a9855
 [[legacy]]
 repo = "FreeSynergy-Net/fs-files"
 repository_id = 1448372434
-max_files = 251
-max_lines = 32673
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+max_files = 253
+max_lines = 32695
+replaced_by = []
 card = ""
 
+# fs-document: measured on main of origin (C2 bare clone) 46c0a2a
 [[legacy]]
 repo = "FreeSynergy-Net/fs-document"
 repository_id = 1468218977
-max_files = 236
-max_lines = 23627
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+max_files = 237
+max_lines = 23628
+replaced_by = []
 card = ""
 
+# fs-broadcast: measured on main of origin (C2 bare clone) edec2f2
 [[legacy]]
 repo = "FreeSynergy-Net/fs-broadcast"
 repository_id = 1448639936
 max_files = 157
 max_lines = 19603
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-draw: measured on main of origin (C2 bare clone) bf0e6c4
 [[legacy]]
 repo = "FreeSynergy-Net/fs-draw"
 repository_id = 1448572347
 max_files = 146
 max_lines = 18842
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-maps: measured on main of origin (C2 bare clone) bb7ca11
 [[legacy]]
 repo = "FreeSynergy-Net/fs-maps"
 repository_id = 1448076098
 max_files = 131
 max_lines = 18632
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-registry: measured on main of origin (C2 bare clone) a051a1f
 # fs-registry is infrastructure and is taken down anyway; it is listed (not exempted) until then.
 [[legacy]]
 repo = "FreeSynergy-Net/fs-registry"
 repository_id = 1448076232
 max_files = 146
 max_lines = 14707
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-resources: measured on main of origin (C2 bare clone) a150ab0
 [[legacy]]
 repo = "FreeSynergy-Net/fs-resources"
 repository_id = 1448495475
 max_files = 109
 max_lines = 14875
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-activities: measured on main of origin (C2 bare clone) e3ff44f
 [[legacy]]
 repo = "FreeSynergy-Net/fs-activities"
 repository_id = 1448485011
 max_files = 93
 max_lines = 12709
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-capture: measured on main of origin (C2 bare clone) 94edaad
 [[legacy]]
 repo = "FreeSynergy-Net/fs-capture"
 repository_id = 1468218513
-max_files = 24
-max_lines = 4206
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+max_files = 25
+max_lines = 4225
+replaced_by = []
 card = ""
 
+# fs-identity: measured on main of origin (C2 bare clone) dbf693a
 [[legacy]]
 repo = "FreeSynergy-Net/fs-identity"
 repository_id = 1448382458
 max_files = 28
 max_lines = 5394
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
 card = ""
 
+# fs-access: measured on main of origin (C2 bare clone) 8068829
 [[legacy]]
 repo = "FreeSynergy-Net/fs-access"
 repository_id = 1462640485
 max_files = 5
 max_lines = 41
-end = 2027-01-31 # VORLÄUFIG – 8e/Nutzer setzen echte Daten
-replaced_by = ""
+replaced_by = []
+card = ""
+
+# fs-history: measured on local clone main 2c05fb2
+# no GitHub repository FreeSynergy-Net/fs-history found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-history"
+repository_id = 0
+max_files = 58
+max_lines = 6610
+replaced_by = []
+card = ""
+
+# fs-hub: measured on local clone main 0fbacf6
+# fs-hub has the same counts as fs-registry (146 files, 14707 lines): probably the same tree under a local name.
+# no GitHub repository FreeSynergy-Net/fs-hub found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-hub"
+repository_id = 0
+max_files = 146
+max_lines = 14707
+replaced_by = []
+card = ""
+
+# fs-icons: measured on local clone main 91a34d3
+# fs-icons: 785 of the files are icons with the execute bit set (mode 755); fixing the file modes would shrink the count.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-icons"
+repository_id = 1185381328
+max_files = 791
+max_lines = 28113
+replaced_by = []
+card = ""
+
+# fs-jscalendar: measured on local clone main 757d7a4
+[[legacy]]
+repo = "FreeSynergy-Net/fs-jscalendar"
+repository_id = 1448337853
+max_files = 45
+max_lines = 4336
+replaced_by = []
+card = ""
+
+# fs-messenger: measured on local clone main ac80931
+# no GitHub repository FreeSynergy-Net/fs-messenger found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-messenger"
+repository_id = 0
+max_files = 427
+max_lines = 57574
+replaced_by = []
+card = ""
+
+# fs-store: measured on local clone main e4448a8
+# no GitHub repository FreeSynergy-Net/fs-store found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-store"
+repository_id = 0
+max_files = 243
+max_lines = 36950
+replaced_by = []
+card = ""
+
+# fs-streaming: measured on local clone main a5ab369
+# no GitHub repository FreeSynergy-Net/fs-streaming found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-streaming"
+repository_id = 0
+max_files = 122
+max_lines = 13576
+replaced_by = []
+card = ""
+
+# fs-surveys: measured on local clone main bd4ee3f
+# no GitHub repository FreeSynergy-Net/fs-surveys found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-surveys"
+repository_id = 0
+max_files = 122
+max_lines = 13318
+replaced_by = []
+card = ""
+
+# fs-tasks: measured on local clone main c3f4a87
+# fs-tasks: origin main is data-only (C2, 6975d7f); this local main still has code, so the entry holds the larger local stand.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-tasks"
+repository_id = 1448133038
+max_files = 393
+max_lines = 57307
+replaced_by = []
+card = ""
+
+# fs-whiteboard: measured on local clone main 652b06d
+# no GitHub repository FreeSynergy-Net/fs-whiteboard found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-whiteboard"
+repository_id = 0
+max_files = 111
+max_lines = 12704
+replaced_by = []
+card = ""
+
+# fs-wiki: measured on local clone main fde7bc5
+# no GitHub repository FreeSynergy-Net/fs-wiki found (gh api 404 on 2026-12-01): repository_id open.
+[[legacy]]
+repo = "FreeSynergy-Net/fs-wiki"
+repository_id = 0
+max_files = 411
+max_lines = 45438
+replaced_by = []
+card = ""
+
+# fs-decisions: measured on NO main: branch unreviewed/grundfassung-decisions 5cd8806
+[[legacy]]
+repo = "FreeSynergy-Net/fs-decisions"
+repository_id = 1460891173
+max_files = 37
+max_lines = 8649
+replaced_by = []
+card = ""
+
+# fs-server: measured on NO main: branch unreviewed/fs-server 8b805c0
+[[legacy]]
+repo = "FreeSynergy-Net/fs-server"
+repository_id = 1457208309
+max_files = 2
+max_lines = 325
+replaced_by = []
 card = ""
