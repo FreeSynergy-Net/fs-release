@@ -104,4 +104,6 @@ jobs:
           mode="$(fs_lock_mode .)" || mode="locked git-failed"
           echo "lock rule: $mode"
           if [ "$mode" = library ]; then echo "LOCK_FLAG=" >> "$GITHUB_ENV"; else echo "LOCK_FLAG=--locked" >> "$GITHUB_ENV"; fi
-      - run: cargo check --all-targets $LOCK_FLAG
+      - run: |
+          # shellcheck disable=SC2086
+          cargo check --all-targets $LOCK_FLAG
