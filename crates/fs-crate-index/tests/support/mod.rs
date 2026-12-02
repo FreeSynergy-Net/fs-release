@@ -180,8 +180,10 @@ impl World {
         let args = self.root.join(format!("{name}.args"));
         let script = format!(
             "#!/bin/sh\necho \"$@\" >> {args}\n{boom}sha=$(echo \"$2\" | sed 's/.*head_sha=\\([0-9a-f]*\\).*/\\1/')\n\
-             tag=$(git -C {src} tag --points-at \"$sha\" | head -n 1)\nco=success; id=1\n[ \"$tag\" = \"{red}\" ] && co=failure && id=9\n\
-             echo \"{{\\\"total_count\\\":1,\\\"workflow_runs\\\":[{{\\\"id\\\":$id,\\\"name\\\":\\\"check\\\",\\\"head_branch\\\":\\\"$tag\\\",\\\"status\\\":\\\"completed\\\",\\\"conclusion\\\":\\\"$co\\\"}}]}}\"\n",
+             n=0; runs=\"\"\nfor tag in $(git -C {src} tag --points-at \"$sha\"); do\nco=success; id=1\n[ \"$tag\" = \"{red}\" ] && co=failure && id=9\n\
+             n=$((n+1)); [ -n \"$runs\" ] && runs=\"$runs,\"\n\
+             runs=\"$runs{{\\\"id\\\":$id,\\\"name\\\":\\\"check\\\",\\\"head_branch\\\":\\\"$tag\\\",\\\"status\\\":\\\"completed\\\",\\\"conclusion\\\":\\\"$co\\\"}}\"\ndone\n\
+             echo \"{{\\\"total_count\\\":$n,\\\"workflow_runs\\\":[$runs]}}\"\n",
             args = args.display(),
             src = self.src.display(),
             red = red_tag.unwrap_or("-none-"),
