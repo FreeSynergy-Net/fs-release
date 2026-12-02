@@ -27,6 +27,9 @@ cmds=$(awk '
 if printf '%s\n' "$cmds" | grep -Eq '\|\||set \+e|; *true( |$)'; then refuse "the block hides a failure (|| / set +e / ; true): every line must be able to fail"; fi
 installs=$(printf '%s\n' "$cmds" | grep -E '^[[:space:]]*cargo install ' || true)
 [ -n "$installs" ] || refuse "the block has no 'cargo install' line"
+# the tool reads fs-settings from our registry: the block must name it BEFORE the first install (outside of this repo no .cargo/config.toml names it)
+first=$(printf '%s\n' "$cmds" | grep -nE '^[[:space:]]*cargo install ' | head -1 | cut -d: -f1)
+printf '%s\n' "$cmds" | head -n "$((first - 1))" | grep -qxE 'export CARGO_REGISTRIES_FREESYNERGY_INDEX=https://github\.com/FreeSynergy-Net/fs-crates' || refuse "the block lacks 'export CARGO_REGISTRIES_FREESYNERGY_INDEX=https://github.com/FreeSynergy-Net/fs-crates' before the install line"
 while IFS= read -r line; do
   code=${line%% \#*} # a comment is not an argument
   case " $code " in

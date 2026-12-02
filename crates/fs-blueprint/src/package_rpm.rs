@@ -187,11 +187,13 @@ pub fn program_spec(
     let settings =
         crate::package_settings::checked(folder, crate::package_settings::Art::Program, &p.name)?;
     files.push(dir(&format!("{base}/catalog")));
-    files.push(file(
-        format!("{base}/{}", crate::check_settings::PATH),
-        settings,
-        0o644,
-    ));
+    // the place of the file is asked of fs-settings (`CatalogPlace`), not kept in a second table here
+    let owner = fs_settings::Owner::new(fs_settings::OwnerKind::Program, &p.name)
+        .map_err(|_| format!("the program name {:?} is no owner name", p.name))?;
+    let dest = fs_settings::CatalogPlace::of(fs_settings::OwnerKind::Program)
+        .installed(&owner)
+        .ok_or("no install place for a program")?;
+    files.push(file(dest, settings, 0o644));
     crate::package_texts::pack_texts(folder, &base, &mut files)?;
     let lic = format!("/usr/share/licenses/fs-{}", p.name);
     files.push(dir(&lic));

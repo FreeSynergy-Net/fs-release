@@ -194,3 +194,16 @@ fn the_module_package_needs_the_toml_and_refuses_the_json() {
     .unwrap();
     assert_eq!(make_module(&d, &bin).0, 0);
 }
+
+#[test]
+fn the_install_roots_of_the_packers_are_the_places_of_fs_settings() {
+    use fs_settings::{CatalogPlace, OwnerKind};
+    assert_eq!(
+        CatalogPlace::of(OwnerKind::Program).root(),
+        fs_blueprint::package_rpm::PROGRAMS_DIR
+    );
+    assert_eq!(
+        CatalogPlace::of(OwnerKind::Module).root(),
+        fs_blueprint::package_module::MODULES_LIBEXEC
+    );
+}
