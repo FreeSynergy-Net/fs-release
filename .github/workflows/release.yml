@@ -142,10 +142,11 @@ jobs:
       ios: ${{ inputs.ios }}
 
   # finalize waits for every target but depends only on signing-check and linux: a red or skipped additional target (windows, macos, flatpak, container, mobile)
-  # stays red in the run and is named in the release notes, it does not hold back the Linux release (scripts/test_finalize_condition.sh, win-finalize-probe.yml).
+  # stays red in the run and is named in the release notes, it does not hold back the Linux release, and ITS package is not signed or published (select-dist in
+  # _release-finalize.yml; scripts/test_finalize_condition.sh, win-finalize-probe.yml). Without linux in the plan (has_linux false: linux-targets empty) the old rule holds: no failure, no cancelled.
   finalize:
     needs: [plan, signing-check, linux, windows, macos, flatpak, container, mobile]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && !fromJSON(needs.plan.outputs.plan).library && !contains(fromJSON('["failure","cancelled"]'), needs.signing-check.result) && !contains(fromJSON('["failure","cancelled"]'), needs.linux.result) }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && !fromJSON(needs.plan.outputs.plan).library && !contains(fromJSON('["failure","cancelled"]'), needs.signing-check.result) && (needs.linux.result == 'success' || (!fromJSON(needs.plan.outputs.plan).has_linux && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled'))) }}
     uses: FreeSynergy-Net/fs-release/.github/workflows/_release-finalize.yml@ffcdf7cc983a19eb2d5880ebc3c81e0d3893a457
     permissions:
       contents: write
@@ -154,6 +155,7 @@ jobs:
     with:
       plan: ${{ needs.plan.outputs.plan }}
       attest: ${{ inputs.attest }}
+      extra-targets: windows=${{ needs.windows.result }} macos=${{ needs.macos.result }} flatpak=${{ needs.flatpak.result }} container=${{ needs.container.result }} mobile=${{ needs.mobile.result }}
     secrets:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

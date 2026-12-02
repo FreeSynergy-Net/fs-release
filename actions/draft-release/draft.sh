@@ -5,7 +5,7 @@ set -euo pipefail
 export GH_REPO=$REPO
 
 footer=$(mktemp)
-trap 'rm -f "$footer"' EXIT
+trap 'rm -f "$footer" "$footer.new"' EXIT
 # shellcheck disable=SC2016  # envsubst wants the literal ${REPO}
 REPO=$REPO envsubst '${REPO}' < "$(dirname "${BASH_SOURCE[0]}")/footer.md" > "$footer"
 # the SBOM line stays only when an SBOM is among the files AND the kind makes one; data and module say "none" (never silent).
@@ -17,7 +17,9 @@ fi
 
 # the real result of each additional target (windows, macos, flatpak, container, mobile), in front of the footer; empty = no section
 if [[ -n "${EXTRA_TARGETS:-}" ]]; then
-  { "$(dirname "${BASH_SOURCE[0]}")/extra-targets.sh"; cat "$footer"; } > "$footer.new" && mv "$footer.new" "$footer"
+  "$(dirname "${BASH_SOURCE[0]}")/extra-targets.sh" > "$footer.new" # a failure here stops the script (set -e), it is not swallowed
+  cat "$footer" >> "$footer.new"
+  mv "$footer.new" "$footer"
 fi
 
 if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
