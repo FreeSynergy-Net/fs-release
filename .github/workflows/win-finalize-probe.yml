@@ -11,7 +11,7 @@ on:
     inputs:
       unused: { description: "none", default: "" }
   push:
-    branches: [unreviewed/win-finalize, unreviewed/win-finalize-r2]
+    branches: [unreviewed/win-finalize, unreviewed/win-finalize-r2, unreviewed/win-finalize-r3]
     paths: [".github/workflows/win-finalize-probe.yml", ".github/workflows/release.yml", ".github/workflows/_release-finalize.yml", "actions/draft-release/**", "scripts/test_finalize_condition.sh"]
 
 permissions:
