@@ -38,6 +38,12 @@ pub struct ScanArgs {
     /// `fs-release` binary for the source gates (`check-sources --kind library --mode block --allow <allow list>`). REQUIRED for a source repo WITHOUT a tracked `Cargo.lock` (a library, decision 8e): `cargo package` then runs without `--locked`, so the supply-chain rule must be checked here; without the binary such a tag is RED, never unchecked.
     #[arg(long)]
     pub sources_gate: Option<PathBuf>,
+    /// Name of the CI workflow of the source repos that must be green at the exact tag commit (`check`). REQUIRED: without it nothing is planned (RED), never "not checked = green".
+    #[arg(long, required = true)]
+    pub ci_gate: Option<String>,
+    /// Program that reads the runs (`<cmd> api repos/<repo>/actions/runs?...`, GH_TOKEN in the environment).
+    #[arg(long, default_value = "gh")]
+    pub ci_cmd: String,
 }
 
 /// Result of a scan: how many crates are in the plan and the first problem (the scan stops there; earlier tags stay in the plan).
@@ -163,6 +169,23 @@ fn scan_tag(
     }
     if pending.is_empty() {
         return Ok(());
+    }
+    // a tag whose CI gate is not green at the tag commit is LEFT OUT (named with run numbers), the scan goes on; nothing is cloned for it
+    let Some(wf) = &a.ci_gate else {
+        bail!("no --ci-gate given: the CI gate at the tag commit must be checked, not checked is never green");
+    };
+    match crate::ci::check(&a.ci_cmd, &s.repo, commit, wf)? {
+        Ok(ids) => rep.notes.push(format!(
+            "CI green: {} {} commit {commit}: {wf} runs {ids:?}",
+            s.repo, t.name
+        )),
+        Err(why) => {
+            rep.notes.push(format!(
+                "SKIPPED (CI not green): {} {} commit {commit}: {why}",
+                s.repo, t.name
+            ));
+            return Ok(());
+        }
     }
     let dir = a
         .work_dir

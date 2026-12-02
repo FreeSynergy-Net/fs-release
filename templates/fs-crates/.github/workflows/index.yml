@@ -94,14 +94,19 @@ jobs:
       # reads the allow list, `git ls-remote --tags` of every repo on it, checks (annotated tag, tag commit on main of the source repo, tag = package version,
       # not in the index yet, tag not moved), `cargo package --locked`, semver gate with --baseline-root on the newest .crate of THIS checkout (`--semver-checks` is REQUIRED:
       # the tool is red without it, never "NOT RUN = green"); writes plan.txt and the .crate files
+      # CI gate (fail-closed): a tag enters only if the workflow `check` of its repo is green at the EXACT tag commit (every run of it, reruns included);
+      # red, running or missing = the tag is LEFT OUT and named with the run numbers (`note SKIPPED ...`, copied to the job summary below)
       - id: scan
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           rc=0
           "$RUNNER_TEMP/tool/fs-crate-index" scan --allow allowed-sources.txt --registry-dir . --work-dir "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/out" \
-            --semver-checks "${{ steps.tools.outputs.semver-checks }}" | tee "$RUNNER_TEMP/scan.log" || rc=$?
+            --semver-checks "${{ steps.tools.outputs.semver-checks }}" --ci-gate check | tee "$RUNNER_TEMP/scan.log" || rc=$?
           grep '^entries=' "$RUNNER_TEMP/scan.log" >> "$GITHUB_OUTPUT" || true
+          { echo "### index scan: CI gate at the tag commit"; grep '^note \(CI green\|SKIPPED\)' "$RUNNER_TEMP/scan.log" || echo "(no tag looked at)"; } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
       # only plan.txt and the .crate files; no tool in this artifact
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
