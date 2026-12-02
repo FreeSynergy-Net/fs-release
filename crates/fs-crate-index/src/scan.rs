@@ -41,7 +41,7 @@ pub struct ScanArgs {
     /// Name of the CI workflow of the source repos that must be green at the exact tag commit (`check`). REQUIRED: without it nothing is planned (RED), never "not checked = green".
     #[arg(long, required = true)]
     pub ci_gate: Option<String>,
-    /// Program that reads the runs (`<cmd> api repos/<repo>/actions/runs?...`, GH_TOKEN in the environment).
+    /// Program that reads the runs (`<cmd> api repos/<repo>/actions/runs?...`, `GH_TOKEN` in the environment).
     #[arg(long, default_value = "gh")]
     pub ci_cmd: String,
 }
