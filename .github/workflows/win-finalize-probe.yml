@@ -1,0 +1,84 @@
+# Probe: a red additional target (here windows, on purpose `exit 1`) must not hold back finalize. The condition of `finalize` is the one of release.yml (same words;
+# scripts/test_finalize_condition.sh compares them). It does NOT call release.yml (that would sign, draft and publish a tag): only the needs/if logic runs here.
+# The job `verdict` is green only when the run behaved as wanted: windows red (visible), finalize ran (linux=ok) or was skipped (linux=fail).
+name: win-finalize-probe
+on:
+  workflow_dispatch:
+    inputs:
+      linux: { description: "ok = linux green (finalize must run), fail = linux red (finalize must NOT run)", default: ok }
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      library: ${{ steps.p.outputs.library }}
+    steps:
+      - id: p
+        run: echo "library=false" >> "$GITHUB_OUTPUT"
+
+  signing-check:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "signing check ok (stand-in)"
+
+  linux:
+    needs: [plan, signing-check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          [ "${{ inputs.linux || 'ok' }}" = ok ] || { echo "::error::linux red on purpose (probe)"; exit 1; }
+          echo "linux ok (stand-in)"
+
+  windows:
+    needs: [plan, signing-check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "::error::windows red on purpose (probe)"; exit 1
+
+  macos:
+    needs: [plan, signing-check]
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "never runs (skipped on purpose)"
+
+  finalize:
+    needs: [plan, signing-check, linux, windows, macos]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.library != 'true' && !contains(fromJSON('["failure","cancelled"]'), needs.signing-check.result) && !contains(fromJSON('["failure","cancelled"]'), needs.linux.result) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: release notes section for the additional targets (the real results)
+        env:
+          EXTRA_TARGETS: windows=${{ needs.windows.result }} macos=${{ needs.macos.result }}
+        run: bash actions/draft-release/extra-targets.sh | tee notes.md
+
+  verdict:
+    needs: [linux, windows, finalize]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: the run behaved as wanted
+        env:
+          LINUX_IN: ${{ inputs.linux || 'ok' }}
+          LINUX: ${{ needs.linux.result }}
+          WINDOWS: ${{ needs.windows.result }}
+          FINALIZE: ${{ needs.finalize.result }}
+        run: |
+          echo "linux=$LINUX windows=$WINDOWS finalize=$FINALIZE"
+          [ "$WINDOWS" = failure ] || { echo "::error::windows must stay visibly red"; exit 1; }
+          if [ "$LINUX_IN" = ok ]; then want=success; else want=skipped; fi
+          [ "$FINALIZE" = "$want" ] || { echo "::error::finalize is $FINALIZE, wanted $want"; exit 1; }
+          echo "ok: windows red, finalize $FINALIZE"

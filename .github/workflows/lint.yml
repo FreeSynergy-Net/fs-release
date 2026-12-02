@@ -184,6 +184,10 @@ jobs:
         id: draft-tmp
         continue-on-error: true
         run: bash scripts/test_draft_tmp.sh
+      - name: finalize condition (red additional target does not hold back finalize) and release notes section self test (mutant)
+        id: finalize-condition
+        continue-on-error: true
+        run: bash scripts/test_finalize_condition.sh
       - name: gates error list and partial check self test (stub cargo; two errors, injection, mutants)
         id: gates-error-list
         continue-on-error: true
@@ -250,6 +254,7 @@ jobs:
             gates-guard-self ${{ steps.gates-guard-self.outcome }}
             gates-tmp ${{ steps.gates-tmp.outcome }}
             draft-tmp ${{ steps.draft-tmp.outcome }}
+            finalize-condition ${{ steps.finalize-condition.outcome }}
             gates-error-list ${{ steps.gates-error-list.outcome }}
             licence-gate-self ${{ steps.licence-gate-self.outcome }}
             gates-like-ci ${{ steps.gates-like-ci.outcome }}

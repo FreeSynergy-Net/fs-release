@@ -15,6 +15,11 @@ if [[ "$KIND" == data || "$KIND" == module ]] || ! compgen -G "$DIST/*.spdx.json
   grep -qxF -- "- SBOM: none for this release (kind $KIND: no exact package-level SBOM yet)" "$footer" || { echo "::error::footer.md has no '- SBOM:' line to replace"; exit 1; }
 fi
 
+# the real result of each additional target (windows, macos, flatpak, container, mobile), in front of the footer; empty = no section
+if [[ -n "${EXTRA_TARGETS:-}" ]]; then
+  { "$(dirname "${BASH_SOURCE[0]}")/extra-targets.sh"; cat "$footer"; } > "$footer.new" && mv "$footer.new" "$footer"
+fi
+
 if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
   # A published release is never touched again: replacing signed files under a public tag would break everything that
   # already trusts them. Publish a new tag instead.

@@ -5,6 +5,7 @@ on:
     inputs:
       plan: { type: string, required: true }
       attest: { type: boolean, default: true }
+      extra-targets: { type: string, default: "", description: "Results of the additional targets, 'windows=success macos=failure ...'; goes into the release notes" }
     secrets:
       GPG_PRIVATE_KEY: { required: false }
       GPG_PASSPHRASE: { required: false }
@@ -75,4 +76,5 @@ jobs:
           name: ${{ fromJSON(inputs.plan).name }}
           prerelease: ${{ fromJSON(inputs.plan).prerelease }}
           kind: ${{ fromJSON(inputs.plan).kind }}
+          extra-targets: ${{ inputs.extra-targets }}
           token: ${{ github.token }}

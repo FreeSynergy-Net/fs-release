@@ -141,9 +141,11 @@ jobs:
       android: ${{ inputs.android }}
       ios: ${{ inputs.ios }}
 
+  # finalize waits for every target but depends only on signing-check and linux: a red or skipped additional target (windows, macos, flatpak, container, mobile)
+  # stays red in the run and is named in the release notes, it does not hold back the Linux release (scripts/test_finalize_condition.sh, win-finalize-probe.yml).
   finalize:
     needs: [plan, signing-check, linux, windows, macos, flatpak, container, mobile]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && !fromJSON(needs.plan.outputs.plan).library && !contains(needs.*.result, 'failure') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && !fromJSON(needs.plan.outputs.plan).library && !contains(fromJSON('["failure","cancelled"]'), needs.signing-check.result) && !contains(fromJSON('["failure","cancelled"]'), needs.linux.result) }}
     uses: FreeSynergy-Net/fs-release/.github/workflows/_release-finalize.yml@ffcdf7cc983a19eb2d5880ebc3c81e0d3893a457
     permissions:
       contents: write
