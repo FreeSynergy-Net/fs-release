@@ -1,11 +1,17 @@
 # Probe: a red additional target (here windows, on purpose `exit 1`) must not hold back finalize. The condition of `finalize` is the one of release.yml (same words;
 # scripts/test_finalize_condition.sh compares them). It does NOT call release.yml (that would sign, draft and publish a tag): only the needs/if logic runs here.
-# The job `verdict` is green only when the run behaved as wanted: windows red (visible), finalize ran (linux=ok) or was skipped (linux=fail).
+# Two cases in one run: (1) linux green, windows red, macos skipped: finalize MUST run; (2) linux red (`linux-neg`): finalize-neg MUST NOT run.
+# The job `verdict` is green only when both behaved as wanted and windows stayed visibly red.
 name: win-finalize-probe
 on:
   workflow_dispatch:
     inputs:
-      linux: { description: "ok = linux green (finalize must run), fail = linux red (finalize must NOT run)", default: ok }
+      unused: { description: "none", default: "" }
+
+  # a workflow_dispatch exists only for a workflow on the default branch: before the merge the probe runs on a push of the branch
+  push:
+    branches: [unreviewed/win-finalize]
+    paths: [".github/workflows/win-finalize-probe.yml", "actions/draft-release/extra-targets.sh"]
 
 permissions:
   contents: read
@@ -33,7 +39,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          [ "${{ inputs.linux || 'ok' }}" = ok ] || { echo "::error::linux red on purpose (probe)"; exit 1; }
           echo "linux ok (stand-in)"
 
   windows:
@@ -64,21 +69,36 @@ jobs:
           EXTRA_TARGETS: windows=${{ needs.windows.result }} macos=${{ needs.macos.result }}
         run: bash actions/draft-release/extra-targets.sh | tee notes.md
 
+  linux-neg:
+    needs: [plan, signing-check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "::error::linux red on purpose (probe, case 2)"; exit 1
+
+  finalize-neg:
+    needs: [plan, signing-check, linux-neg, windows]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.library != 'true' && !contains(fromJSON('["failure","cancelled"]'), needs.signing-check.result) && !contains(fromJSON('["failure","cancelled"]'), needs.linux-neg.result) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "::error::finalize ran although linux was red"; exit 1
+
   verdict:
-    needs: [linux, windows, finalize]
+    needs: [linux, windows, finalize, finalize-neg]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: the run behaved as wanted
         env:
-          LINUX_IN: ${{ inputs.linux || 'ok' }}
           LINUX: ${{ needs.linux.result }}
           WINDOWS: ${{ needs.windows.result }}
           FINALIZE: ${{ needs.finalize.result }}
+          FINALIZE_NEG: ${{ needs.finalize-neg.result }}
         run: |
-          echo "linux=$LINUX windows=$WINDOWS finalize=$FINALIZE"
+          echo "linux=$LINUX windows=$WINDOWS finalize=$FINALIZE finalize-neg=$FINALIZE_NEG"
           [ "$WINDOWS" = failure ] || { echo "::error::windows must stay visibly red"; exit 1; }
-          if [ "$LINUX_IN" = ok ]; then want=success; else want=skipped; fi
-          [ "$FINALIZE" = "$want" ] || { echo "::error::finalize is $FINALIZE, wanted $want"; exit 1; }
-          echo "ok: windows red, finalize $FINALIZE"
+          [ "$FINALIZE" = success ] || { echo "::error::case 1: finalize is $FINALIZE, wanted success"; exit 1; }
+          [ "$FINALIZE_NEG" = skipped ] || { echo "::error::case 2: finalize-neg is $FINALIZE_NEG, wanted skipped"; exit 1; }
+          echo "ok: windows red, finalize ran; linux red, finalize did not run"
