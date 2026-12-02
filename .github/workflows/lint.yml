@@ -28,6 +28,10 @@ jobs:
         id: pinrefs
         continue-on-error: true
         run: bash scripts/test_pin_refs.sh
+      - name: registry variable at every cargo install of fs-release
+        id: registryenv
+        continue-on-error: true
+        run: bash scripts/registry-env-gate.sh . && bash scripts/test_registry_env_gate.sh
       - name: python
         id: python
         continue-on-error: true
@@ -39,6 +43,7 @@ jobs:
             actionlint ${{ steps.actionlint.outcome }}
             shellcheck ${{ steps.shellcheck.outcome }}
             pinrefs ${{ steps.pinrefs.outcome }}
+            registryenv ${{ steps.registryenv.outcome }}
             python ${{ steps.python.outcome }}
         run: |
           red=0

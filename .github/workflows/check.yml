@@ -121,7 +121,7 @@ jobs:
         run: |
           REV="$(printf '%s' "$JOB" | jq -r 'select(.workflow_repository == "FreeSynergy/fs-release" or .workflow_repository == "FreeSynergy-Net/fs-release") | .workflow_sha // empty')"
           [[ "$REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::program-code runs only from a workflow file of fs-release (job.workflow_sha is not a full commit SHA)"; exit 2; }
-          cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fspc" fs-release
+          CARGO_REGISTRIES_FREESYNERGY_INDEX=https://github.com/FreeSynergy-Net/fs-crates cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fspc" fs-release
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -277,7 +277,7 @@ jobs:
           case "$MODE" in warn|block) ;; *) echo "::error::input neutral must be off, warn or block, not $MODE"; exit 2 ;; esac
           REV="${INPUT_REV:-$(printf '%s' "$JOB" | jq -r 'select(.workflow_repository == "FreeSynergy/fs-release" or .workflow_repository == "FreeSynergy-Net/fs-release") | .workflow_sha // empty')}"
           [[ "$REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::input blueprint-rev must be a full commit SHA, or empty when this workflow runs from fs-release"; exit 2; }
-          cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fsnc" fs-neutral-check
+          CARGO_REGISTRIES_FREESYNERGY_INDEX=https://github.com/FreeSynergy-Net/fs-crates cargo install --git https://github.com/FreeSynergy-Net/fs-release --rev "$REV" --locked --root "$RUNNER_TEMP/fsnc" fs-neutral-check
           "$RUNNER_TEMP/fsnc/bin/fs-neutral-check" . --mode "$MODE"
       # Blueprint check (S5): only when asked (`blueprint` warn or block) and only when the repo has a scaffold.toml. The talk records of the exceptions are read from a
       # flat checkout of fs-documentation main (ADR 0099 addendum). `--drift` also finds a hand change in a generated file.
