@@ -94,7 +94,7 @@ jobs:
       # reads the allow list, `git ls-remote --tags` of every repo on it, checks (annotated tag, tag commit on main of the source repo, tag = package version,
       # not in the index yet, tag not moved), `cargo package --locked`, semver gate with --baseline-root on the newest .crate of THIS checkout (`--semver-checks` is REQUIRED:
       # the tool is red without it, never "NOT RUN = green"); writes plan.txt and the .crate files
-      # CI gate (fail-closed): a tag enters only if the workflow `check` of its repo is green at the EXACT tag commit (every run of it, reruns included);
+      # CI gate (fail-closed): a tag enters only if the workflow `check` of its repo is green at the EXACT tag commit (the run on the tag itself, no rerun; a failed run of it on any ref at that sha also blocks);
       # red, running or missing = the tag is LEFT OUT and named with the run numbers (`note SKIPPED ...`, copied to the job summary below)
       - id: scan
         continue-on-error: true
