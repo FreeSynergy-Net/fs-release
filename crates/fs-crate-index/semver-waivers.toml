@@ -29,12 +29,13 @@ lint = "struct_marked_non_exhaustive"
 types = ["Failure", "MutantReport", "Report", "Skip"]
 reason = "W1: same bundled break as fs-types 0.1.0. Run results are built only by fs-conformance itself (run/prove); no consumer builds them by literal (grep 01.12.)."
 
-# P1 (C3-ENTSCHEID-param-context): fs-interfaces 0.5.0 = fs-module 0.5.0, one clean break 0.4.2 -> 0.5.0.
-# Delete this entry once 0.5.0 is no longer the newest version.
+# T1 (C3-ENTSCHEID-step-konflikt, point 5): fs-tasks-core 0.2.0, one clean break 0.1.5 -> 0.2.0.
+# Delete this entry once 0.2.0 is no longer the newest version. Only finding of cargo-semver-checks v0.51.0 (run 02.12. against the 0.1.5 .crate);
+# the new variant Error::StepReused is not reported separately (it is covered by the non_exhaustive break).
 [[waiver]]
-crate = "fs-module"
-version = "0.5.0"
-baseline = "0.4.2"
-lint = "struct_marked_non_exhaustive"
-types = ["DeclaredCommand", "Param"]
-reason = "P1 Param.context: #[non_exhaustive] on the growing command-dialog structs so later fields are additive; build them with Param::new / DeclaredCommand::new. No consumer builds them by literal outside fs-module (grep 01.12.)."
+crate = "fs-tasks-core"
+version = "0.2.0"
+baseline = "0.1.5"
+lint = "enum_marked_non_exhaustive"
+types = ["Error"]
+reason = "Deliberate break (C3-ENTSCHEID-step-konflikt point 5: a step key with a different call = StepReused, never silently lose data): fs_tasks_core::Error becomes #[non_exhaustive] and gets the variant StepReused, so later variants are additive. Only consumer in our repos: planning (grep 02.12.)."

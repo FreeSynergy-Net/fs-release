@@ -166,7 +166,7 @@ fn the_shipped_file_names_exactly_the_one_case() {
     assert_eq!(
         all.len(),
         4,
-        "four passes, not more (0.0.8, the two of 0.1.0 and fs-module 0.5.0)"
+        "four passes, not more (0.0.8, the two of 0.1.0 and fs-tasks-core 0.2.0)"
     );
     let p = &all[..1];
     assert_eq!(p[0].krate, "fs-types");
@@ -220,14 +220,16 @@ fn the_shipped_file_names_the_two_passes_of_0_1_0() {
     assert_eq!(w[1].types, ["Failure", "MutantReport", "Report", "Skip"]);
 }
 
-/// P1 (C3-ENTSCHEID-param-context): fs-module 0.5.0 against baseline 0.4.2, exactly two types, nothing else.
+/// T1 (C3-ENTSCHEID-step-konflikt point 5): fs-tasks-core 0.2.0 against baseline 0.1.5, exactly one type, nothing else.
 #[test]
-fn the_shipped_file_names_the_one_pass_of_fs_module_0_5_0() {
+fn the_shipped_file_names_the_one_pass_of_fs_tasks_core_0_2_0() {
     let all = waiver::parse(waiver::SHIPPED).unwrap();
-    let w: Vec<_> = all.iter().filter(|p| p.krate == "fs-module").collect();
+    let w: Vec<_> = all.iter().filter(|p| p.krate == "fs-tasks-core").collect();
     assert_eq!(w.len(), 1);
-    assert_eq!(w[0].version.to_string(), "0.5.0");
-    assert_eq!(w[0].baseline.to_string(), "0.4.2");
-    assert_eq!(w[0].lint, "struct_marked_non_exhaustive");
-    assert_eq!(w[0].types, ["DeclaredCommand", "Param"]);
+    assert_eq!(w[0].version.to_string(), "0.2.0");
+    assert_eq!(w[0].baseline.to_string(), "0.1.5");
+    assert_eq!(w[0].lint, "enum_marked_non_exhaustive");
+    assert_eq!(w[0].types, ["Error"]);
+    // the expired fs-module 0.5.0 pass is gone (a pass never renews itself)
+    assert!(!all.iter().any(|p| p.krate == "fs-module"));
 }
