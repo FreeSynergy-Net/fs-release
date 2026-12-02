@@ -6,7 +6,7 @@ use fs_crate_index::ci::verdict;
 use fs_crate_index::scan;
 use support::{ok, run, World};
 
-/// (id, name, head_branch, status, conclusion, run_attempt)
+/// (id, name, `head_branch`, status, conclusion, `run_attempt`)
 type R<'a> = (u64, &'a str, &'a str, &'a str, &'a str, u64);
 
 fn runs_n(total: usize, items: &[R]) -> String {
@@ -188,7 +188,7 @@ fn m4_a_gh_that_fails_leaves_the_tag_out() {
         .into_owned();
     let r = scan(&s).unwrap();
     assert!(r.error.is_none() && r.entries == 0, "{r:?}");
-    assert!(crates_in(&s.out).is_empty());
+    assert_eq!(crates_in(&s.out), Vec::<String>::new());
     let note = r
         .notes
         .iter()
