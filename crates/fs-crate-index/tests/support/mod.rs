@@ -165,7 +165,21 @@ impl World {
             out: self.root.join(format!("out-{}", self.n)),
             semver_checks: Some(self.ok_semver()),
             sources_gate: None,
+            ci_gate: Some("check".into()),
+            ci_cmd: self.ok_ci().to_string_lossy().into_owned(),
         }
+    }
+    /// A stand-in for `gh api .../actions/runs` that reports one green `check` run (the real rule is tested in `tests/ci_gate.rs`).
+    pub fn ok_ci(&self) -> PathBuf {
+        let bin = self.root.join("gh-ok.sh");
+        fs::write(&bin, "#!/bin/sh\necho '{\"workflow_runs\":[{\"id\":1,\"name\":\"check\",\"status\":\"completed\",\"conclusion\":\"success\"}]}'\n").unwrap();
+        ok(&run(
+            &self.root,
+            "chmod",
+            &["+x", &bin.to_string_lossy()],
+            &[],
+        ));
+        bin
     }
     /// A stand-in for cargo-semver-checks that always succeeds (`scan` requires the binary, r3 M2).
     pub fn ok_semver(&self) -> PathBuf {
