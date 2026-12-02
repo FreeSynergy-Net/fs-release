@@ -602,6 +602,35 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "Control flow - a registry crate goes on only with the index line there (`index.status == green`); missing, late or no result escalates with the blocker text and the one user click; every other repo goes on (the reason is named in `eingaben.hinweise`)."
+  - kanal-beleg:
+      call: channel-resolution-check:0.0.18@fs
+      if: ${ .input.pakete == true }
+      with:
+        repo: ${ .input.repo }
+        tag: ${ .input.tag }
+        dnf_repo: https://freesynergy-net.github.io/Repository/rpm/stable
+      export:
+        as: '${ $context + { kanal: . } }'
+      metadata:
+        freesynergy.net:actor: human
+        freesynergy.net:actor-type: Person
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "SPECIFICATION (cards 02.12., 8e/C5): `release green` means ONLY `the signed pre-release exists`. For a repo that builds packages (`pakete: true`) the report names the three states apart: (1) pre-release, (2) dnf repo `rpm/stable` (the workflow `publish` in FreeSynergy-Net/Repository builds it by hand, environment apt-signing; proof by `dnf repoquery` / `repoquery --repofrompath` against the stable URL, version and arch of the package), (3) Catalog (only programs; bump.yml). A state that is not there yet is named `[nicht belegt]` with what is missing (e.g. publish not started, one user click); never reported as green. Not proven: a run; the tool `channel-list` is not yet in fs-release/scripts (look there first, then build one small tool)."
+  - crates-pr-landung:
+      call: crates-pr-landing:0.0.18@fs
+      if: ${ .input.repo == "fs-crates" }
+      with:
+        repo: ${ .input.repo }
+        head: ${ .input.head }
+      export:
+        as: '${ $context + { crates_pr: . } }'
+      metadata:
+        freesynergy.net:actor: human
+        freesynergy.net:actor-type: Person
+        freesynergy.net:gate: human
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "SPECIFICATION (cards 02.12., 8e/C5), case repo = fs-crates (PR that changes `allowed-sources.txt`). Merge rule: the PR changes ONLY `allowed-sources.txt`; the tag of the new line exists on main of the repo named in the line (line = repo + FIRST version, later tags are taken along); `fs-crate-index check-index-lines --registry-dir <checkout at EXACTLY the PR head>` returns rc 0 (until fs-crates runs it as a PR check in CI: today only `index.yml`, 0 checks at the PR head, the local run is the proof); merge with `--match-head-commit <head>`; then the index run. `expected` is NEVER estimated by hand: it is read from the trial run (scan, `planned` list) on the MERGED main and compared with the real run; a difference is reported. Proofs of the rule: runs 46742648881 (0.4.1 + planning, green), 46744649413 (fs-group-directory 0.4.2, green). Merge itself is the person / the controller after the review, never an agent."
   - fertig:
       set:
         status: done
