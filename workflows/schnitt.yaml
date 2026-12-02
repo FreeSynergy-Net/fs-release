@@ -25,6 +25,18 @@ do:
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
         freesynergy.net:summary: "GATE before any reading (finding 30.11.2026: a Haiku source list read a working tree 11 days old (772b867) instead of main (b760029f) and produced wrong `kann nicht` statements). Every repo is read as `origin/main` WITH the head hash named: `gh api repos/FreeSynergy-Net/<repo>/commits/main --jq .sha` or `git ls-remote origin refs/heads/main`; file contents via `gh api` / `git show origin/main:<path>` after a fresh `git fetch`. NEVER the local working tree, never a checkout that was not fetched just now. The inventory (repo, head hash, date of the head commit, licence) is the first block of the facts file; a repo without a named head hash is RED and no later step may cite it. Only the org FreeSynergy-Net; other sources (crates.io, standards, foreign repos) are read through their public API and carry URL plus date. A missing network or `gh` is `skipped` and named in the report, never an inventory from the working tree."
+  - lizenz-vorab:
+      call: licence-first-ai:0.0.18@fs
+      with:
+        bestand: ${ $context.bestand }
+        thema: ${ .input.thema }
+      metadata:
+        freesynergy.net:actor: ai
+        freesynergy.net:actor-type: Service
+        freesynergy.net:bot-seat: schnitt.lizenz-vorab
+        freesynergy.net:gate: none
+        freesynergy.net:kind: objective
+        freesynergy.net:summary: "GATE, fail-closed (user rule 30.11.2026; cause 02.12.2026: Haiku lists on Decidim/Consul rested on read AGPL code, see .scratch/c5/SCHNITT-beteiligung.md section 8). BEFORE any file of a source is opened: its licence is established from the repo licence file or the registry/API (`gh api repos/<org>/<repo>/license`, crates.io `license`) and written into the inventory as `<source> | <licence SPDX> | <how determined>`. GPL, AGPL, LGPL-with-static-use, SSPL, EUPL and every other copyleft source text is NOT opened: only the licence, the public documentation, the specification and the wiki are read (paths under `docs/`, `doc/`, `wiki/`, the documentation domain, spec files; NEVER `app/`, `lib/`, `src/`, model or test files). An UNCLEAR, missing or not-checkable licence is treated exactly like AGPL (fail closed: documentation only). Permissive licences (MIT, Apache-2.0, BSD, MPL as a template for reading only) may be read, nothing is copied. A source without a licence line in the inventory is RED and no later step may cite it. Every later fact of such a source carries a documentation URL, never a code path. A statement that already rested on copyleft code is not reused but marked `gesperrt` and redone from documentation."
   - fakten:
       call: facts-ai:0.0.18@fs
       with:
@@ -37,7 +49,7 @@ do:
         freesynergy.net:bot-seat: schnitt.fakten
         freesynergy.net:gate: none
         freesynergy.net:kind: objective
-        freesynergy.net:summary: "Haiku collects facts into the facts file. The whole result is marked in its first line `Haiku, ungegengelesen` (nobody has cross-read it). Every statement carries a SOURCE (URL or file:line) and the STATE (head hash of the inventory or date); a fact from memory is marked `Kopfwissen` and counts as unproven; `unbekannt` / `nicht belegt` is allowed and preferred to a guess. Licence rule (user 30.11.2026): GPL and AGPL code is NEVER read as a template, only the licence and the public documentation or interface are noted; the licence of every source is named. No code is copied, nothing is built. Read only, no write outside the facts file."
+        freesynergy.net:summary: "Haiku collects facts into the facts file. The whole result is marked in its first line `Haiku, ungegengelesen` (nobody has cross-read it). Every statement carries a SOURCE (URL or file:line) and the STATE (head hash of the inventory or date); a fact from memory is marked `Kopfwissen` and counts as unproven; `unbekannt` / `nicht belegt` is allowed and preferred to a guess. Licence rule (user 30.11.2026), checked BEFORE reading in step `lizenz-vorab`: GPL and AGPL code (and unclear licences) is NEVER opened or read as a template, only the licence and the public documentation or interface are noted; a source without a licence line in the inventory is not read; the licence of every source is named. No code is copied, nothing is built. Read only, no write outside the facts file."
   - schnitt:
       call: cut-ai:0.0.18@fs
       with:
