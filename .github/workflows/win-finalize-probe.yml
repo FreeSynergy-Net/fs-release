@@ -77,23 +77,14 @@ jobs:
           persist-credentials: false
       # >>> select-dist (the probe win-finalize-probe.yml carries the same block; scripts/test_finalize_condition.sh compares them)
       # Only the packages of targets that ended `success` are signed and published: the Windows `build` job uploads its package BEFORE the separate `smoke` job runs,
-      # so a red target can have a package. linux (or no linux) is the base; EXTRA_TARGETS empty = an old caller that passes nothing: all packages as before.
-      - name: packages of all targets (old caller, no extra-targets)
-        if: env.EXTRA_TARGETS == ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: dist-*
-          merge-multiple: true
-          path: dist
+      # so a red target can have a package. linux (or no linux) is the base. EXTRA_TARGETS empty = fail closed: only the linux packages (release.yml always passes the results).
       - name: packages of linux
-        if: env.EXTRA_TARGETS != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dist-linux-*
           merge-multiple: true
           path: dist
       - name: package of arch
-        if: env.EXTRA_TARGETS != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dist-arch

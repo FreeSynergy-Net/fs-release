@@ -3,7 +3,8 @@
 # 1. The REAL `if:` of the job finalize is translated into bash (only the few GitHub expression forms it uses; anything left over = red) and evaluated on a table of cases
 #    (red/skipped additional target runs finalize; signing-check or linux red/cancelled, linux skipped, library, cancelled run, plan red do not).
 # 2. Mutants of the condition (`!cancelled()` removed or `always()`, library check removed, `&&` -> `||`, linux or signing guard removed) must change a table result.
-# 3. The probe carries the same `if:` and the same select-dist block as the real files; the notes section names the real result of each target.
+# 3. The select-dist block is EVALUATED (if: + pattern: of each step against EXTRA_TARGETS cases), fail closed on an empty input.
+# 4. The probe carries the same `if:` and the same select-dist block as the real files; the notes section names the real result of each target.
 #   bash scripts/test_finalize_condition.sh
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/.." && pwd)"
@@ -56,7 +57,8 @@ plan red|success success success failure false true 0|0
 library mode|skipped skipped skipped success true false 0|0
 run cancelled|success success success success false true 1|0
 no linux in plan, windows green|success skipped success success false false 0|1
-no linux in plan, windows red|success skipped failure success false false 0|0'
+no linux in plan, windows red|success skipped failure success false false 0|0
+no linux in plan, windows cancelled|success skipped cancelled success false false 0|0'
 table() { # evaluates $expr on all cases; prints the results as one string
   local name args want out=""
   while IFS='|' read -r name args want; do
@@ -89,6 +91,7 @@ mut "first && became ||" 's/ && needs.plan.result/ || needs.plan.result/'
 mut "plan check removed" "s/ && needs.plan.result == 'success'//"
 mut "signing-check guard removed" "s/ && !contains\(fromJSON\('\[\"failure\",\"cancelled\"\]'\), needs.signing-check.result\)//"
 mut "linux must only be not-red (skipped passes)" "s/\(needs.linux.result == 'success' \|\| /(needs.linux.result != 'failure' || /"
+mut "no-linux branch ignores cancelled" "s/ && !contains\\(needs\\.\\*\\.result, 'cancelled'\\)//"
 mut "old rule: any failure stops" "s/ && !contains\(fromJSON.*/ \&\& !contains(needs.*.result, 'failure') }}/"
 expr=$(translate "$base")
 # --- probe and select-dist
@@ -97,8 +100,20 @@ norm() { sed 's/needs\.linux-neg\./needs.linux./g'; }
 [ "$(ifline "$rel" finalize)" = "$(ifline "$probe" finalize-neg | norm)" ] && ok "probe finalize-neg has the same if: line (linux-neg = linux)" || bad "probe finalize-neg if differs"
 sel() { awk '/# >>> select-dist/ {f=1; next} /# <<< select-dist/ {f=0} f' "$1" | grep -v '^      # '; }
 [ -n "$(sel "$fwf")" ] && [ "$(sel "$fwf")" = "$(sel "$probe")" ] && ok "probe carries the same select-dist block" || bad "select-dist block differs"
-for t in windows macos flatpak container; do sel "$fwf" | grep -q "contains(env.EXTRA_TARGETS, '$t=success')" && ok "$t package only when $t=success" || bad "$t package not filtered"; done
-sel "$fwf" | grep -q "pattern: dist-\*" && ok "old caller (empty extra-targets) keeps all packages" || bad "no fallback for empty extra-targets"
+# select-dist evaluated: patterns downloaded for an EXTRA_TARGETS value
+patterns() { # $1 = EXTRA_TARGETS; prints the patterns of the steps whose if: holds
+  awk '/^      - name:/ {if (p != "") print c "|" p; c=""; p=""} /^        if:/ {c=$0; sub(/^        if: /, "", c)} /^          pattern:/ {p=$2} END {if (p != "") print c "|" p}' <<<"$(sel "$fwf")" | while IFS='|' read -r c p; do
+    if [ -z "$c" ]; then echo "$p"; continue; fi
+    c=$(sed -E "s/contains\(env\.EXTRA_TARGETS, '([a-z=]+)'\)/[[ \" \$1 \" == *\" \1 \"* ]]/g; s/env\.EXTRA_TARGETS/\"\$1\"/g" <<<"$c")
+    if grep -q 'env\.' <<<"$c"; then echo "UNTRANSLATED"; continue; fi
+    (set -- "$1"; eval "$c") && echo "$p"
+  done | sort | tr '\n' ' '
+}
+chk() { [ "$(patterns "$1")" = "$2" ] && ok "select-dist for '${1:-<empty>}' downloads: $2" || bad "select-dist for '$1': got '$(patterns "$1")', want '$2'"; }
+chk "" "dist-arch dist-linux-* "
+chk "windows=failure macos=skipped flatpak=skipped container=skipped mobile=skipped" "dist-arch dist-linux-* "
+chk "windows=success macos=skipped flatpak=skipped container=skipped mobile=skipped" "dist-arch dist-linux-* dist-windows-* "
+chk "windows=cancelled macos=success flatpak=failure container=success mobile=failure" "dist-arch dist-container dist-linux-* dist-macos-* "
 # --- notes
 out=$(EXTRA_TARGETS="windows=failure macos=success flatpak=skipped container=cancelled mobile=success" GITHUB_SERVER_URL=https://x GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=7 bash "$root/actions/draft-release/extra-targets.sh")
 grep -qx -- "- Windows: NOT built - the job failed: https://x/o/r/actions/runs/7" <<<"$out" && ok "windows red is named with the run URL" || bad "windows failure line"

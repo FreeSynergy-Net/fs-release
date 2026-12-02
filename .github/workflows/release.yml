@@ -34,7 +34,7 @@ on:
       container-push: { type: boolean, default: false, description: "Push the image (public!) - default only exports an OCI archive" }
       android: { type: boolean, default: false, description: "TODO - Android build (arrives with the first Blinc app)" }
       ios: { type: boolean, default: false, description: "TODO - iOS build (build only)" }
-      smoke: { type: boolean, default: true, description: "Install each package on its system (Debian 13, Ubuntu 24.04, Windows) and start every binary; a failure stops the release" }
+      smoke: { type: boolean, default: true, description: "Install each package on its system (Debian 13, Ubuntu 24.04, Windows) and start every binary; a red linux or signing-check stops the release, a red Windows smoke only drops the Windows package (it stays red in the run and the notes say so)" }
       smoke-args: { type: string, default: "--version", description: "Arguments for that start test; the binary must exit 0" }
       attest: { type: boolean, default: true, description: "SLSA provenance (private repos need GitHub Enterprise)" }
       dry-run: { type: boolean, default: false, description: "Check what publish would do (guards) but change nothing" }
