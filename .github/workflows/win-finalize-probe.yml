@@ -50,10 +50,10 @@ jobs:
 
   macos:
     needs: [plan, signing-check]
-    if: ${{ false }}
+    if: ${{ needs.plan.outputs.library == 'true' }}
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "never runs (skipped on purpose)"
+      - run: echo "never runs: the plan says library=false, so the job is skipped on purpose"
 
   finalize:
     needs: [plan, signing-check, linux, windows, macos]
