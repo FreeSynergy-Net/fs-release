@@ -56,14 +56,29 @@ fn the_command_line_of_scan_does_not_start_without_semver_checks() {
         v.extend(extra.iter().map(ToString::to_string));
         v
     };
+    let ci = w.ok_ci();
+    let ci = ci.to_str().unwrap();
+    let gate = ["--ci-gate", "check", "--ci-cmd", ci];
     assert_eq!(
-        main_with(a(&[])),
+        main_with(a(&gate)),
         2,
         "missing --semver-checks is a usage error"
     );
-    assert!(!w.root.join("cw").exists(), "nothing was started");
     assert_eq!(
         main_with(a(&["--semver-checks", w.ok_semver().to_str().unwrap()])),
+        2,
+        "missing --ci-gate is a usage error"
+    );
+    assert!(!w.root.join("cw").exists(), "nothing was started");
+    assert_eq!(
+        main_with(a(&[
+            gate[0],
+            gate[1],
+            gate[2],
+            gate[3],
+            "--semver-checks",
+            w.ok_semver().to_str().unwrap()
+        ])),
         0
     );
 }
