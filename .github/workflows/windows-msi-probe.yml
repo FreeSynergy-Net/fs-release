@@ -2,11 +2,19 @@
 # (fs-blueprint, candle, light), installs it as a person would (PowerShell, msiexec /i /qn, not from git-bash), and prints the proof into the log:
 # Get-ChildItem and icacls of C:\Program Files\FreeSynergy\... and the uninstall. The fixtures are tests/module-probe (service / app) and
 # crates/fs-blueprint/tests/data/repos/ok (data); the fixture module only borrows the NAME planning (the path in the log), it is not the real module. On a push to `unreviewed/win-w3-*` and by hand. No secrets.
+# By hand WITH inputs (`repository`, `ref`, `name`, `kind`, `binaries`) the probe builds the MSI of a REAL public repo of the org FreeSynergy-Net at that ref
+# (second checkout into `target/`, no token; the actions stay those of THIS commit) instead of the three fixtures. Inputs only reach shell steps through `env:`.
 name: windows-msi-probe
 on:
   push:
     branches: ['unreviewed/win-w3-*']
   workflow_dispatch:
+    inputs:
+      repository: { description: "Real repo to probe, FreeSynergy-Net/<name> (empty = the three fixtures)", required: false, default: "" }
+      ref: { description: "Tag or commit SHA of that repo", required: false, default: "" }
+      name: { description: "Package name (module: host name, e.g. planning)", required: false, default: "" }
+      kind: { description: "module, app or data", required: false, default: "" }
+      binaries: { description: "Comma separated binaries (module: exactly one; data: empty)", required: false, default: "" }
 
 permissions:
   contents: read
@@ -20,17 +28,48 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  matrix:
+    name: matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        shell: bash
+        env:
+          IN_REPOSITORY: ${{ inputs.repository }}
+          IN_REF: ${{ inputs.ref }}
+          IN_NAME: ${{ inputs.name }}
+          IN_KIND: ${{ inputs.kind }}
+          IN_BINARIES: ${{ inputs.binaries }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          if [[ -z "$IN_REPOSITORY" ]]; then
+            [[ -z "$IN_REF$IN_NAME$IN_KIND$IN_BINARIES" ]] || fail "ref/name/kind/binaries given without repository"
+            m='[{"kind":"module","workdir":"tests/module-probe","name":"planning","binaries":"probe-service","repository":"","ref":""},{"kind":"data","workdir":"crates/fs-blueprint/tests/data/repos/ok","name":"fs-demo","binaries":"","repository":"","ref":""},{"kind":"app","workdir":"tests/module-probe","name":"probe","binaries":"probe-service","repository":"","ref":""}]'
+          else
+            [[ "$IN_REPOSITORY" =~ ^FreeSynergy-Net/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail "repository must be FreeSynergy-Net/<name>"
+            [[ "$IN_REF" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || fail "ref (tag or SHA) is empty or has odd characters"
+            [[ "$IN_NAME" =~ ^[a-z][a-z0-9-]*$ ]] || fail "name must be lowercase letters, digits, dash"
+            [[ "$IN_KIND" =~ ^(module|app|data)$ ]] || fail "kind must be module, app or data"
+            [[ "$IN_BINARIES" =~ ^[A-Za-z0-9._,-]*$ ]] || fail "binaries has odd characters"
+            [[ "$IN_KIND" == data || -n "$IN_BINARIES" ]] || fail "kind $IN_KIND needs binaries"
+            m=$(jq -cn --arg r "$IN_REPOSITORY" --arg f "$IN_REF" --arg n "$IN_NAME" --arg k "$IN_KIND" --arg b "$IN_BINARIES" \
+              '[{kind:$k, workdir:"target", name:$n, binaries:$b, repository:$r, ref:$f}]')
+          fi
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+          echo "$m"
   probe:
-    name: msi ${{ matrix.kind }}
+    name: msi ${{ matrix.kind }} ${{ matrix.repository || 'fixture' }}
+    needs: matrix
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { kind: module, workdir: tests/module-probe, name: planning, binaries: probe-service }
-          - { kind: data, workdir: crates/fs-blueprint/tests/data/repos/ok, name: fs-demo, binaries: "" }
-          - { kind: app, workdir: tests/module-probe, name: probe, binaries: probe-service }
+        include: ${{ fromJSON(needs.matrix.outputs.matrix) }}
     defaults:
       run:
         shell: bash
@@ -38,11 +77,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: real repo at the ref (public, no token, into target/)
+        if: matrix.repository != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+          path: target
+          persist-credentials: false
       - uses: ./actions/setup-rust
         with:
           toolchain: pinned
           targets: x86_64-pc-windows-msvc
           cache-key: windows-msi-probe
+          working-directory: ${{ matrix.repository != '' && matrix.workdir || '.' }}
+          cache: ${{ (matrix.repository != '' && matrix.kind == 'data') && 'false' || 'true' }}
       - if: matrix.kind == 'app'
         uses: ./actions/install-tools
         with:
@@ -74,6 +123,16 @@ jobs:
         with:
           plan: ${{ steps.plan.outputs.plan }}
           format: msi
+      - name: "proof header: repo, resolved ref, name"
+        env:
+          REPOSITORY: ${{ matrix.repository }}
+          REF: ${{ matrix.ref }}
+          NAME: ${{ matrix.name }}
+          KIND: ${{ matrix.kind }}
+          BINARIES: ${{ matrix.binaries }}
+        run: |
+          if [[ -n "$REPOSITORY" ]]; then sha=$(git -C target rev-parse HEAD); else sha="$GITHUB_SHA (fixture of fs-release)"; fi
+          echo "PROBE repo=${REPOSITORY:-fixture} ref=${REF:-none} sha=$sha name=$NAME kind=$KIND binaries=${BINARIES:-none}"
       - name: proof in the log (install, list, icacls, uninstall)
         shell: pwsh
         run: |
@@ -92,7 +151,7 @@ jobs:
           Write-Host "left after uninstall:"; if (Test-Path $root) { Get-ChildItem -Recurse -Force $root | ForEach-Object FullName }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: msi-probe-${{ matrix.kind }}
+          name: msi-probe-${{ matrix.kind }}-${{ matrix.name }}
           path: dist/*.msi
           if-no-files-found: error
           retention-days: 3
