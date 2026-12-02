@@ -174,10 +174,12 @@ fn scan_tag(
     let Some(wf) = &a.ci_gate else {
         bail!("no --ci-gate given: the CI gate at the tag commit must be checked, not checked is never green");
     };
-    match crate::ci::check(&a.ci_cmd, &s.repo, commit, wf)? {
+    match crate::ci::check(&a.ci_cmd, &s.repo, commit, wf, &t.name)? {
         Ok(ids) => rep.notes.push(format!(
-            "CI green: {} {} commit {commit}: {wf} runs {ids:?}",
-            s.repo, t.name
+            "CI green: {} {} commit {commit}: {wf} runs {}",
+            s.repo,
+            t.name,
+            ids.iter().map(u64::to_string).collect::<Vec<_>>().join(" ")
         )),
         Err(why) => {
             rep.notes.push(format!(

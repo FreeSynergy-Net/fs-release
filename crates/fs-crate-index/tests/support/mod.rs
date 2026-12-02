@@ -169,10 +169,25 @@ impl World {
             ci_cmd: self.ok_ci().to_string_lossy().into_owned(),
         }
     }
-    /// A stand-in for `gh api .../actions/runs` that reports one green `check` run (the real rule is tested in `tests/ci_gate.rs`).
+    /// A stand-in for `gh api .../actions/runs` that reports one green `check` run on the tag at the asked commit (the real rule is tested in `tests/ci_gate.rs`).
     pub fn ok_ci(&self) -> PathBuf {
-        let bin = self.root.join("gh-ok.sh");
-        fs::write(&bin, "#!/bin/sh\necho '{\"workflow_runs\":[{\"id\":1,\"name\":\"check\",\"status\":\"completed\",\"conclusion\":\"success\"}]}'\n").unwrap();
+        self.fake_gh("gh-ok", None, false)
+    }
+    /// A stand-in for `gh`: appends its arguments to `<root>/<name>.args`, finds the tag at the commit of `head_sha=` in the source repo and reports one `check`
+    /// run on that tag: `failure` (run 9) if the tag is `red_tag`, else `success` (run 1); with `exit1` it prints an error and exits 1 (= unreadable).
+    pub fn fake_gh(&self, name: &str, red_tag: Option<&str>, exit1: bool) -> PathBuf {
+        let bin = self.root.join(format!("{name}.sh"));
+        let args = self.root.join(format!("{name}.args"));
+        let script = format!(
+            "#!/bin/sh\necho \"$@\" >> {args}\n{boom}sha=$(echo \"$2\" | sed 's/.*head_sha=\\([0-9a-f]*\\).*/\\1/')\n\
+             tag=$(git -C {src} tag --points-at \"$sha\" | head -n 1)\nco=success; id=1\n[ \"$tag\" = \"{red}\" ] && co=failure && id=9\n\
+             echo \"{{\\\"total_count\\\":1,\\\"workflow_runs\\\":[{{\\\"id\\\":$id,\\\"name\\\":\\\"check\\\",\\\"head_branch\\\":\\\"$tag\\\",\\\"status\\\":\\\"completed\\\",\\\"conclusion\\\":\\\"$co\\\"}}]}}\"\n",
+            args = args.display(),
+            src = self.src.display(),
+            red = red_tag.unwrap_or("-none-"),
+            boom = if exit1 { "echo boom >&2; exit 1\n" } else { "" },
+        );
+        fs::write(&bin, script).unwrap();
         ok(&run(
             &self.root,
             "chmod",
@@ -180,6 +195,10 @@ impl World {
             &[],
         ));
         bin
+    }
+    /// The arguments the fake `name` was called with (one line per call).
+    pub fn gh_args(&self, name: &str) -> String {
+        fs::read_to_string(self.root.join(format!("{name}.args"))).unwrap_or_default()
     }
     /// A stand-in for cargo-semver-checks that always succeeds (`scan` requires the binary, r3 M2).
     pub fn ok_semver(&self) -> PathBuf {
