@@ -1,6 +1,8 @@
 # Workspace of the developer tool that lives in this repo (ADR 0063). The packaging scripts and actions stay as they are.
 [workspace]
 resolver = "2"
+# probe-src/ = checkout of a foreign repo by windows-msi-probe.yml; keeps cargo of that repo from joining this workspace.
+exclude = ["probe-src"]
 members = ["crates/fs-program-rule", "crates/fs-texts-pack", "crates/fs-release-chain", "crates/fs-release", "crates/fs-blueprint", "crates/fs-crate-index", "crates/fs-neutral-check"]
 
 [workspace.package]
