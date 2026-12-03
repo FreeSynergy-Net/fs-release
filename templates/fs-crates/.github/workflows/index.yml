@@ -9,13 +9,26 @@
 # - `tool` (contents: read): builds fs-crate-index from the pinned fs-release, WITHOUT checkout of any source repo, WITHOUT cache; outputs its sha256.
 # - `package` (contents: read): runs the tool and builds the crates (foreign build code runs here, no write token here). Uploads only plan.txt and the .crate files.
 # - `enter` (contents: write): takes the tool from `tool`, checks it against the sha256 (red if it differs), enters the plan with a fixed toolchain, pushes.
-# Install: see README.md. REPLACE the pin `FS_RELEASE_PIN` (40 hex) by hand (the pin tool pin-refs.sh refuses it: rc 3, unknown pin) with the fs-release commit that contains
-# `crates/fs-crate-index`; until then the `uses:` lines are not callable (the old pin 78992eea does not know the tool).
+# Install: see README.md. REPLACE the pin `FS_RELEASE_PIN` (40 hex) by hand (the pin tool pin-refs.sh refuses it: rc 3, unknown pin) with the fs-release commit that contains `crates/fs-crate-index`; change a pin only by a reviewed pull request.
 name: index
 on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+    # WITHDRAW a version (yank). Empty `crate` = the normal run (enter new tags). With `crate` + `version` + `reason` ONLY the job `yank` runs, and only on main.
+    inputs:
+      crate:
+        description: "Yank: crate name (empty = normal run)"
+        required: false
+        default: ""
+      version:
+        description: "Yank: version, e.g. 0.2.0"
+        required: false
+        default: ""
+      reason:
+        description: "Yank: why (goes into the commit message)"
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -35,6 +48,7 @@ jobs:
       contents: read
     outputs:
       sha256: ${{ steps.sum.outputs.sha256 }}
+      gate-sha256: ${{ steps.sum.outputs.gate-sha256 }}
       toolchain: ${{ steps.sum.outputs.toolchain }}
     steps:
       # no checkout: nothing of fs-crates or of a source repo is in this job; cache "false": the tool is never built from a cache that a package job could have written
@@ -44,21 +58,38 @@ jobs:
       # builds fs-crate-index from the pinned checkout of this action (and fetches the pinned cargo-semver-checks, checked by sha256, not used here)
       - id: tools
         uses: FreeSynergy-Net/fs-release/actions/semver-baseline@FS_RELEASE_PIN
+      # the source gate (`fs-release check-sources`; `scan` needs it for source repos WITHOUT a tracked Cargo.lock): built --locked from the SAME pinned fs-release commit, here and never in `package`
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FreeSynergy-Net/fs-release
+          ref: FS_RELEASE_PIN
+          path: fs-release-src
+          persist-credentials: false
+      # built INSIDE fs-release-src: cargo reads `.cargo/config.toml` (registry `freesynergy`, needed by fs-blueprint) from the working directory, not from the manifest's directory
+      - name: build source gate
+        working-directory: fs-release-src
+        run: cargo build --locked --release -p fs-release --target-dir "$RUNNER_TEMP/gate-target"
       - id: sum
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/tool"
           cp "${{ steps.tools.outputs.tool }}" "$RUNNER_TEMP/tool/fs-crate-index"
+          cp "$RUNNER_TEMP/gate-target/release/fs-release" "$RUNNER_TEMP/tool/fs-release"
+          echo "gate-sha256=$(sha256sum "$RUNNER_TEMP/tool/fs-release" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum "$RUNNER_TEMP/tool/fs-crate-index" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "toolchain=$RUSTUP_TOOLCHAIN" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tool
-          path: ${{ runner.temp }}/tool/fs-crate-index
+          path: |
+            ${{ runner.temp }}/tool/fs-crate-index
+            ${{ runner.temp }}/tool/fs-release
           if-no-files-found: error
 
   package:
     needs: tool
+    # a yank run enters nothing new
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.crate == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -82,10 +113,13 @@ jobs:
       - name: tool
         env:
           WANT: ${{ needs.tool.outputs.sha256 }}
+          WANT_GATE: ${{ needs.tool.outputs.gate-sha256 }}
         run: |
           set -euo pipefail
+          test -n "$WANT_GATE"
           echo "$WANT  $RUNNER_TEMP/tool/fs-crate-index" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/tool/fs-crate-index"
+          echo "$WANT_GATE  $RUNNER_TEMP/tool/fs-release" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tool/fs-crate-index" "$RUNNER_TEMP/tool/fs-release"
       # ONE implementation of the semver gate and ONE place of the pinned cargo-semver-checks: the action (with `tool` it only installs cargo-semver-checks, it builds nothing)
       - id: tools
         uses: FreeSynergy-Net/fs-release/actions/semver-baseline@FS_RELEASE_PIN
@@ -95,7 +129,7 @@ jobs:
       # not in the index yet, tag not moved), `cargo package --locked`, semver gate with --baseline-root on the newest .crate of THIS checkout (`--semver-checks` is REQUIRED:
       # the tool is red without it, never "NOT RUN = green"); writes plan.txt and the .crate files
       # CI gate (fail-closed): a tag enters only if the workflow `check` of its repo is green at the EXACT tag commit (the run on the tag itself, no rerun; a failed run of it on any ref at that sha also blocks);
-      # red, running or missing = the tag is LEFT OUT and named with the run numbers (`note SKIPPED ...`, copied to the job summary below)
+      # red, running or missing = the tag is LEFT OUT and named with the run numbers (`note SKIPPED ...`, copied to the job summary)
       - id: scan
         continue-on-error: true
         env:
@@ -104,7 +138,7 @@ jobs:
           set -euo pipefail
           rc=0
           "$RUNNER_TEMP/tool/fs-crate-index" scan --allow allowed-sources.txt --registry-dir . --work-dir "$RUNNER_TEMP/work" --out "$RUNNER_TEMP/out" \
-            --semver-checks "${{ steps.tools.outputs.semver-checks }}" --ci-gate check | tee "$RUNNER_TEMP/scan.log" || rc=$?
+            --semver-checks "${{ steps.tools.outputs.semver-checks }}" --sources-gate "$RUNNER_TEMP/tool/fs-release" --ci-gate check | tee "$RUNNER_TEMP/scan.log" || rc=$?
           grep '^entries=' "$RUNNER_TEMP/scan.log" >> "$GITHUB_OUTPUT" || true
           { echo "### index scan: CI gate at the tag commit"; grep '^note \(CI green\|SKIPPED\)' "$RUNNER_TEMP/scan.log" || echo "(no tag looked at)"; } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
@@ -122,7 +156,8 @@ jobs:
 
   enter:
     needs: [tool, package]
-    if: ${{ always() && needs.tool.result == 'success' && needs.package.outputs.entries != '' && needs.package.outputs.entries != '0' }}
+    # only from main: `push` below goes to main (HEAD:main), so a probe run on a branch (workflow_dispatch --ref) stops after `package`
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.tool.result == 'success' && needs.package.outputs.entries != '' && needs.package.outputs.entries != '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -160,6 +195,47 @@ jobs:
           git config user.email support@freesynergy.net
           "$RUNNER_TEMP/tool/fs-crate-index" apply --allow allowed-sources.txt --dir "$RUNNER_TEMP/out" --registry-dir . --index-url "$INDEX_URL"
       # one push, never forced; the token only lives in this step
+      - name: push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::${auth##* }"
+          git -c "http.extraheader=$auth" push --quiet origin HEAD:main
+
+  # Yank: sets `yanked: true` in ONE index line (line and .crate stay; cargo no longer picks the version for a NEW resolution, existing lockfiles stay valid). Only by hand
+  # (`Run workflow` on main with crate, version, reason), the tool is the one of job `tool` (sha256 checked), one commit with the reason in its message, one push, never forced.
+  yank:
+    needs: tool
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.crate != '' && needs.tool.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tool
+          path: ${{ runner.temp }}/tool
+      - name: yank
+        env:
+          WANT: ${{ needs.tool.outputs.sha256 }}
+          CRATE: ${{ inputs.crate }}
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          test -n "$WANT"
+          echo "$WANT  $RUNNER_TEMP/tool/fs-crate-index" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tool/fs-crate-index"
+          git config user.name FreeSynergy
+          git config user.email support@freesynergy.net
+          "$RUNNER_TEMP/tool/fs-crate-index" yank --registry-dir . "$CRATE" "$VERSION" --reason "$REASON"
       - name: push
         env:
           TOKEN: ${{ github.token }}
