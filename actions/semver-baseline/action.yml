@@ -26,7 +26,9 @@ runs:
         echo "$SEMVER_CHECKS_SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
         mkdir -p "$RUNNER_TEMP/semver-bin" && tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/semver-bin"
         if [ -z "$TOOL" ]; then
-          cargo build --locked --release --manifest-path "$GITHUB_ACTION_PATH/../../Cargo.toml" -p fs-crate-index --target-dir "$RUNNER_TEMP/semver-ci-target"
+          # Build INSIDE this repo (not `--manifest-path` from the caller's checkout): cargo reads `.cargo/config.toml` (the registry
+          # `freesynergy` that fs-blueprint needs) from the working directory, never from the manifest's directory.
+          (cd "$GITHUB_ACTION_PATH/../.." && cargo build --locked --release -p fs-crate-index --target-dir "$RUNNER_TEMP/semver-ci-target")
           TOOL="$RUNNER_TEMP/semver-ci-target/release/fs-crate-index"
         fi
         echo "tool=$TOOL" >> "$GITHUB_OUTPUT"
